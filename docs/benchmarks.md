@@ -1,4 +1,4 @@
-# Anvil 0.0.1 — measured results
+# Anvil — measured results
 
 Reference environment:
 
@@ -98,3 +98,9 @@ remained fully usable.
   are unavailable; the dev fallback was used only for verification.
 - Build/run, DAP, PTY terminal, Git writes, AI, and plugins are intentionally
   absent from 0.0.1.
+
+## Direct comparison
+
+A measured comparison with VS Code 1.142 (startup, idle PSS, install size,
+milestone caveats, and reproduction steps) is in
+[`benchmarks-vscode.md`](benchmarks-vscode.md).
