@@ -6,13 +6,13 @@
 
 | Field | Value |
 |---|---|
-| File version | 1.3 |
-| Applies to | Anvil IDE **0.0.1** (released), **0.0.2~pre2** (pre-release packaged) |
+| File version | 1.4 |
+| Applies to | Anvil IDE **0.0.1** (released), **0.0.2~pre3** (pre-release packaged) |
 | Last updated | 2026-11-13 |
 | Owner | Project author |
 | Repository | `github.com/saintscaletto/anvilide` |
 | Working branch | `devel/0.0.2` |
-| Current artifact | `dist/anvil_0.0.2~pre2-1_amd64.deb` (pre-release) |
+| Current artifact | `dist/anvil_0.0.2~pre3-1_amd64.deb` (pre-release) |
 | Target platform | Ubuntu 24.04 LTS, x86_64 |
 | License | Apache-2.0 (bundled Monaco/React/Zustand are MIT) |
 
@@ -26,7 +26,7 @@
 - **Security:** workspace jail, argv-only spawn, sandboxed clangd
   (bubblewrap + seccomp), no telemetry, no remote content. §2 is binding.
 - **Released:** 0.0.1 — open/edit C++, clangd intelligence, diagnostics, `.deb`.
-- **Next:** 0.0.2 pre-release is packaged (`0.0.2~pre2-1`): IMP-001,
+- **Next:** 0.0.2 pre-release is packaged (`0.0.2~pre3-1`): IMP-001,
   IMP-002, IMP-004, IMP-006 delivered; IMP-003 (Codewhale) and IMP-005
   (ROS 2 setup.bash profiles) remain before the final 0.0.2.
 - **Roadmap:** §7 — global plan with per-item status for Phase 1–4, release
@@ -38,7 +38,7 @@
   `npm run check:contrast`, `npm run check:i18n`; version gate:
   `./scripts/check-version.sh`.
 - **Install (pre-release):**
-  `sudo apt install ./dist/anvil_0.0.2~pre2-1_amd64.deb`.
+  `sudo apt install ./dist/anvil_0.0.2~pre3-1_amd64.deb`.
 - **For a new chat:** use the prompt in §0.1 verbatim.
 
 ---
@@ -334,6 +334,7 @@ metadata in 0.0.1 except files the user creates.
 | `lsp.enableProjectConfig` | bool | false | Reads untrusted `.clangd` |
 | `lsp.includePaths` | string[] | `[]` | ≤ 16 absolute dependency roots; explicit consent |
 | `lsp.queryDriver` | string | `""` | Optional compiler path for system include discovery |
+| `lsp.compileCommandsPath` | string | `""` | Absolute `compile_commands.json` file or folder outside the workspace |
 | `security.allowUnsandboxedLsp` | bool | false | Dev builds only |
 | `explorer.hideGit` | bool | true | Hide `.git` in tree |
 | `editor.fontFamily` | string | `""` (default mono stack) | Validated family name |
@@ -375,7 +376,7 @@ core/
   src/recent.cpp            recent projects + workspace state
   src/git_branch.cpp        read-only .git/HEAD inspection
   src/main.cpp              CLI: --stdio, --self-test, --dev
-  tests/                    68 GoogleTest cases + fake LSP server
+  tests/                    71 GoogleTest cases + fake LSP server
 shell/src/main.cpp          GTK3/WebKitGTK shell, bridge, dialogs, E2E
 apps/desktop/
   src/layout/               TitleBar, ActivityBar, Sidebar, EditorArea,
@@ -448,7 +449,7 @@ documented in `docs/BUILD.md` §4. It is compiled out of release builds.
 ### 5.4. Tests and checks
 
 ```bash
-./scripts/test.sh              # version check + 68 core/security/integration tests
+./scripts/test.sh              # version check + 71 core/security/integration tests
 ./scripts/prepare-fixtures.sh  # generate the fixture's compile_commands.json
 ./scripts/test-e2e.sh          # shell workspace-allowlist + bridge smoke
 cd apps/desktop && npm run typecheck && npm run build
@@ -465,7 +466,7 @@ Package verification:
 
 ```bash
 ANVIL_PRERELEASE=pre1 ./scripts/build-deb.sh   # default for 0.0.2
-./scripts/verify-deb.sh dist/anvil_0.0.2~pre2-1_amd64.deb
+./scripts/verify-deb.sh dist/anvil_0.0.2~pre3-1_amd64.deb
 ANVIL_PRERELEASE= ./scripts/build-deb.sh       # final 0.0.2-1 later
 ```
 
@@ -480,7 +481,7 @@ calculation, `dpkg-deb`, signed APT repo generation, and the verifier.
 | Idle PSS (no workspace) | ~255 MiB | < 300 MiB | Met (PSS) |
 | Full stack with clangd | > 800 MiB RSS | < 300 MiB | Missed |
 | `.deb` size | ~1.35 MiB (0.0.2~pre1: 1.35 MiB) | < 15 MiB | Met |
-| Core/security tests | 68/68 | all | Met |
+| Core/security tests | 71/71 | all | Met |
 
 Details and methodology: `docs/benchmarks.md`. Do not quote these numbers
 without re-measuring on the target machine.
@@ -728,7 +729,7 @@ security review, and a fake-Codewhale transport test).
 - [x] IMP-001, IMP-002, IMP-004, IMP-006 meet their acceptance criteria in §9
       (delivered on `devel/0.0.2`).
 - [ ] IMP-003 and IMP-005 meet their acceptance criteria in §9.
-- [x] `./scripts/test.sh` passes (68/68); new settings validation tests cover
+- [x] `./scripts/test.sh` passes (71/71); new settings validation tests cover
       new external input.
 - [ ] New tests cover the environment profile and the AI transport.
 - [x] `npm run typecheck && npm run build` passes.
@@ -736,7 +737,7 @@ security review, and a fake-Codewhale transport test).
       `npm run check:i18n` (no literal untranslated JSX text).
 - [x] Screenshots in `en` and `ru` exist under `docs/screenshots/0.0.2/`.
 - [x] `./scripts/build-deb.sh` produces a `.deb` under 15 MiB and
-      `./scripts/verify-deb.sh` passes (`0.0.2~pre2-1`, 1.37 MiB, PASS).
+      `./scripts/verify-deb.sh` passes (`0.0.2~pre3-1`, 1.37 MiB, PASS).
 - [ ] Startup and idle memory are not worse than 0.0.1 by more than 10%; record
       the numbers in `docs/benchmarks.md`.
 - [x] `PROJECT.md` statuses and §11 changelog are updated.
@@ -857,7 +858,47 @@ masterprompt is the frozen assignment for that version.
 - Suspected cause, related files, workaround.
 ```
 
-*No bugs recorded yet.*
+### BUG-001 — every project include reported as "file not found"
+
+- Status: FIXED (0.0.2~pre3)
+- Severity: P1
+- Area: lsp
+- Found in: 0.0.2~pre1, 0.0.2~pre2
+- Environment: Ubuntu 24.04, clangd 18, colcon workspace built with
+  `--cmake-args -DCMAKE_EXPORT_COMPILE_COMMANDS=ON`
+
+**Steps to reproduce**
+1. Build a CMake/colcon workspace with
+   `-DCMAKE_EXPORT_COMPILE_COMMANDS=ON` so `build/<pkg>/compile_commands.json`
+   exists.
+2. Open the workspace (or a package) in Anvil and a `.cpp` file.
+3. Observe `'header' file not found` for every project include, not just one.
+
+**Expected**
+clangd receives the compile database and resolves project includes.
+
+**Actual**
+clangd started with no `--compile-commands-dir` and used a fallback command
+without any `-I` flags.
+
+**Evidence**
+- `compile database: none` in the core log even though
+  `build/pkg/compile_commands.json` existed and was 14.85 MiB.
+- Reproduced with a 14.85 MiB database: 2 diagnostics before, 0 after the fix.
+
+**Notes**
+Three independent causes were fixed:
+1. `environment::load_compile_commands` rejected databases above 8 MiB, so a
+   real colcon database yielded zero entries and the merge produced nothing.
+2. A single database was passed through by path even when it lived outside the
+   workspace/cache, where the sandbox cannot read it.
+3. A parse/merge failure left clangd with no database instead of falling back.
+
+The fix raises the limit to 64 MiB / 200k entries, passes a single readable
+database through untouched, merges multiple databases, falls back to the
+largest readable original, and adds `lsp.compileCommandsPath` for build
+directories outside the workspace. Regression tests cover oversized
+databases, pass-through, external merges, and missing databases.
 
 ---
 
@@ -965,7 +1006,7 @@ manual sweep of every panel with the language set to Russian.
   screenshots: `docs/screenshots/0.0.2/{ru-light-editor,ru-light-settings,
   en-dark-settings,ru-light-large-font,ru-auto-dark-editor}.png`; the last one
   verifies `ui.language: auto` with `ANVIL_LANG=ru_RU.UTF-8`.
-- `./scripts/test.sh`: 68/68; `npm run typecheck && npm run build`: pass.
+- `./scripts/test.sh`: 71/71; `npm run typecheck && npm run build`: pass.
 
 **Open questions**
 - Should `auto` also consult `LANGUAGE`? (Proposal: yes, after `LC_ALL`.)
@@ -1428,9 +1469,15 @@ screenshots.
   `lsp.queryDriver` (compiler executable).
 - UI: one-click banner (`App.tsx`), C/C++ settings fields and the new strings in
   `en`/`ru`.
+- Reliability follow-up in 0.0.2~pre3 (BUG-001): databases up to 64 MiB and
+  200k entries, single readable database passed through untouched, merge
+  fallback when parsing fails, and `lsp.compileCommandsPath` for build
+  directories outside the workspace.
 - Verified: `$HOME` dependency resolves with zero settings; `/tmp` dependency
   produces the banner and resolves after approval; `~/.ssh` stays refused even
-  when configured; packaged core behaves the same.
+  when configured; a 14.85 MiB colcon database resolves with zero settings; a
+  package opened without its build tree resolves through
+  `lsp.compileCommandsPath`; packaged core behaves the same.
 - Screenshots: `docs/screenshots/0.0.2/auto-deps-resolved.png`,
   `pending-include-banner.png`, `settings-ccpp.png`.
 
@@ -1522,6 +1569,7 @@ A change needs an explicit security note in the PR/summary and tests when it:
 | 0.0.1 | 2026-11-13 | Phase 1 MVP | C++ editing, clangd intelligence, sandbox, `.deb`, tests, threat model | `anvil_0.0.1-1_amd64.deb` |
 | 0.0.2~pre1 | 2026-11-16 | Personalization + localization pre-release | IMP-001, IMP-002, IMP-004; version single-sourcing | `anvil_0.0.2~pre1-1_amd64.deb` |
 | 0.0.2~pre2 | 2026-11-17 | Dependency intelligence pre-release | IMP-006 automatic include resolution; 68 tests | `anvil_0.0.2~pre2-1_amd64.deb` |
+| 0.0.2~pre3 | 2026-12-04 | Compile-database reliability pre-release | BUG-001 fix: large colcon databases, pass-through, external DB path; 71 tests | `anvil_0.0.2~pre3-1_amd64.deb` |
 | 0.0.2 | in progress | Personalization + environment + agent | IMP-003, IMP-005 pending | `anvil_0.0.2-1_amd64.deb` (not built) |
 
 ### 0.0.1 — 2026-11-13
@@ -1537,9 +1585,31 @@ A change needs an explicit security note in the PR/summary and tests when it:
 - 51 tests; `.deb` with SBOM, threat model, AppStream, bwrap AppArmor profile,
   signed local APT repo.
 
+### 0.0.2~pre3 — 2026-12-04 (pre-release package)
+
+Installable pre-release: `dist/anvil_0.0.2~pre3-1_amd64.deb` (1.38 MiB, `PASS`
+from `scripts/verify-deb.sh`, including a GUI smoke test from the extracted
+package). Release notes: `docs/releases/v0.0.2-pre3.md`.
+
+Fixed:
+
+- **BUG-001 — every project include reported "file not found".** Root cause was
+  not missing include detection but a rejected compile database:
+  1. a `compile_commands.json` larger than 8 MiB (common for colcon/ROS
+     packages) was discarded, so no `--compile-commands-dir` reached clangd and
+     it ran with no flags at all;
+  2. a database outside the sandbox mount set was passed through by path and
+     was unreadable by clangd;
+  3. there was no fallback if parsing or merging failed.
+  The limit is now 64 MiB / 200k entries; a single readable database is passed
+  through untouched; multiple databases are merged; failures fall back to an
+  original database clangd can read; `lsp.compileCommandsPath` covers custom
+  build directories outside the workspace.
+- A regression test covers each of those paths; suite is 71/71.
+
 ### 0.0.2~pre2 — 2026-11-17 (pre-release package)
 
-Installable pre-release: `dist/anvil_0.0.2~pre2-1_amd64.deb` (1.37 MiB,
+Installable pre-release: `dist/anvil_0.0.2~pre3-1_amd64.deb` (1.37 MiB,
 `PASS` from `scripts/verify-deb.sh`, including a GUI smoke test from the
 extracted package). Release notes: `docs/releases/v0.0.2-pre2.md`.
 
@@ -1605,6 +1675,7 @@ Delivered:
 | `docs/releases/v0.0.1.md` | Release notes for 0.0.1 (also used on GitHub) |
 | `docs/releases/v0.0.2-pre1.md` | Release notes for the 0.0.2~pre1 pre-release |
 | `docs/releases/v0.0.2-pre2.md` | Release notes for the 0.0.2~pre2 pre-release |
+| `docs/releases/v0.0.2-pre3.md` | Release notes for the 0.0.2~pre3 pre-release |
 | `prompts/masterprompt_0.0.1.md` | Original product specification (historical) |
 
 If a reference document and this file disagree about **current status, scope, or

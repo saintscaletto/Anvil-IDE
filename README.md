@@ -74,7 +74,7 @@ Everything else is an explicit roadmap empty state, not a fake implementation.
 A ready pre-release package is built into `dist/`:
 
 ```bash
-sudo apt install ./dist/anvil_0.0.2~pre2-1_amd64.deb
+sudo apt install ./dist/anvil_0.0.2~pre3-1_amd64.deb
 anvil /path/to/your/project
 ```
 
@@ -146,7 +146,7 @@ Read the full [threat model](docs/security/threat-model.md).
 ./scripts/test.sh          # 55 core/security/integration tests
 ./scripts/build.sh release # release binaries + UI bundle
 ./scripts/build-deb.sh     # .deb, SBOM, signed local APT repo
-./scripts/verify-deb.sh dist/anvil_0.0.2~pre2-1_amd64.deb
+./scripts/verify-deb.sh dist/anvil_0.0.2~pre3-1_amd64.deb
 ```
 
 Test hooks:
