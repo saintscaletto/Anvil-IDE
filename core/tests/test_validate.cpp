@@ -154,7 +154,8 @@ TEST(Validate, WorkspaceAndSettings) {
               }),
               ErrorCode::InvalidParams);
 
-    for (const char* theme : {"auto", "dark", "light", "high-contrast"}) {
+    for (const char* theme : {"auto", "dark", "light", "high-contrast", "monokai",
+                              "dracula", "nord"}) {
         EXPECT_EQ(validate::parse_settings_set(Json{{"key", "ui.theme"}, {"value", theme}})
                       .value.get<std::string>(),
                   theme);

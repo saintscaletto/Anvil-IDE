@@ -1,8 +1,15 @@
 import type { ThemePreference } from "../ipc/types";
 
-export type AppTheme = "dark" | "light" | "high-contrast";
+export type AppTheme = "dark" | "light" | "high-contrast" | "monokai" | "dracula" | "nord";
 
-const APP_THEMES: readonly AppTheme[] = ["dark", "light", "high-contrast"];
+const APP_THEMES: readonly AppTheme[] = [
+  "dark",
+  "light",
+  "high-contrast",
+  "monokai",
+  "dracula",
+  "nord",
+];
 
 export function isThemePreference(value: unknown): value is ThemePreference {
   return value === "auto" || APP_THEMES.includes(value as AppTheme);

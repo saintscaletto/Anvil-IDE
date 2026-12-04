@@ -156,6 +156,157 @@
   color-scheme: dark;
 }
 
+
+:root[data-theme="monokai"] {
+  --bg-primary: #272822;
+  --bg-secondary: #2f3029;
+  --bg-tertiary: #1e1f1c;
+  --bg-hover: #3e3f37;
+  --bg-active: #49483e;
+  --border: #49483e;
+  --text-primary: #f8f8f2;
+  --text-muted: #b0b1a3;
+  --accent: #66d9ef;
+  --accent-text: #66d9ef;
+  --accent-button: #66d9ef;
+  --accent-strong: #a4e8f5;
+  --accent-soft: #66d9ef26;
+  --text-on-accent: #1e1f1c;
+  --error: #f92672;
+  --error-text: #ff6188;
+  --error-button: #c2185b;
+  --error-strong: #e91e63;
+  --text-on-error: #ffffff;
+  --warning: #e6db74;
+  --success: #a6e22e;
+  --success-soft: #a6e22e26;
+  --selection: #49483e;
+  --scrollbar-thumb: #b0b1a340;
+  --scrollbar-thumb-hover: #b0b1a366;
+  --shadow-color: rgba(0, 0, 0, 0.6);
+  --shadow-color-strong: rgba(0, 0, 0, 0.7);
+  --overlay: rgba(0, 0, 0, 0.6);
+  --overlay-light: rgba(0, 0, 0, 0.5);
+  --hover-overlay: #ffffff14;
+  --warning-bg: #4a4326;
+  --warning-border: #7a6f3a;
+  --error-bg: #4a1f2e;
+  --error-border: #8c2a45;
+  --success-bg: #26351c;
+  --success-border: #4a6b2a;
+  --info-bg: #2f3b3f;
+  --info-border: #3f5a5e;
+  --info-text: #66d9ef;
+  --badge-bg: #66d9ef26;
+  --badge-text: #66d9ef;
+  --file-icon: #e6db74;
+  --output-time: #8f9082;
+  --status-bg: #1e1f1c;
+  --status-text: #f8f8f2;
+  --status-error-text: #ff8aa8;
+  color-scheme: dark;
+}
+
+:root[data-theme="dracula"] {
+  --bg-primary: #282a36;
+  --bg-secondary: #303341;
+  --bg-tertiary: #21222c;
+  --bg-hover: #3a3d51;
+  --bg-active: #44475a;
+  --border: #44475a;
+  --text-primary: #f8f8f2;
+  --text-muted: #b3b6cc;
+  --accent: #bd93f9;
+  --accent-text: #cba6ff;
+  --accent-button: #6d4fc4;
+  --accent-strong: #d7bfff;
+  --accent-soft: #bd93f926;
+  --text-on-accent: #ffffff;
+  --error: #ff5555;
+  --error-text: #ff6e6e;
+  --error-button: #c62828;
+  --error-strong: #e53935;
+  --text-on-error: #ffffff;
+  --warning: #f1fa8c;
+  --success: #50fa7b;
+  --success-soft: #50fa7b26;
+  --selection: #44475a;
+  --scrollbar-thumb: #b3b6cc40;
+  --scrollbar-thumb-hover: #b3b6cc66;
+  --shadow-color: rgba(0, 0, 0, 0.6);
+  --shadow-color-strong: rgba(0, 0, 0, 0.7);
+  --overlay: rgba(0, 0, 0, 0.6);
+  --overlay-light: rgba(0, 0, 0, 0.5);
+  --hover-overlay: #ffffff14;
+  --warning-bg: #3b3a24;
+  --warning-border: #6b6a3a;
+  --error-bg: #3d2226;
+  --error-border: #7a2a2f;
+  --success-bg: #1f3a28;
+  --success-border: #2f6b45;
+  --info-bg: #2e3350;
+  --info-border: #454c78;
+  --info-text: #8be9fd;
+  --badge-bg: #bd93f926;
+  --badge-text: #cba6ff;
+  --file-icon: #f1fa8c;
+  --output-time: #8b8fa8;
+  --status-bg: #21222c;
+  --status-text: #f8f8f2;
+  --status-error-text: #ff9b9b;
+  color-scheme: dark;
+}
+
+:root[data-theme="nord"] {
+  --bg-primary: #2e3440;
+  --bg-secondary: #3b4252;
+  --bg-tertiary: #272c36;
+  --bg-hover: #434c5e;
+  --bg-active: #4c566a;
+  --border: #4c566a;
+  --text-primary: #eceff4;
+  --text-muted: #b6c0d0;
+  --accent: #88c0d0;
+  --accent-text: #8fbcbb;
+  --accent-button: #46688f;
+  --accent-strong: #8fbcbb;
+  --accent-soft: #88c0d026;
+  --text-on-accent: #eceff4;
+  --error: #bf616a;
+  --error-text: #e59aa3;
+  --error-button: #a33a45;
+  --error-strong: #bf616a;
+  --text-on-error: #ffffff;
+  --warning: #ebcb8b;
+  --success: #a3be8c;
+  --success-soft: #a3be8c26;
+  --selection: #4c566a;
+  --scrollbar-thumb: #b6c0d040;
+  --scrollbar-thumb-hover: #b6c0d066;
+  --shadow-color: rgba(0, 0, 0, 0.55);
+  --shadow-color-strong: rgba(0, 0, 0, 0.65);
+  --overlay: rgba(0, 0, 0, 0.55);
+  --overlay-light: rgba(0, 0, 0, 0.45);
+  --hover-overlay: #ffffff14;
+  --warning-bg: #3d3626;
+  --warning-border: #6b5c38;
+  --error-bg: #3b2529;
+  --error-border: #7a3740;
+  --success-bg: #2b3a2c;
+  --success-border: #4e6b4f;
+  --info-bg: #313b4a;
+  --info-border: #4a5a70;
+  --info-text: #88c0d0;
+  --badge-bg: #88c0d026;
+  --badge-text: #8fbcbb;
+  --file-icon: #ebcb8b;
+  --output-time: #8f9aab;
+  --status-bg: #272c36;
+  --status-text: #eceff4;
+  --status-error-text: #f0a7ae;
+  color-scheme: dark;
+}
+
 * {
   box-sizing: border-box;
   margin: 0;
@@ -1786,6 +1937,18 @@ button.status-item:hover {
 .theme-swatch.high-contrast {
   background: #000000;
   border-color: #ffffff;
+}
+
+.theme-swatch.monokai {
+  background: linear-gradient(135deg, #272822 50%, #f92672 50%);
+}
+
+.theme-swatch.dracula {
+  background: linear-gradient(135deg, #282a36 50%, #bd93f9 50%);
+}
+
+.theme-swatch.nord {
+  background: linear-gradient(135deg, #2e3440 50%, #88c0d0 50%);
 }
 
 .setting-row input[type="number"],

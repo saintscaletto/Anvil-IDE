@@ -96,7 +96,9 @@ bool is_valid_font_family(std::string_view value) {
 }
 
 bool is_valid_theme_id(std::string_view value) {
-    return value == "auto" || value == "dark" || value == "light" || value == "high-contrast";
+    return value == "auto" || value == "dark" || value == "light" ||
+           value == "high-contrast" || value == "monokai" || value == "dracula" ||
+           value == "nord";
 }
 
 bool is_valid_line_height_mode(std::string_view value) {

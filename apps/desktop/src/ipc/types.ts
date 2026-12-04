@@ -164,7 +164,14 @@ export interface SystemInfo {
   };
 }
 
-export type ThemePreference = "auto" | "dark" | "light" | "high-contrast";
+export type ThemePreference =
+  | "auto"
+  | "dark"
+  | "light"
+  | "high-contrast"
+  | "monokai"
+  | "dracula"
+  | "nord";
 export type LanguagePreference = "auto" | "en" | "ru";
 export type EditorLineHeight = "compact" | "normal" | "relaxed";
 

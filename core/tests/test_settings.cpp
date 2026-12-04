@@ -125,9 +125,12 @@ TEST(Settings, FontFamilyValidation) {
     EXPECT_FALSE(anvil::is_valid_font_family(std::string(129, 'a')));
     EXPECT_FALSE(anvil::is_valid_font_family(std::string("Mono\x01")));
 
-    EXPECT_TRUE(anvil::is_valid_theme_id("auto"));
-    EXPECT_TRUE(anvil::is_valid_theme_id("high-contrast"));
+    for (const char* theme : {"auto", "dark", "light", "high-contrast", "monokai",
+                              "dracula", "nord"}) {
+        EXPECT_TRUE(anvil::is_valid_theme_id(theme)) << theme;
+    }
     EXPECT_FALSE(anvil::is_valid_theme_id("High-Contrast"));
+    EXPECT_FALSE(anvil::is_valid_theme_id("solarized"));
     EXPECT_TRUE(anvil::is_valid_line_height_mode("compact"));
     EXPECT_FALSE(anvil::is_valid_line_height_mode("wide"));
     EXPECT_TRUE(anvil::is_valid_language_preference("auto"));

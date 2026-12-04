@@ -25,6 +25,9 @@ const THEME_OPTIONS = [
     labelKey: "settings.themeHighContrast",
     hintKey: "settings.themeHighContrastHint",
   },
+  { id: "monokai", labelKey: "settings.themeMonokai", hintKey: "settings.themeMonokaiHint" },
+  { id: "dracula", labelKey: "settings.themeDracula", hintKey: "settings.themeDraculaHint" },
+  { id: "nord", labelKey: "settings.themeNord", hintKey: "settings.themeNordHint" },
 ] as const satisfies ReadonlyArray<{
   id: ThemePreference;
   labelKey: MessageKey;

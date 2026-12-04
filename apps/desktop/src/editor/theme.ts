@@ -6,7 +6,13 @@ import { t } from "../i18n";
 
 let themeRegistered = false;
 
-export type MonacoThemeId = "anvil-dark" | "anvil-light" | "anvil-high-contrast";
+export type MonacoThemeId =
+  | "anvil-dark"
+  | "anvil-light"
+  | "anvil-high-contrast"
+  | "anvil-monokai"
+  | "anvil-dracula"
+  | "anvil-nord";
 
 export function monacoThemeId(theme: AppTheme): MonacoThemeId {
   switch (theme) {
@@ -14,6 +20,12 @@ export function monacoThemeId(theme: AppTheme): MonacoThemeId {
       return "anvil-light";
     case "high-contrast":
       return "anvil-high-contrast";
+    case "monokai":
+      return "anvil-monokai";
+    case "dracula":
+      return "anvil-dracula";
+    case "nord":
+      return "anvil-nord";
     default:
       return "anvil-dark";
   }
@@ -266,6 +278,206 @@ export function ensureTheme(): void {
       "peekViewTitle.background": "#0a0a0a",
       "diffEditor.insertedTextBackground": "#7ee78733",
       "diffEditor.removedTextBackground": "#ff6b6b33",
+    },
+  });
+
+  // Additional palettes share the Anvil token structure; only the colours and
+  // the syntax rules differ.
+  monaco.editor.defineTheme("anvil-monokai", {
+    base: "vs-dark",
+    inherit: true,
+    rules: [
+      { token: "comment", foreground: "75715e", fontStyle: "italic" },
+      { token: "keyword", foreground: "f92672" },
+      { token: "keyword.control", foreground: "f92672" },
+      { token: "type", foreground: "66d9ef" },
+      { token: "type.identifier", foreground: "66d9ef" },
+      { token: "identifier", foreground: "f8f8f2" },
+      { token: "function", foreground: "a6e22e" },
+      { token: "string", foreground: "e6db74" },
+      { token: "number", foreground: "ae81ff" },
+      { token: "regexp", foreground: "e6db74" },
+      { token: "operator", foreground: "f92672" },
+      { token: "delimiter", foreground: "f8f8f2" },
+      { token: "tag", foreground: "f92672" },
+      { token: "namespace", foreground: "66d9ef" },
+    ],
+    colors: {
+      "editor.background": "#272822",
+      "editor.foreground": "#f8f8f2",
+      "editorLineNumber.foreground": "#75715e",
+      "editorLineNumber.activeForeground": "#cfcfc2",
+      "editor.lineHighlightBackground": "#3e3f37",
+      "editor.selectionBackground": "#49483e",
+      "editor.inactiveSelectionBackground": "#49483e88",
+      "editor.wordHighlightBackground": "#49483e66",
+      "editorCursor.foreground": "#f8f8f0",
+      "editorIndentGuide.background1": "#49483e",
+      "editorIndentGuide.activeBackground1": "#66d9ef",
+      "editorGutter.background": "#272822",
+      "editorGutter.modifiedBackground": "#66d9ef",
+      "editorGutter.addedBackground": "#a6e22e",
+      "editorGutter.deletedBackground": "#f92672",
+      "editorWidget.background": "#2f3029",
+      "editorWidget.border": "#49483e",
+      "editorWidget.foreground": "#f8f8f2",
+      "editorSuggestWidget.background": "#2f3029",
+      "editorSuggestWidget.border": "#49483e",
+      "editorSuggestWidget.foreground": "#f8f8f2",
+      "editorSuggestWidget.selectedBackground": "#49483e",
+      "editorSuggestWidget.highlightForeground": "#66d9ef",
+      "editorHoverWidget.background": "#2f3029",
+      "editorHoverWidget.border": "#49483e",
+      "editorHoverWidget.foreground": "#f8f8f2",
+      "editorError.foreground": "#f92672",
+      "editorWarning.foreground": "#e6db74",
+      "editorInfo.foreground": "#66d9ef",
+      "editorHint.foreground": "#b0b1a3",
+      "editorOverviewRuler.errorForeground": "#f92672",
+      "editorOverviewRuler.warningForeground": "#e6db74",
+      "scrollbar.shadow": "#00000000",
+      "scrollbarSlider.background": "#b0b1a340",
+      "scrollbarSlider.hoverBackground": "#b0b1a366",
+      "minimap.background": "#272822",
+      "peekView.border": "#66d9ef",
+      "peekViewEditor.background": "#1e1f1c",
+      "peekViewResult.background": "#2f3029",
+      "peekViewResult.selectionBackground": "#49483e",
+      "peekViewTitle.background": "#2f3029",
+      "diffEditor.insertedTextBackground": "#a6e22e33",
+      "diffEditor.removedTextBackground": "#f9267233",
+    },
+  });
+
+  monaco.editor.defineTheme("anvil-dracula", {
+    base: "vs-dark",
+    inherit: true,
+    rules: [
+      { token: "comment", foreground: "6272a4", fontStyle: "italic" },
+      { token: "keyword", foreground: "ff79c6" },
+      { token: "keyword.control", foreground: "ff79c6" },
+      { token: "type", foreground: "8be9fd" },
+      { token: "type.identifier", foreground: "8be9fd" },
+      { token: "identifier", foreground: "f8f8f2" },
+      { token: "function", foreground: "50fa7b" },
+      { token: "string", foreground: "f1fa8c" },
+      { token: "number", foreground: "bd93f9" },
+      { token: "regexp", foreground: "ff5555" },
+      { token: "operator", foreground: "ff79c6" },
+      { token: "delimiter", foreground: "f8f8f2" },
+      { token: "tag", foreground: "ff79c6" },
+      { token: "namespace", foreground: "8be9fd" },
+    ],
+    colors: {
+      "editor.background": "#282a36",
+      "editor.foreground": "#f8f8f2",
+      "editorLineNumber.foreground": "#6272a4",
+      "editorLineNumber.activeForeground": "#f8f8f2",
+      "editor.lineHighlightBackground": "#3a3d51",
+      "editor.selectionBackground": "#44475a",
+      "editor.inactiveSelectionBackground": "#44475a88",
+      "editor.wordHighlightBackground": "#44475a66",
+      "editorCursor.foreground": "#f8f8f2",
+      "editorIndentGuide.background1": "#44475a",
+      "editorIndentGuide.activeBackground1": "#bd93f9",
+      "editorGutter.background": "#282a36",
+      "editorGutter.modifiedBackground": "#8be9fd",
+      "editorGutter.addedBackground": "#50fa7b",
+      "editorGutter.deletedBackground": "#ff5555",
+      "editorWidget.background": "#303341",
+      "editorWidget.border": "#44475a",
+      "editorWidget.foreground": "#f8f8f2",
+      "editorSuggestWidget.background": "#303341",
+      "editorSuggestWidget.border": "#44475a",
+      "editorSuggestWidget.foreground": "#f8f8f2",
+      "editorSuggestWidget.selectedBackground": "#44475a",
+      "editorSuggestWidget.highlightForeground": "#8be9fd",
+      "editorHoverWidget.background": "#303341",
+      "editorHoverWidget.border": "#44475a",
+      "editorHoverWidget.foreground": "#f8f8f2",
+      "editorError.foreground": "#ff5555",
+      "editorWarning.foreground": "#f1fa8c",
+      "editorInfo.foreground": "#8be9fd",
+      "editorHint.foreground": "#b3b6cc",
+      "editorOverviewRuler.errorForeground": "#ff5555",
+      "editorOverviewRuler.warningForeground": "#f1fa8c",
+      "scrollbar.shadow": "#00000000",
+      "scrollbarSlider.background": "#b3b6cc40",
+      "scrollbarSlider.hoverBackground": "#b3b6cc66",
+      "minimap.background": "#282a36",
+      "peekView.border": "#bd93f9",
+      "peekViewEditor.background": "#21222c",
+      "peekViewResult.background": "#303341",
+      "peekViewResult.selectionBackground": "#44475a",
+      "peekViewTitle.background": "#303341",
+      "diffEditor.insertedTextBackground": "#50fa7b33",
+      "diffEditor.removedTextBackground": "#ff555533",
+    },
+  });
+
+  monaco.editor.defineTheme("anvil-nord", {
+    base: "vs-dark",
+    inherit: true,
+    rules: [
+      { token: "comment", foreground: "7b88a1", fontStyle: "italic" },
+      { token: "keyword", foreground: "81a1c1" },
+      { token: "keyword.control", foreground: "81a1c1" },
+      { token: "type", foreground: "8fbcbb" },
+      { token: "type.identifier", foreground: "8fbcbb" },
+      { token: "identifier", foreground: "eceff4" },
+      { token: "function", foreground: "88c0d0" },
+      { token: "string", foreground: "a3be8c" },
+      { token: "number", foreground: "b48ead" },
+      { token: "regexp", foreground: "ebcb8b" },
+      { token: "operator", foreground: "81a1c1" },
+      { token: "delimiter", foreground: "eceff4" },
+      { token: "tag", foreground: "81a1c1" },
+      { token: "namespace", foreground: "8fbcbb" },
+    ],
+    colors: {
+      "editor.background": "#2e3440",
+      "editor.foreground": "#eceff4",
+      "editorLineNumber.foreground": "#7b88a1",
+      "editorLineNumber.activeForeground": "#eceff4",
+      "editor.lineHighlightBackground": "#3b4252",
+      "editor.selectionBackground": "#4c566a",
+      "editor.inactiveSelectionBackground": "#4c566a88",
+      "editor.wordHighlightBackground": "#434c5e",
+      "editorCursor.foreground": "#d8dee9",
+      "editorIndentGuide.background1": "#4c566a",
+      "editorIndentGuide.activeBackground1": "#88c0d0",
+      "editorGutter.background": "#2e3440",
+      "editorGutter.modifiedBackground": "#88c0d0",
+      "editorGutter.addedBackground": "#a3be8c",
+      "editorGutter.deletedBackground": "#bf616a",
+      "editorWidget.background": "#3b4252",
+      "editorWidget.border": "#4c566a",
+      "editorWidget.foreground": "#eceff4",
+      "editorSuggestWidget.background": "#3b4252",
+      "editorSuggestWidget.border": "#4c566a",
+      "editorSuggestWidget.foreground": "#eceff4",
+      "editorSuggestWidget.selectedBackground": "#4c566a",
+      "editorSuggestWidget.highlightForeground": "#88c0d0",
+      "editorHoverWidget.background": "#3b4252",
+      "editorHoverWidget.border": "#4c566a",
+      "editorHoverWidget.foreground": "#eceff4",
+      "editorError.foreground": "#bf616a",
+      "editorWarning.foreground": "#ebcb8b",
+      "editorInfo.foreground": "#88c0d0",
+      "editorHint.foreground": "#b6c0d0",
+      "editorOverviewRuler.errorForeground": "#bf616a",
+      "editorOverviewRuler.warningForeground": "#ebcb8b",
+      "scrollbar.shadow": "#00000000",
+      "scrollbarSlider.background": "#b6c0d040",
+      "scrollbarSlider.hoverBackground": "#b6c0d066",
+      "minimap.background": "#2e3440",
+      "peekView.border": "#88c0d0",
+      "peekViewEditor.background": "#272c36",
+      "peekViewResult.background": "#3b4252",
+      "peekViewResult.selectionBackground": "#4c566a",
+      "peekViewTitle.background": "#3b4252",
+      "diffEditor.insertedTextBackground": "#a3be8c33",
+      "diffEditor.removedTextBackground": "#bf616a33",
     },
   });
 }
