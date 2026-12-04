@@ -6,7 +6,7 @@
 
 | Field | Value |
 |---|---|
-| File version | 2.0 |
+| File version | 2.1 |
 | Applies to | Anvil IDE **0.0.2** (released) |
 | Last updated | 2026-12-04 |
 | Owner | Project author |
@@ -28,8 +28,8 @@
 - **Released:** 0.0.1 — open/edit C++, clangd intelligence, diagnostics, `.deb`.
 - **Released:** 0.0.2 — Russian/English UI, six themes, font picker,
   automatic include resolution, Git panel, VS Code benchmarks.
-- **Next:** 0.0.3 — performance (L-01…L-03), navigation, and the Codewhale
-  connector (§7.10).
+- **Next:** 0.0.3 — complete Git workflow and code navigation, with the
+  Codewhale agent last; 0.0.4 — speed and more languages (§7.10).
 - **Roadmap:** §7 — global plan with per-item status for Phase 1–4, release
   map, cross-cutting workstreams, and the definition of 1.0.
 - **Your two backlog fields:** §8 Bugs and §9 Improvements. Add entries with
@@ -538,18 +538,18 @@ and the document says so.
 
 ### 6.2. Explicit non-features (not bugs)
 
-Terminal, debugger/DAP, build/run/CMake configure, Git staging/commit/diff,
-AI provider, plugins, auto-update, Rust/Python servers, Tree-sitter index.
-Their panels show a phase notice; the Start button in run configuration is
-disabled.
+Terminal, debugger/DAP, build/run/CMake configure, Git network operations and
+branch/merge UI (0.0.3), AI provider (0.0.3, last), plugins, auto-update,
+Rust/Python servers (0.0.4), Tree-sitter index. Their panels show a phase
+notice; the Start button in run configuration is disabled.
 
 ### 6.3. Known limitations carried from 0.0.1
 
 | ID | Limitation | Impact | Plan |
 |---|---|---|---|
-| L-01 | Startup ~0.85 s, above 500 ms goal | Perceived slowness | Lazy Monaco bundle / custom URI scheme; target 0.0.3 |
-| L-02 | Full stack with clangd exceeds 300 MiB | Memory pressure | Tune clangd background index, lazy UI; investigate in 0.0.3 |
-| L-03 | Single classic UI bundle (`file://` constraint) | No code splitting | Custom URI scheme in 0.0.3 |
+| L-01 | Startup ~0.85 s, above 500 ms goal | Perceived slowness | Lazy Monaco bundle / custom URI scheme; target 0.0.4 |
+| L-02 | Full stack with clangd exceeds 300 MiB | Memory pressure | Tune clangd background index, lazy UI; target 0.0.4 |
+| L-03 | Single classic UI bundle (`file://` constraint) | No code splitting | Custom URI scheme in 0.0.4 |
 | L-04 | `lintian` unavailable in reference environment | Package lint unverified | Run on a clean Ubuntu box before public release |
 | L-05 | Clean-VM `apt install` not executed in container | Install path unverified end-to-end | Owner to verify on a real Ubuntu 24.04 machine |
 | L-06 | Demo APT signing key | Not for public distribution | Generate an offline release key before publishing |
@@ -589,9 +589,9 @@ knows what comes next.
 |---|---|---|---|
 | **0.0.1** | Phase 1 MVP | C++ editing, clangd intelligence, sandbox, `.deb` | Shipped 2026-11-13 |
 | **0.0.2** | Personalization + dependency intelligence + Git | IMP-001, IMP-002, IMP-004, IMP-006, IMP-007, IMP-008, IMP-009, IMP-010 (§7.6) | Shipped 2026-12-04 |
-| 0.0.3 (tentative) | Speed, navigation, agent | Performance L-01…L-03, Phase 2 navigation, IMP-003 Codewhale | Planned — see §7.10 |
-| 0.0.4 (tentative) | Build / run / debug | Phase 3 | Planned |
-| 0.0.5 (tentative) | Parity + ecosystem | Phase 4 remainder | Planned |
+| **0.0.3** | Git and navigation | Full Git workflow (IMP-011), code navigation (IMP-012), IMP-003 Codewhale last | Planned — highest priority |
+| **0.0.4** | Speed and languages | Performance L-01…L-03, Rust/Python through LSP | Planned |
+| 0.0.5 (tentative) | Build / run / debug | Phase 3 | Planned |
 | 1.0.0 (tentative) | Public release | §7.9 criteria | Planned |
 
 ### 7.2. Phase 1 — MVP (shipped in 0.0.1)
@@ -685,15 +685,17 @@ Goal: an IDE that can replace a heavyweight one for daily C++ work, plus an
 extension surface.
 
 - [~] Git panel. **IMP-009** delivered in 0.0.2: status, stage, unstage,
-      commit, and a unified diff viewer. Branch switching and a side-by-side
-      diff editor remain (0.0.3).
+      commit, and a unified diff viewer. **IMP-011** completes it in 0.0.3:
+      branches, hunk staging, side-by-side diff, history, blame, stash,
+      merge/rebase, conflict resolution.
 - [ ] Diff editor (Monaco `createDiffEditor`) driven by Git status.
 - [ ] Refactorings beyond LSP: extract function, inline variable
       (through `libclang` in the core).
 - [ ] Global index (Tree-sitter + `libclang`) for instant project-wide search.
-- [ ] AI assistant panel. **IMP-003** brings a Codewhale connector to 0.0.2
-      as an opt-in, read-only MVP; it is not started yet. Other providers and
-      agentic tool use are not scheduled.
+- [ ] AI assistant panel. **IMP-003** brings a Codewhale connector at the end
+      of 0.0.3. The agent may use its own tools, gated by the ask/auto/full
+      access switch (IMP-013). Other providers are architecturally possible but
+      not scheduled.
 - [ ] Plugin SDK with a WASM sandbox and explicit capabilities.
 - [x] Themes. **IMP-002** and **IMP-007** delivered six themes plus `auto`
       in 0.0.2: Anvil Dark, Light, High Contrast, Monokai, Dracula, and Nord,
@@ -731,7 +733,7 @@ Theme: **“Make it yours, make it resolve your dependencies, keep your history.
 | IMP-008 | Font picker with per-family preview | DONE (0.0.2) | Dropdown renders each family name in its own font |
 | IMP-009 | Git panel (stage, unstage, commit, diff) | DONE (0.0.2) | Hooks and repository filters cannot execute |
 | IMP-010 | VS Code benchmark comparison | DONE (0.0.2) | Reproducible script and honest methodology |
-| IMP-003 | Codewhale agent in the AI panel | DEFERRED (0.0.3) | Owner asked to move it to the end; needs an ADR |
+| IMP-003 | Codewhale agent in the AI panel (tools + access modes) | DEFERRED (0.0.3, last) | Agent may use tools; ask/auto/full switch; needs an ADR |
 
 **0.0.2 exit criteria — final state:**
 
@@ -758,38 +760,6 @@ agent for this release. The agent (IMP-003) moves to the end of the roadmap.
 
 **Still out of 0.0.2:** build execution, debugger, terminal, plugin sandbox,
 auto-update, Rust/Python servers, Git branch switching and merge/rebase.
-
-### 7.10. Release 0.0.3 plan (draft)
-
-Theme: **“Fast, navigable, and optionally connected.”** Scope is tentative
-until the owner re-confirms it.
-
-Priority order:
-
-1. **Performance debt L-01…L-03.** Lazy Monaco loading, a custom `anvil://`
-   URI scheme so ES modules can be split, and clangd background-index tuning.
-   Targets: interactive under 500 ms on the reference VM; full C++ stack under
-   300 MiB. Re-measure and record in `docs/benchmarks.md`.
-2. **Navigation (Phase 2).** Symbol outline panel using the existing
-   `lsp/documentSymbols`, Go to Symbol in File (`Ctrl+Shift+O`) and Workspace
-   (`Ctrl+T`), plus a UI command for the already-implemented `lsp/rename`.
-3. **Multi-language.** `rust-analyzer` and `pylsp`/`pyright` through the same
-   sandboxed manager, starting with Rust or Python end-to-end rather than both
-   at once. LSP providers must register per language, not `cpp` only.
-4. **Codewhale connector (IMP-003), last.** Needs an ADR, a security review, a
-   fake-transport test, and the owner's answers on transport (`exec` vs
-   `mcp-server`) and tool policy (read-only in 0.0.3).
-5. **Git follow-ups.** Branch switching, a side-by-side diff editor, and a
-   refresh triggered by the file watcher. Keep hooks and filters disabled.
-
-Exit criteria for 0.0.3:
-
-- Startup and idle memory meet the targets, or the owner formally revises them
-  with measurements.
-- At least one non-C++ language works end-to-end through LSP.
-- Outline and both Go to Symbol commands work on a real project.
-- `./scripts/test.sh`, UI gates, E2E, and the `.deb` verifier pass.
-- No new P0/P1 bug is open.
 
 ### 7.7. Cross-cutting workstreams
 
@@ -852,8 +822,9 @@ These are not tied to a phase and can be scheduled in any release.
 |---|---|
 | 0.0.1 | Phase 1: a working C++ editor with clangd and a sandbox |
 | 0.0.2 | Personalization, automatic dependency resolution, Git panel, benchmarks |
-| 0.1.0 (tentative) | Phase 2: multi-language and navigation |
-| 0.2.0 (tentative) | Phase 3: build, run, debug, terminal |
+| 0.0.3 | Complete Git workflow, code navigation, Codewhale agent with access modes |
+| 0.0.4 | Speed (L-01…L-03) and additional languages through LSP |
+| 0.1.0 (tentative) | Phase 3: build, run, debug, terminal |
 | 1.0.0 (tentative) | Phase 4 essentials + production release criteria |
 
 **1.0.0 is not “all phases done”.** It means:
@@ -872,6 +843,64 @@ and §9 for that release. `PROJECT.md` stays the living status file; the
 masterprompt is the frozen assignment for that version.
 
 ---
+
+### 7.10. Release plan 0.0.3 and 0.0.4
+
+The owner set this order on 2026-12-04. It overrides earlier drafts.
+
+#### 0.0.3 — complete Git and code navigation (highest priority)
+
+Theme: **“Work in the editor, not around it.”**
+
+1. **A fully working Git client (IMP-011).** The owner's explicit priority.
+   - Branch switching and creation, including detached HEAD handling.
+   - Hunk- and line-level staging and unstaging in a proper diff editor.
+   - Side-by-side diff editor driven by Monaco `createDiffEditor`.
+   - History: log, per-file history, and blame annotations.
+   - Stash: save, list, apply, drop.
+   - Merge and rebase with explicit confirmation, plus a conflict list and
+     "open in editor" for conflicted files.
+   - Refresh driven by the file watcher; status must never go stale.
+   - Hooks and repository filters stay neutralised; network operations
+     (fetch/push/pull) remain out of scope.
+2. **Code navigation (IMP-012).**
+   - Symbol outline panel from `lsp/documentSymbols`.
+   - Go to Symbol in File (`Ctrl+Shift+O`) and Workspace (`Ctrl+T`).
+   - Rename-symbol UI for the already-implemented `lsp/rename`, applying a
+     `WorkspaceEdit` atomically with a preview.
+   - Project-wide reference search grouped by file.
+3. **Codewhale agent (IMP-003), last in the cycle.** The owner delegated the
+   transport decision. Design:
+   - Transport: `codewhale exec --output-format stream-json` as the MVP, behind
+     a provider interface so other agents can be added later; MCP is a
+     follow-up transport, not a 0.0.3 requirement.
+   - The agent may use its own tools. Access is controlled by an explicit
+     `ask / auto / full access` switch (IMP-013), not by disabling the agent.
+   - Still requires an ADR, a security review, and a fake-transport test.
+
+Exit criteria for 0.0.3:
+
+- A user can switch branches, stage hunks, commit, view history and blame,
+  stash, and resolve a merge conflict without leaving Anvil.
+- Outline, both Go to Symbol commands, and rename work on a real C++ project.
+- No new P0/P1 bug; all tests, UI gates, E2E, and `.deb` verification pass.
+
+#### 0.0.4 — speed and other languages
+
+1. **Performance debt L-01…L-03.** Lazy Monaco loading, a custom `anvil://` URI
+   scheme so ES modules can be split, and clangd background-index tuning.
+   Targets: interactive under 500 ms on the reference VM; full C++ stack under
+   300 MiB. Re-measure and record in `docs/benchmarks.md`.
+2. **More languages.** `rust-analyzer` and `pylsp`/`pyright` through the same
+   sandboxed manager, starting with one language end-to-end. LSP providers must
+   register per language, not `cpp` only.
+
+Exit criteria for 0.0.4:
+
+- Startup and idle memory meet the targets, or the owner formally revises them
+  with measurements.
+- At least one non-C++ language works end-to-end through LSP with no C++
+  regressions.
 
 ## 8. Bugs
 
@@ -1144,100 +1173,83 @@ Typecheck/build, E2E screenshots per theme, manual contrast check.
 
 ### IMP-003 — Codewhale agent in the AI assistant
 
-- **Status:** DEFERRED (0.0.3)
-- **Priority:** medium (last item of 0.0.3, owner decision 2026-12-04)
-- **Area:** UI AI panel + core process management + security
-- **Why:** the owner uses Codewhale and wants in-IDE assistance without copying
-  code into a separate chat.
+- **Status:** DEFERRED (0.0.3, last item)
+- **Priority:** medium — after Git and navigation
+- **Area:** UI AI panel, core process management, security, settings
+- **Why:** the owner uses Codewhale and wants in-IDE assistance. The owner
+  delegated the transport choice and asked for a real agent, not a read-only
+  chat box, with an explicit access switch.
 
-- **Entry points:** `core/src/ipc/server.cpp` (`Impl::dispatch`) for a new
-  `ai/` method namespace, `core/src/ipc/validate.cpp` for their validators,
-  `core/src/security/sandbox.cpp` (`SandboxSpec`) for the child profile,
-  `core/src/util/process.cpp` for argv spawn and streaming,
-  `apps/desktop/src/features/AiPanel.tsx` (currently a Phase 4 placeholder),
-  new `apps/desktop/src/stores/ai.ts`, `apps/desktop/src/ipc/api.ts` and
-  `apps/desktop/src/ipc/bridge.ts` for streamed events,
-  `apps/desktop/src/commands.ts` for toggle commands, and
-  `apps/desktop/src/layout/Modals.tsx` for the one-time consent dialog.
+**Goal:** a working Codewhale agent inside Anvil that can use its own tools,
+with the user in control of how much autonomy it has.
 
-**Goal:** connect a locally installed Codewhale agent to the Anvil AI panel,
-opt-in, with explicit context control and no automatic edits.
+**Transport decision (owner delegated, 2026-12-04):**
+`codewhale exec --output-format stream-json` is the 0.0.3 MVP. It uses fixed
+argv, the workspace as cwd, a minimal environment, and streams parsed events
+into the panel. It sits behind an `AgentProvider` interface so other agents can
+be added later without changing the UI. `codewhale mcp-server` over stdio with
+an approval bridge is the follow-up transport, not a 0.0.3 requirement.
 
-**Proposed integration (needs an ADR before coding)**
-- Detect `codewhale` on `PATH` (or a configured absolute path) from the shell or
-  core; expose availability in `system/info`.
-- **MVP transport:** spawn `codewhale exec --output-format stream-json` with
-  fixed argv, workspace cwd, a minimal environment (`PATH`, `HOME`, `XDG_*`,
-  `LANG`), and no inherited Anvil/secret variables; stream parsed events into
-  the panel. No tools, no automatic approvals, no file writes to the workspace.
-- **Later transport:** `codewhale mcp-server` over stdio with an approval
-  bridge for tool calls. Do not enable tools in 0.0.2.
-- Context is explicit: active file, selection, and `@file` mentions chosen by
-  the user. Show a context chip list and total size before sending.
-- Provider setting: `ai.provider` ∈ `none | codewhale`; default `none`.
-  `ai.codewhalePath` optional absolute path.
-- Codewhale owns its own credentials/auth; Anvil never reads or stores API
-  keys. If Codewhale is not authenticated, show its own error message.
+**Access modes (IMP-013):** a visible switch in the panel and status bar.
+- `ask` (default) — every tool call or file modification the agent proposes is
+  shown with its exact argv/paths and must be approved. Approval can be
+  one-shot or "for the rest of this session".
+- `auto` — the agent runs its own tools without per-call prompts inside the
+  workspace; destructive operations (delete, overwrite outside the current
+  file, `git` writes, spawning shells) still require approval.
+- `full access` — the agent runs its tools without prompts. Hard limits remain:
+  the workspace path jail, no secret files, no writes to `~/.config/anvil`, no
+  changes to Anvil settings, and every action is audited. Outside the workspace
+  the agent cannot act at all.
+
+The mode is a setting (`ai.accessMode`), validated in core, shown in the UI, and
+never silently raised. Switching down takes effect immediately and cancels
+pending approvals.
 
 **In scope**
-- AI panel UI: message list, streaming assistant output (Markdown, code
-  blocks), stop button, clear, context chips.
-- Shell/core: process lifecycle, timeout, cancellation, stderr → output panel,
-  redaction of secrets in logs, audit event per prompt (metadata only, never
-  content).
-- Error states: binary missing, not authenticated, provider unreachable,
-  rate-limited, cancelled.
-- A one-time consent dialog per workspace explaining what is sent and where.
+- AI panel: message list, streaming Markdown/code output, stop, clear, context
+  chips (active file, selection, `@file`), and a total context size.
+- One-time consent per workspace naming the executable, the workspace, the
+  provider, and the fact that source excerpts and tool calls leave the machine.
+- Process lifecycle, timeout, cancellation, stderr to the output panel, secret
+  redaction, and one audit event per prompt and per tool call (metadata only).
+- Error states: binary missing, not authenticated, unreachable provider,
+  rate-limited, cancelled, tool denied.
 
-**Out of scope**
-- Automatic file edits, multi-step agentic tool use, repository-wide context
-  crawling, telemetry, cloud Anvil accounts.
-- Other providers (OpenAI/Anthropic/Ollama) — keep the provider interface
-  extensible but do not implement them in 0.0.2.
-- Sending secrets or `.env` contents; explicit denylist and user warning.
+**Out of scope (0.0.3)**
+- Other providers (OpenAI/Anthropic/Ollama) and other agent binaries; the
+  interface must allow them, the implementation does not include them.
+- Repository-wide context crawling and telemetry.
+- Automatic edits outside the workspace or to Anvil's own configuration.
 
 **Security constraints**
-- The consent dialog must name the executable, the workspace, and the fact
-  that source excerpts leave the machine to the configured model provider.
-- Redact secrets from context before sending; never attach `.env`, key files,
-  or `~/.ssh`, `~/.config/anvil` by default.
-- Network is allowed only for the Codewhale child when the feature is enabled;
-  Anvil itself still makes no network requests.
-- The child runs with argv (no shell), `no_new_privs`, and a defined sandbox
-  profile: read-only workspace, read-only system paths, writable only to
-  Codewhale's own config/cache directories so it can keep its auth and
-  sessions, and network access only when the feature is enabled.
-- The AI consent dialog lists the exact executable and states that Codewhale
-  reads its own credentials; Anvil never reads or forwards them.
-- Every prompt/response metadata event goes to the audit log; content is not
-  logged.
-- A visible “AI is enabled” indicator in the panel and status bar.
+- Codewhale owns its credentials; Anvil never reads, stores, or forwards API
+  keys.
+- The child runs with argv, `no_new_privs`, a defined sandbox profile, and a
+  minimal environment; network only while the feature is enabled.
+- Hard denylist regardless of access mode: `.env`, private keys, `~/.ssh`,
+  `~/.gnupg`, keyrings, `~/.config/anvil`.
+- Every prompt, tool call, approval, and denial is audited with metadata only.
+- No automatic file writes without an explicit mode and a visible indicator.
 
 **Acceptance criteria**
-1. With `codewhale` installed and authenticated, the user can enable the panel,
-   attach the current selection, ask a question, and see a streamed answer.
+1. With `codewhale` installed and authenticated, the user enables the panel,
+   attaches a selection, asks a question, and sees a streamed answer.
 2. Stop cancels the child and leaves the panel usable.
-3. With `codewhale` missing, the panel explains how to install it and stays
-   disabled; no crash.
-4. With the feature disabled (default), no child process and no network.
-5. No automatic edits; the workspace is not modified.
-6. Audit log contains one entry per prompt with size/model metadata only.
-7. The `.deb` does not depend on Codewhale (Suggests only, if anything).
+3. The access switch changes behaviour: `ask` blocks on approvals, `auto` runs
+   non-destructive tools, `full access` runs all tools; each mode is visible.
+4. A denied tool call is reported to the user and to the audit log.
+5. With the feature disabled (default), no child process and no network.
+6. The `.deb` does not depend on Codewhale (Suggests only).
 
 **Verification**
-Fake Codewhale executable test (stream-json fixture) in core tests; manual E2E
-with the real binary; screenshots of consent, streaming, error, and stop.
+Fake Codewhale executable with a stream-json fixture in core tests; manual E2E
+with the real binary; screenshots of consent, streaming, approval, and each
+access mode.
 
-**Open questions for the owner**
-1. Should 0.0.2 allow Codewhale tools (`--auto`) with per-call approvals, or
-   keep the MVP read-only? (Recommendation: read-only in 0.0.2.)
-2. Should Anvil pass a model/provider flag explicitly, or use the user's
-   Codewhale config? (Recommendation: use Codewhale config; no flags.)
-3. Is `codewhale exec` stable enough, or should the MVP target
-   `codewhale mcp-server` from the start? (Recommendation: `exec` MVP, MCP in
-   0.0.3.)
-
----
+**Open question for the owner (non-blocking):** should `full access` also allow
+writes outside the workspace when the agent asks for a specific path? Current
+design says no; the workspace jail is absolute.
 
 ### IMP-004 — Font selection
 
@@ -1528,6 +1540,100 @@ states that explicitly.
 
 ---
 
+### IMP-011 — Complete Git workflow
+
+- **Status:** PLANNED (0.0.3) — highest priority
+- **Area:** core Git service, UI SCM panel, diff editor, security
+- **Why:** IMP-009 gave status, stage, unstage, commit, and a unified diff. The
+  owner wants a fully working Git client, and made it the top priority for
+  0.0.3.
+
+**In scope**
+- Branch list, switch, create, and delete (with confirmation); detached HEAD is
+  shown honestly.
+- Hunk- and line-level stage/unstage in a Monaco diff editor.
+- Side-by-side diff via `monaco.editor.createDiffEditor`.
+- History: log, per-file history, and blame annotations in the editor gutter.
+- Stash: save, list, apply, pop, drop.
+- Merge and rebase with explicit confirmation; conflict list; "open conflicted
+  file" action.
+- Status refresh on file-watcher events.
+
+**Out of scope:** fetch, push, pull, remotes, submodules, Git LFS, and any
+network operation.
+
+**Security constraints**
+- Every new subcommand goes through the existing hardened argv spawn: fixed
+  environment, `core.hooksPath=/dev/null`, no fsmonitor, no external diff or
+  textconv, no signing, clean/smudge filters neutralised, process filters
+  refused.
+- Destructive operations (branch delete, stash drop, reset, rebase) require a
+  confirmation naming the exact command.
+- Paths and branch names are validated; output stays bounded; every spawn is
+  audited.
+
+**Acceptance criteria**
+1. Switch branch, stage a single hunk, commit, view history and blame, stash and
+   restore, and resolve a conflict without leaving Anvil.
+2. A repository hook, external diff driver, or clean filter still cannot execute.
+3. A `process` filter is still refused.
+4. Status updates within one second of an external file change.
+5. Tests cover each new subcommand's argv, validators, and failure path.
+
+---
+
+### IMP-012 — Code navigation
+
+- **Status:** PLANNED (0.0.3)
+- **Area:** UI outline/symbols, Monaco providers, core LSP methods
+- **Why:** navigation is the second half of the 0.0.3 theme. `lsp/documentSymbols`
+  and `lsp/rename` exist in core but have no UI.
+
+**In scope**
+- Symbol outline panel from `lsp/documentSymbols` with hierarchical symbols,
+  click-to-navigate, and live refresh.
+- Go to Symbol in File (`Ctrl+Shift+O`) and in Workspace (`Ctrl+T`).
+- Rename-symbol UI: preview the `WorkspaceEdit`, apply atomically, report
+  conflicts, and update open models.
+- Project-wide reference search grouped by file, reusing the references dialog.
+
+**Security constraints**
+- Rename edits are workspace-relative, validated, size-bounded, and applied
+  through the existing atomic write path with conflict detection.
+- No new process is started.
+
+**Acceptance criteria**
+1. Outline lists symbols for a real C++ file and navigates on click.
+2. Both Go to Symbol commands work and filter as you type.
+3. Rename updates every file in the workspace edit, reports stale files, and
+   never writes outside the workspace.
+4. References open grouped by file with correct positions.
+
+---
+
+### IMP-013 — Agent access modes (ask / auto / full access)
+
+- **Status:** PLANNED (0.0.3, with IMP-003)
+- **Area:** settings, AI panel, core approval bridge, audit
+- **Why:** the owner wants the agent to use its tools, controlled by an explicit
+  access switch rather than a permanently limited agent.
+
+**Modes**
+- `ask` — every tool call is presented with exact argv/paths and approved.
+  Session-wide approval is possible but explicit.
+- `auto` — non-destructive tools run automatically; destructive tools still ask.
+- `full access` — all tools run automatically inside the workspace jail.
+
+**Hard limits in every mode:** workspace path jail, secret denylist, no writes
+to `~/.config/anvil` or Anvil settings, no privilege escalation, audit for every
+call. The mode is persisted as `ai.accessMode`, shown in the panel and status
+bar, never raised silently, and lowering it cancels pending approvals.
+
+**Acceptance criteria:** each mode behaves as described in a fake-agent test;
+a denial is visible and audited; switching down cancels pending requests.
+
+---
+
 ## 10. Working agreement for AI sessions
 
 ### 10.1. Session protocol
@@ -1734,7 +1840,8 @@ Delivered:
   are checked against it by `scripts/check-version.sh`.
 - Debian pre-release versioning: `0.0.2~pre1-1` sorts before the future
   `0.0.2-1`, so `apt install` upgrades cleanly to the final release.
-- Not started: IMP-003 (Codewhale, needs ADR/security review).
+- Not started: IMP-003 (Codewhale, 0.0.3 last), IMP-011 (complete Git),
+  IMP-012 (navigation), IMP-013 (agent access modes).
 - Rejected by the owner: IMP-005 (environment profiles from shell setup
   scripts). Dependency resolution is generic (IMP-006).
 

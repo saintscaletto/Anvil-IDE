@@ -1,146 +1,221 @@
 # Anvil IDE
 
-> **Status: 0.0.2 (experimental).** C and C++ editing with clangd
-> intelligence, a native C++ core, a sandboxed language server, and a Monaco
-> UI inside WebKitGTK — with English/Russian UI, six themes, font selection,
-> automatic include resolution, and a Git panel. Build/run, debugging, the
-> integrated terminal, plugins, and AI are **not** part of this release.
+### Forge C++ at full speed.
 
-## Project handbook
+A C++-first desktop IDE with a native C++ core, clangd intelligence, and the
+footprint of a lightweight editor. No Electron, no bundled Chromium, no
+telemetry. **0.0.2 · Apache-2.0 · Ubuntu 24.04 LTS**
 
-[`PROJECT.md`](PROJECT.md) is the single source of truth for a new working
-session: concept, architecture, security invariants, build and test commands,
-current release state, roadmap, and the owner-maintained **Bugs** and
-**Improvements** backlog. Start there; the master prompt is historical.
+![Anvil IDE — welcome screen, dark theme](docs/screenshots/0.0.2/en-dark-welcome.png)
 
-## What is Anvil?
+---
 
-Anvil is a modern integrated development environment focused on C and C++, built for developers who want the analytical power of a heavyweight IDE without the memory cost, startup time, and background churn.
+## Why Anvil exists
 
-Most modern editors bolt C++ support on top of a generic text editor. Anvil takes the opposite approach: C++ is the first-class citizen from day one. Its architecture combines a battle-tested editor frontend (Monaco) with a purpose-built native core written in C++, giving you:
+Heavyweight C++ IDEs give you real intelligence and then charge you a gigabyte
+of RAM for it. Lightweight editors start instantly and then ask you to hand-wire
+`compile_commands.json`, `includePath`, and a dozen extensions before the first
+squiggle makes sense.
 
-- **Real C++ intelligence** — powered by clangd, the same engine that drives
-  world-class C++ tooling. Accurate completion, go-to-definition, find
-  references, signature help, formatting, and diagnostics that understand your
-  code, not just your text.
-- **A native core** — workspace access, language-server management, file
-  watching, settings, and security policy are all C++20, behind a validated
-  JSON-RPC contract, not a JavaScript bridge.
-- **A tiny footprint** — no bundled Chromium, no Electron. The entire `.deb`
-  is about 1.4 MB; the system WebView provides the renderer.
-- **Security first** — project files are untrusted, every IPC path is
-  workspace-scoped and validated, and clangd runs in bubblewrap + seccomp with
-  a read-only workspace and no network.
-- **Multi-language by design** — the LSP manager is generic; this release wires
-  only C/C++. Rust and Python are Phase 2.
+Anvil takes a third path: **C++ intelligence is the product, not a plugin.**
 
-## Why "Anvil"?
+- **A native C++20 core.** Workspace jail, file watching, LSP lifecycle,
+  sandboxing, and security policy live in a separate native process behind a
+  validated JSON-RPC contract — not in JavaScript.
+- **Real clangd intelligence.** Completion, hover, definition, references,
+  signature help, formatting, and diagnostics from the same engine that powers
+  world-class C++ tooling.
+- **A shell you can afford to run.** Monaco inside the system WebKitGTK view.
+  Nothing bundled, nothing idling in the background.
+- **Dependencies that resolve themselves.** Anvil reads your compile database
+  and mounts your include directories read-only in the sandbox. No `includePath`
+  busywork.
+- **Security as architecture.** Untrusted project files, an argv-only process
+  model, a workspace path jail, and clangd inside bubblewrap + seccomp with no
+  network.
 
-Because good code isn't written — it's forged. Anvil is the surface you strike against: hard, precise, and honest. Every tool in your workflow swings down onto it, and what comes out is something you can ship.
+## The numbers
 
-## What works in 0.0.2
+Measured on the same machine and display, VS Code 1.142 with extensions
+disabled and a fresh profile. Full methodology and caveats:
+[`docs/benchmarks-vscode.md`](docs/benchmarks-vscode.md).
 
-- Open a real folder; lazy file tree with inotify refresh; create, rename, and
-  delete files and folders.
-- Tabs with dirty state, crash-safe workspace state restore, atomic saves, and
-  external-change detection with Reload/Overwrite.
-- Monaco editor with C++ syntax highlighting, minimap, bracket colorization,
-  view-state restore, and per-file models.
-- Six themes plus automatic system following; all UI text pairs meet WCAG AA.
-- English and Russian interface with instant switching (`Automatic`, English,
-  Русский), typed dictionaries, and pluralization. Diagnostics and logs stay in
-  the language of the underlying tool.
-- UI and editor font family, size, line height, and ligature settings backed by
-  installed fontconfig families, with safe fallbacks, plus a picker that renders
-  each family name in its own typeface.
-- Six themes: Anvil Dark, Light, High Contrast, Monokai, Dracula, and Nord,
-  plus automatic system following.
-- Git panel: branch and ahead/behind status, staged/changed lists, stage,
-  unstage, commit, and a unified diff viewer. Repository hooks and filters are
-  disabled.
-- Automatic dependency resolution: `compile_commands.json` files are merged and
-  their include folders are mounted read-only in the language-server sandbox, so
-  projects with dependencies in `/opt`, `/usr/local`, or `~/deps` work without
-  hand-written `includePath` configuration. Anything unusual gets a one-click
-  prompt, and credential folders are never exposed.
-- clangd lifecycle in a sandbox: hover, completion, go-to-definition, find
-  references, signature help, formatting requests, and diagnostics.
-- Problems panel with real clangd diagnostics and click-to-navigate.
-- Status bar with branch, problem counts, cursor, indentation, EOL, encoding,
-  language, clangd state, and sandbox state.
-- Command palette, quick open by file name, settings, security status, and
-  native folder/file dialogs.
-- A built-in smoke/E2E mode and web-view screenshots for verification.
+| | **Anvil 0.0.2** | VS Code 1.142 |
+|---|---|---|
+| Idle memory with a project (PSS) | **280 MiB** | 1014 MiB |
+| Installed size | **40 MiB** | 972 MiB |
+| Download | **1.4 MB `.deb`** | npm/Electron bundle |
+| Renderer | **system WebKitGTK** | bundled Chromium |
+| Start to interactive | 869 ms | **400 ms** (window visible) |
+| Telemetry | **none** | opt-out |
 
-Everything else is an explicit roadmap empty state, not a fake implementation.
+Anvil is **3.6× lighter in memory** and **~24× smaller on disk**. Startup is
+its known weak spot and the next performance milestone: the 869 ms is spent in
+WebKitGTK process startup and loading the Monaco bundle, and the two startup
+milestones are not identical (Anvil reports a ready bridge and editor; VS Code
+reports a visible window). The roadmap says so plainly instead of hiding it.
 
-## Install (Ubuntu 24.04)
+## What it does today
 
-A ready package is built into `dist/`:
+### C++ intelligence, sandboxed
+
+clangd runs in bubblewrap with a read-only workspace, a private cache, no
+network, and a seccomp deny-list. Release builds fail closed if the sandbox is
+unavailable — there is no silent unsandboxed fallback.
+
+Hover, completion, go-to-definition, find-all-references, signature help,
+formatting requests, and a Problems panel with click-to-navigate.
+
+### Includes that just work
+
+This is the difference users notice first. Build with
+`-DCMAKE_EXPORT_COMPILE_COMMANDS=ON`, open the project, and dependency headers
+resolve without a single setting:
+
+- Every `compile_commands.json` in the tree is merged; a single database inside
+  the workspace is handed to clangd untouched.
+- Include roots under `/usr/local`, `/opt`, and safe `$HOME` folders are mounted
+  read-only automatically.
+- Unusual roots get a one-click banner that persists your choice.
+- External build trees work through `lsp.compileCommandsPath`.
+- `~/.ssh`, `~/.gnupg`, keyrings, and credential stores are never mounted and
+  never suggested.
+
+| Before | One click later |
+|---|---|
+| ![Unresolved headers banner](docs/screenshots/0.0.2/pending-include-banner.png) | ![Resolved](docs/screenshots/0.0.2/auto-deps-resolved.png) |
+
+### A Git client in the sidebar
+
+Branch, ahead/behind, staged and changed files, per-file and bulk
+stage/unstage, commit with a message, and a unified diff viewer — without
+leaving the editor.
+
+![Git panel](docs/screenshots/0.0.2/git-panel.png)
+
+Repository hooks, fsmonitor, external diff drivers, textconv, commit signing,
+and clean/smudge filters cannot execute; a repository that defines a process
+filter is refused. Only local operations are exposed: no fetch, push, or pull.
+
+### Make it yours
+
+Six themes — Anvil Dark, Light, High Contrast, Monokai, Dracula, Nord — plus
+automatic system following. Every theme has a matching Monaco theme and meets
+WCAG AA contrast for UI text.
+
+![Theme picker](docs/screenshots/0.0.2/themes-picker.png)
+
+UI and editor font family, size, line height, and ligatures. The picker renders
+**every family name in its own typeface**, with a live sample and a search
+field.
+
+![Font picker](docs/screenshots/0.0.2/font-picker.png)
+
+### English and Russian
+
+Instant switching with `Automatic (system)`, English, and Русский. Typed
+dictionaries, pluralization, localized dates, and `<html lang>`. Diagnostics
+and logs stay in the language of the tool that produced them.
+
+| Light | High contrast |
+|---|---|
+| ![Russian light theme](docs/screenshots/0.0.2/ru-light-editor.png) | ![High contrast](docs/screenshots/0.0.2/ru-high-contrast-editor.png) |
+
+### The rest of the workshop
+
+Command palette (30+ commands), quick open by file name, breadcrumbs, tabs with
+crash-safe state restore, atomic conflict-aware saves, external-change
+detection, an output channel, security status, and a full settings modal.
+
+## Install
 
 ```bash
-sudo apt install ./dist/anvil_0.0.2-1_amd64.deb
-anvil /path/to/your/project
+sudo apt install ./anvil_0.0.2-1_amd64.deb
+anvil ~/src/my-project
 ```
 
-Recommended packages (installed automatically as Recommends by apt):
-`bubblewrap`, `clangd-18`, `gdb` or `lldb`, `git`, `cmake`, and `ninja-build`.
+Ubuntu 24.04 LTS, x86_64. apt pulls in the recommended runtime:
+`bubblewrap`, `clangd-18`, `gdb` or `lldb`, `git`, `cmake`, `ninja-build`.
 
-The package also installs a minimal AppArmor profile for `/usr/bin/bwrap`
-(`/etc/apparmor.d/anvil-bwrap`) so bubblewrap can create user namespaces on
-Ubuntu 24.04. If your environment blocks user namespaces entirely, the language
-server is refused rather than run unsandboxed; the Security Status dialog shows
-why.
+The package installs a minimal AppArmor profile for `/usr/bin/bwrap` so
+bubblewrap can create user namespaces on Ubuntu 24.04. If user namespaces are
+blocked entirely, the language server is refused rather than run unsandboxed;
+Security Status explains why.
 
-To build from source, see [docs/BUILD.md](docs/BUILD.md).
+Prefer to build it yourself? [`docs/BUILD.md`](docs/BUILD.md).
 
-## Architecture
+## How it is built
 
 ```
 React + Monaco (WebKitGTK web process)
         │ window.webkit.messageHandlers.anvil
         ▼
-C++ shell (GTK window, dialogs, core supervisor)
+C++ shell (GTK window, native dialogs, core supervisor)
         │ newline-delimited JSON-RPC over pipes
         ▼
-C++ core (workspace jail, fs, watcher, LSP manager, security)
+C++ core (workspace jail, fs, watcher, LSP, Git, security)
         │ bubblewrap + seccomp
         ▼
 clangd
 ```
 
-The master prompt names Tauri for the desktop host. The author's instruction
-for this iteration was to write the application in C++, and the Rust/Tauri
-toolchain is not present in the reference build environment. The shell is
-therefore a native C++ WebKitGTK host; it is intentionally thin and can be
-replaced without touching the core. The rationale and consequences are
-recorded in
-[docs/adr/0001-native-cpp-shell.md](docs/adr/0001-native-cpp-shell.md).
+- **Core** — C++20, no GUI dependency, testable through `anvil-core --stdio`.
+- **Shell** — thin GTK3/WebKitGTK host; replaceable without touching the core.
+- **UI** — React 18, TypeScript, Zustand, Monaco.
+- **Contract** — every IPC method has a typed validator; every path is
+  workspace-relative and canonicalised.
 
-See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for the component map, IPC
-methods, data flows, and deliberate omissions.
+More: [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) and
+[ADR-0001](docs/adr/0001-native-cpp-shell.md) on the native shell decision.
 
-## Security
+## Security posture
 
-- Workspace-scoped relative paths only; symlink escapes are rejected after
-  canonicalisation; rename/delete operate on links without following them.
-- Workspace selection is mediated by the native shell: only the CLI path,
-  native-dialog choices, and recent projects can become roots, so a compromised
-  UI cannot silently widen the jail.
+- Workspace path jail with symlink-escape rejection; workspace roots are
+  mediated by the native shell, never chosen by the UI.
 - No `system()`, `popen()`, or `sh -c`: every process is started with an argv
-  array.
-- clangd runs in bubblewrap with a read-only workspace, a private cache, no
-  network, and a seccomp deny-list (ptrace, mount, keyring, BPF, io_uring,
-  non-UNIX sockets).
-- Release builds fail closed if the sandbox is unavailable. Unsandboxed LSP is
-  compiled out; the development override requires a dev build, an environment
-  variable, and a setting, and is written to the audit log.
-- Strict CSP, local assets only, no remote content, no telemetry, no AI
-  provider. Secrets are not stored in this release.
-- Security events are written to `~/.config/anvil/logs/security.log` with
-  redaction.
+  array and a minimal explicit environment.
+- clangd under bubblewrap + seccomp: read-only workspace, private cache, no
+  network.
+- Git spawned with hooks, fsmonitor, external diff, textconv, signing, and
+  repository filters neutralised; process filters refused.
+- Strict CSP, packaged local assets, no remote content, no telemetry, no
+  secrets in settings or logs.
+- Audit log for every spawn and every include-root decision, with redaction.
 
-Read the full [threat model](docs/security/threat-model.md).
+Full threat model: [`docs/security/threat-model.md`](docs/security/threat-model.md).
+
+## Roadmap
+
+**0.0.2 — shipped 2026-12-04.** Six themes, font picker, Russian/English UI,
+automatic include resolution, Git panel, benchmarks.
+
+**0.0.3 — the Git and navigation release (priority).**
+
+- A complete Git workflow: branch switching and creation, staged/unstaged
+  hunk-level actions, side-by-side diff editor, history and blame, stash,
+  merge/rebase with explicit confirmation, and conflict resolution.
+- Code navigation: symbol outline, Go to Symbol in File and Workspace,
+  rename-symbol UI, and reference search across the project.
+- Codewhale agent at the end of the cycle, with an `ask / auto / full access`
+  switch and a provider interface designed to host other agents later.
+
+**0.0.4 — speed and breadth.**
+
+- Startup under 500 ms and a full C++ stack under 300 MiB: lazy Monaco, a
+  custom `anvil://` URI scheme, and clangd index tuning.
+- More languages through the same sandboxed LSP manager: Rust and Python first.
+
+Later: build/run/debug, integrated terminal, plugin SDK. The living plan,
+including the definition of 1.0, is [`PROJECT.md`](PROJECT.md).
+
+## Known limitations
+
+- Startup is above the 500 ms goal; memory is already below the 300 MiB target.
+- No build/run, debugger, integrated terminal, plugin SDK, or AI yet. Those
+  panels state their phase instead of pretending to work.
+- Git: no push/pull, branch switching, merge/rebase, or hunk staging yet.
+- Native GTK file dialogs follow the system locale, not the in-app language.
+- The APT repository in `dist/` uses a demonstration key; do not publish it.
 
 ## Build and test
 
@@ -149,44 +224,25 @@ Read the full [threat model](docs/security/threat-model.md).
 ./scripts/build.sh release # release binaries + UI bundle
 ./scripts/build-deb.sh     # .deb, SBOM, signed local APT repo
 ./scripts/verify-deb.sh dist/anvil_0.0.2-1_amd64.deb
+./scripts/bench-compare.sh # Anvil vs VS Code (needs Xvfb + code)
 ```
 
-Test hooks:
+UI gates: `npm run typecheck`, `npm run build`, `npm run check:contrast`,
+`npm run check:i18n`.
 
-```bash
-ANVIL_UI_DIR=$PWD/apps/desktop/dist \
-ANVIL_CORE_PATH=$PWD/build/dev/core/anvil-core \
-build/dev/shell/anvil --smoke-test --dev
-```
+## Project documents
 
-Screenshots and Anvil-only benchmarks are in [docs/benchmarks.md](docs/benchmarks.md);
-the VS Code comparison is in [docs/benchmarks-vscode.md](docs/benchmarks-vscode.md);
-UI evidence is in `docs/screenshots/`.
-
-## Known limitations of 0.0.2
-
-- Start-up to interactive measured 869 ms in the reference comparison, above
-  the 500 ms goal and slower than VS Code's 400 ms to first window. WebKitGTK
-  process startup and the 3.6 MB Monaco bundle dominate. A lazy bundle and a
-  custom URI scheme are planned for 0.0.3.
-- Idle PSS with a project was 280 MiB, below the 300 MiB target and 3.6× lighter
-  than VS Code (1014 MiB). Adding clangd for a full C++ session raises it and
-  still needs tuning.
-- No build/run, debugger, terminal, Git staging/commit, plugin, or AI support
-  yet. Those panels state their phase instead of pretending to work. The
-  Codewhale connector (IMP-003) is deferred to 0.0.3.
-- Native GTK file dialogs follow the system locale, not the in-app language
-  setting.
-- A dependency folder outside `/usr/local`, `/opt`, and `$HOME` needs one click
-  to approve; sensitive folders such as `~/.ssh` can never be approved.
-- The UI is a single bundle because `file://` cannot reliably load lazy ES
-  module chunks; a custom URI scheme is planned.
-- The local APT repository in `dist/` is signed with a demonstration key. It
-  must not be used for public distribution.
-- `lintian` was not available in the reference environment; structural
-  package checks and a GUI smoke test were used instead.
+| Document | Contents |
+|---|---|
+| [`PROJECT.md`](PROJECT.md) | Single source of truth: architecture, invariants, roadmap, bugs, improvements |
+| [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) | Components, IPC, data flows |
+| [`docs/security/threat-model.md`](docs/security/threat-model.md) | Threats and mitigations |
+| [`docs/BUILD.md`](docs/BUILD.md) | Build, sysroot fallback, packaging |
+| [`docs/benchmarks.md`](docs/benchmarks.md) | Anvil's own measurements |
+| [`docs/benchmarks-vscode.md`](docs/benchmarks-vscode.md) | Head-to-head with VS Code |
+| [`docs/releases/v0.0.2.md`](docs/releases/v0.0.2.md) | 0.0.2 release notes |
 
 ## License
 
-Apache-2.0. See [LICENSE](LICENSE). The bundled Monaco, React, React DOM, and
-Zustand components are MIT-licensed; notices are in the package copyright file.
+Apache-2.0. See [LICENSE](LICENSE). Bundled Monaco, React, React DOM, and
+Zustand are MIT-licensed; notices are in the package copyright file.
