@@ -221,7 +221,7 @@ unsandboxed fallback.
   staging. A repository that defines a `process` filter is refused with
   `PermissionDenied` rather than executed.
 - 0.0.2 exposes only local operations: status, diff, stage, unstage, commit.
-  Network Git (clone, fetch, pull, push, remotes) is scheduled for 0.0.3 with
+  Network Git (clone, fetch, pull, push, remotes) is scheduled for 0.0.4 with
   IMP-014 and will be explicit, foreground, and confirmed; there is no
   background fetch, polling, or automatic retry.
 - Paths are workspace-relative and validated by the shared path validator.
@@ -234,7 +234,7 @@ unsandboxed fallback.
   `.git/index`; a future release should wrap it in bubblewrap with a writable
   `.git` and a read-only worktree.
 
-### 4.7b. Network Git and credentials (planned, 0.0.3)
+### 4.7b. Network Git and credentials (planned, 0.0.4)
 
 - The only outbound path from Anvil is Git, and only on an explicit,
   user-confirmed action naming the remote and refspec. No background fetch, no
@@ -285,7 +285,7 @@ unsandboxed fallback.
    manager for the clangd binary. Future releases should verify a pinned
    package version or signature.
 5. **Secret storage arrives with network Git.** IMP-014 adds libsecret/D-Bus
-   integration in 0.0.3 before clone/fetch/pull/push ship. Plaintext JSON is
+   integration in 0.0.4 before clone/fetch/pull/push ship. Plaintext JSON is
    never used. Until then, no Anvil feature stores a secret.
 6. **No build/debug/terminal sandbox yet.** Those features are not implemented;
    when they are, they need separate capability profiles. Running arbitrary

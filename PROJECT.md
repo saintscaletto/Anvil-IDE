@@ -6,14 +6,14 @@
 
 | Field | Value |
 |---|---|
-| File version | 2.2 |
+| File version | 2.3 |
 | Applies to | Anvil IDE **0.0.2** (released) |
 | Last updated | 2026-12-04 |
 | Owner | Project author |
 | Repository | `github.com/saintscaletto/anvilide` |
 | Working branch | `main` (0.0.2 released) |
 | Current artifact | `dist/anvil_0.0.2-1_amd64.deb` (1.40 MiB) |
-| Target platform | Ubuntu 24.04 LTS, x86_64 |
+| Target platform | Ubuntu 20.04 – 26.04 LTS, x86_64 (20.04/26.04 land in 0.0.3) |
 | License | Apache-2.0 (bundled Monaco/React/Zustand are MIT) |
 
 ---
@@ -28,9 +28,9 @@
 - **Released:** 0.0.1 — open/edit C++, clangd intelligence, diagnostics, `.deb`.
 - **Released:** 0.0.2 — Russian/English UI, six themes, font picker,
   automatic include resolution, Git panel, VS Code benchmarks.
-- **Next:** 0.0.3 — a complete Git client plus code navigation; 0.0.4 —
-  speed and more languages; 0.0.5 — Codewhale agent and an interface refresh
-  (§7.10).
+- **Next:** 0.0.3 — run on Ubuntu 20.04/22.04/24.04/26.04; 0.0.4 — a complete
+  Git client plus code navigation; 0.0.5 — speed and more languages; 0.0.6 —
+  Codewhale agent and an interface refresh (§7.10).
 - **Roadmap:** §7 — global plan with per-item status for Phase 1–4, release
   map, cross-cutting workstreams, and the definition of 1.0.
 - **Your two backlog fields:** §8 Bugs and §9 Improvements. Add entries with
@@ -543,17 +543,17 @@ and the document says so.
 ### 6.2. Explicit non-features (not bugs)
 
 Terminal, debugger/DAP, build/run/CMake configure, the remaining Git UI
-(branch switching, merge/rebase, remotes — 0.0.3), AI provider (0.0.5),
-plugins, auto-update, Rust/Python servers (0.0.4), Tree-sitter index. Their
+(branch switching, merge/rebase, remotes — 0.0.4), AI provider (0.0.6),
+plugins, auto-update, Rust/Python servers (0.0.5), Tree-sitter index. Their
 panels show a phase notice; the Start button in run configuration is disabled.
 
 ### 6.3. Known limitations carried from 0.0.1
 
 | ID | Limitation | Impact | Plan |
 |---|---|---|---|
-| L-01 | Startup ~0.85 s, above 500 ms goal | Perceived slowness | Lazy Monaco bundle / custom URI scheme; target 0.0.4 |
-| L-02 | Full stack with clangd exceeds 300 MiB | Memory pressure | Tune clangd background index, lazy UI; target 0.0.4 |
-| L-03 | Single classic UI bundle (`file://` constraint) | No code splitting | Custom URI scheme in 0.0.4 |
+| L-01 | Startup ~0.85 s, above 500 ms goal | Perceived slowness | Lazy Monaco bundle / custom URI scheme; target 0.0.5 |
+| L-02 | Full stack with clangd exceeds 300 MiB | Memory pressure | Tune clangd background index, lazy UI; target 0.0.5 |
+| L-03 | Single classic UI bundle (`file://` constraint) | No code splitting | Custom URI scheme in 0.0.5 |
 | L-04 | `lintian` unavailable in reference environment | Package lint unverified | Run on a clean Ubuntu box before public release |
 | L-05 | Clean-VM `apt install` not executed in container | Install path unverified end-to-end | Owner to verify on a real Ubuntu 24.04 machine |
 | L-06 | Demo APT signing key | Not for public distribution | Generate an offline release key before publishing |
@@ -593,10 +593,11 @@ knows what comes next.
 |---|---|---|---|
 | **0.0.1** | Phase 1 MVP | C++ editing, clangd intelligence, sandbox, `.deb` | Shipped 2026-11-13 |
 | **0.0.2** | Personalization + dependency intelligence + Git | IMP-001, IMP-002, IMP-004, IMP-006, IMP-007, IMP-008, IMP-009, IMP-010 (§7.6) | Shipped 2026-12-04 |
-| **0.0.3** | A complete Git client + navigation | IMP-011 (local + network Git), IMP-014 (credentials), IMP-012 (navigation) | Planned — highest priority |
-| **0.0.4** | Speed and languages | Performance L-01…L-03, Rust/Python through the LSP manager | Planned |
-| **0.0.5** | Agent + interface refresh | IMP-003 Codewhale with IMP-013 access modes, IMP-015 UI overhaul | Planned |
-| 0.0.6 (tentative) | Build / run / debug | Phase 3 | Planned |
+| **0.0.3** | Distribution support | IMP-016: install and run on Ubuntu 20.04, 22.04, 24.04, 26.04 | Planned — highest priority |
+| **0.0.4** | A complete Git client + navigation | IMP-011 (local + network Git), IMP-014 (credentials), IMP-012 (navigation) | Planned |
+| **0.0.5** | Speed and languages | Performance L-01…L-03, Rust/Python through the LSP manager | Planned |
+| **0.0.6** | Agent + interface refresh | IMP-003 Codewhale with IMP-013 access modes, IMP-015 UI overhaul | Planned |
+| 0.0.7 (tentative) | Build / run / debug | Phase 3 | Planned |
 | 1.0.0 (tentative) | Public release | §7.9 criteria | Planned |
 
 ### 7.2. Phase 1 — MVP (shipped in 0.0.1)
@@ -690,14 +691,14 @@ Goal: an IDE that can replace a heavyweight one for daily C++ work, plus an
 extension surface.
 
 - [~] Git panel. **IMP-009** delivered in 0.0.2: status, stage, unstage,
-      commit, and a unified diff viewer. **IMP-011** completes it in 0.0.3:
+      commit, and a unified diff viewer. **IMP-011** completes it in 0.0.4:
       branches, hunk staging, side-by-side diff, history, blame, stash,
       merge/rebase, conflict resolution.
 - [ ] Diff editor (Monaco `createDiffEditor`) driven by Git status.
 - [ ] Refactorings beyond LSP: extract function, inline variable
       (through `libclang` in the core).
 - [ ] Global index (Tree-sitter + `libclang`) for instant project-wide search.
-- [ ] AI assistant panel. **IMP-003** ships in 0.0.5 with the ask/auto/full
+- [ ] AI assistant panel. **IMP-003** ships in 0.0.6 with the ask/auto/full
       access switch (IMP-013). The design allows an agent to use its own tools;
       other providers are architecturally possible but not scheduled.
 - [ ] Plugin SDK with a WASM sandbox and explicit capabilities.
@@ -711,7 +712,7 @@ extension surface.
       with typed dictionaries, pluralization, and `<html lang>`. The structure
       supports more languages; none are scheduled yet.
 - [ ] Secret storage through libsecret/D-Bus. **IMP-014** makes this a
-      prerequisite for network Git in 0.0.3. Nothing in 0.0.2 stores secrets.
+      prerequisite for network Git in 0.0.4. Nothing in 0.0.2 stores secrets.
 - [x] Security audit log with redaction (shipped early in 0.0.1).
 - [ ] Dependency auditing in CI (`npm audit` is manual today; C++ and Rust
       dependency audits are not wired into a pipeline).
@@ -737,7 +738,7 @@ Theme: **“Make it yours, make it resolve your dependencies, keep your history.
 | IMP-008 | Font picker with per-family preview | DONE (0.0.2) | Dropdown renders each family name in its own font |
 | IMP-009 | Git panel (stage, unstage, commit, diff) | DONE (0.0.2) | Hooks and repository filters cannot execute |
 | IMP-010 | VS Code benchmark comparison | DONE (0.0.2) | Reproducible script and honest methodology |
-| IMP-003 | Codewhale agent in the AI panel (tools + access modes) | PLANNED (0.0.5) | Agent may use tools; ask/auto/full switch; needs an ADR |
+| IMP-003 | Codewhale agent in the AI panel (tools + access modes) | PLANNED (0.0.6) | Agent may use tools; ask/auto/full switch; needs an ADR |
 
 **0.0.2 exit criteria — final state:**
 
@@ -793,7 +794,7 @@ These are not tied to a phase and can be scheduled in any release.
    The core and IPC contract are unaffected; the shell is replaceable.
 2. **Phase 4 items pulled into 0.0.2.** The owner requested localization,
    themes, fonts, Git, and a Codewhale connector. Localization, themes, fonts,
-   and Git shipped; the agent moved to 0.0.5. Remaining Phase 4 items stay in
+   and Git shipped; the agent moved to 0.0.6. Remaining Phase 4 items stay in
    §7.5.
 3. **References, signature help, formatting, and the settings UI shipped in
    0.0.1**, although the master prompt listed references in Phase 2 and
@@ -826,9 +827,10 @@ These are not tied to a phase and can be scheduled in any release.
 |---|---|
 | 0.0.1 | Phase 1: a working C++ editor with clangd and a sandbox |
 | 0.0.2 | Personalization, automatic dependency resolution, Git panel, benchmarks |
-| 0.0.3 | Complete Git client including remotes, plus code navigation |
-| 0.0.4 | Speed (L-01…L-03) and additional languages through LSP |
-| 0.0.5 | Codewhale agent with access modes, and an interface refresh |
+| 0.0.3 | Ubuntu 20.04 – 26.04 support |
+| 0.0.4 | Complete Git client including remotes, plus code navigation |
+| 0.0.5 | Speed (L-01…L-03) and additional languages through LSP |
+| 0.0.6 | Codewhale agent with access modes, and an interface refresh |
 | 0.1.0 (tentative) | Phase 3: build, run, debug, terminal |
 | 1.0.0 (tentative) | Phase 4 essentials + production release criteria |
 
@@ -849,13 +851,74 @@ masterprompt is the frozen assignment for that version.
 
 ---
 
-### 7.10. Release priorities 0.0.3 – 0.0.5
+### 7.10. Release priorities 0.0.3 – 0.0.6
 
-The owner fixed this order on 2026-12-04. It overrides earlier drafts. Each
-release has one theme; work from a later release does not start early unless the
-owner re-scopes.
+The owner fixed this order on 2026-12-04: distribution support comes first
+because development will happen on Ubuntu 26.04 as well. Everything planned
+earlier shifts by exactly one release. Each release has one theme; work from a
+later release does not start early unless the owner re-scopes.
 
-#### 0.0.3 — complete Git + code navigation (highest priority)
+#### 0.0.3 — run on Ubuntu 20.04, 22.04, 24.04, and 26.04 (highest priority)
+
+Theme: **“One project, four LTS releases.”**
+
+Today the `.deb` is built on Ubuntu 24.04 and therefore requires glibc 2.38,
+`libgtk-3-0t64`, and `libspdlog1.12-fmt9`. It cannot install on 20.04 or 22.04,
+and its suite is hardcoded to `noble`. IMP-016 fixes that.
+
+Scope:
+
+1. **Build floor on the oldest release.** Build the release artifacts inside an
+   Ubuntu 20.04 container so the glibc symbol floor is 2.31 and the binaries run
+   on 20.04 through 26.04 (glibc is forward-compatible, never backward).
+2. **Toolchain on 20.04.** 20.04 ships CMake 3.16 and GCC 9; the project needs
+   CMake ≥ 3.20 and C++20. Use a newer GCC from `ubuntu-toolchain-r/test` plus
+   `-static-libstdc++ -static-libgcc` for the 20.04 variant, so users do not
+   need a newer libstdc++ than their release provides. This is documented, not
+   hidden, and costs roughly 1.5 MB in the package.
+3. **WebKit duality.** 20.04 provides `webkit2gtk-4.0`; 22.04+ provides
+   `webkit2gtk-4.1`. The shell uses the WebKit2 C API that exists in both, so
+   the build takes `-DANVIL_WEBKIT=4.0|4.1` and selects the pkg-config module.
+   Two artifacts come from one source tree.
+4. **Per-release packaging.** Build one `.deb` per Ubuntu release in a container,
+   so `dpkg-shlibdeps` emits that release's real dependency names
+   (`libgtk-3-0` vs `libgtk-3-0t64`, `libspdlog1.10` vs `1.12-fmt9`).
+   `scripts/build-deb.sh` stops hardcoding `noble`; the suite comes from the
+   build environment.
+5. **AppArmor only where it applies.** The bwrap profile is needed where
+   unprivileged user namespaces are restricted (Ubuntu 23.10+). Install it
+   conditionally; do not ship a dead file on 20.04 and 22.04.
+6. **Smoke test in every container.** `--smoke-test` under Xvfb inside each
+   image, plus `anvil-core --self-test` and an install/remove cycle. If
+   bubblewrap cannot create a user namespace in that container, the release
+   must fail closed with a clear message, not a crash.
+7. **Non-Ubuntu fallback.** Produce a plain `tar.gz` with the binaries and UI
+   assets, so Debian/Fedora/Arch users can run Anvil without a distro package.
+   This is a fallback, not a supported matrix.
+
+**Out of scope for 0.0.3:** non-x86_64 architectures, Flatpak/snap/AppImage,
+Windows, macOS.
+
+Exit criteria:
+
+- `anvil_0.0.3-1_*.deb` installs and starts on Ubuntu 20.04, 22.04, 24.04, and
+  26.04, verified by a scripted smoke test in a container per release.
+- `anvil --version`, `anvil-core --self-test`, and a GUI smoke pass on all four.
+- The dependency list on each release resolves with `apt-get install -s`.
+- No `GLIBC_*` symbol newer than the target release; checked by a script.
+- The `tar.gz` fallback runs on Debian 12.
+
+**Known risks (documented, not hidden):**
+
+- Ubuntu 20.04 left standard support in April 2025 and is ESM-only; WebKitGTK
+  4.0 there is older than 4.1. If a WebKit feature is missing, the UI must
+  degrade gracefully rather than crash. Owner explicitly asked for 20.04.
+- Ubuntu 26.04 is new; GCC, CMake, and glibc move again. The `-Werror` build may
+  surface new warnings; budget time for that.
+- Static libstdc++ on the 20.04 variant enlarges the package and is a deliberate
+  trade-off.
+
+#### 0.0.4 — complete Git + code navigation
 
 Theme: **“Work in the editor, not around it.”**
 
@@ -879,17 +942,15 @@ Theme: **“Work in the editor, not around it.”**
      a preview.
    - Project-wide reference search grouped by file.
 
-**Out of scope for 0.0.3:** agent work, performance rework, additional
-languages, build/run/debug, terminal.
-
 Exit criteria:
 
 - Switch branches, stage hunks, commit, view history and blame, stash, resolve a
   merge conflict, and fetch/pull/push against a remote without leaving Anvil.
 - Outline, both Go to Symbol commands, and rename work on a real C++ project.
-- No new P0/P1 bug; tests, UI gates, E2E, and `.deb` verification pass.
+- No new P0/P1 bug; tests, UI gates, E2E, and `.deb` verification pass on every
+  supported Ubuntu release from 0.0.3.
 
-#### 0.0.4 — speed and languages
+#### 0.0.5 — speed and languages
 
 Theme: **“Fast, and no longer C++-only.”**
 
@@ -908,30 +969,27 @@ Exit criteria:
 - At least one non-C++ language works end-to-end through LSP with no C++
   regressions.
 
-#### 0.0.5 — agent and interface refresh
+#### 0.0.6 — agent and interface refresh
 
 Theme: **“An assistant, and a sharper workshop.”**
 
-1. **Codewhale agent (IMP-003)** at last, with the access-mode switch
-   (IMP-013). Transport: `codewhale exec --output-format stream-json` behind an
+1. **Codewhale agent (IMP-003)** with the access-mode switch (IMP-013).
+   Transport: `codewhale exec --output-format stream-json` behind an
    `AgentProvider` interface so other agents can follow; MCP is a later
    transport. The agent may use its own tools under `ask / auto / full access`,
    with the workspace jail, secret denylist, and audit log always enforced.
    Requires an ADR, a security review, and a fake-transport test.
-2. **Interface refresh (IMP-015).** A deliberate pass over the whole UI:
-   labels and wording, icon set, spacing and alignment, empty states, panel
-   headers, dialogs, and the status bar. Goal: consistent, calm, and
-   self-explanatory — not a redesign of the layout or the design language.
-   Every change must keep the six themes and WCAG AA intact.
-
-**Out of scope for 0.0.5:** new editor features, new languages, build/debug.
+2. **Interface refresh (IMP-015).** One icon set, consistent labels and wording
+   in English and Russian, spacing against the 8 px baseline, consistent empty
+   states and dialogs. No layout or design-language change; all six themes keep
+   WCAG AA.
 
 Exit criteria:
 
 - The agent works end-to-end with each access mode demonstrably different.
-- No visible string is inconsistent or untranslated; icons are one coherent
-  set; all themes still pass the contrast gate.
-- Tests, UI gates, E2E, and `.deb` verification pass.
+- No inconsistent or untranslated visible string; icons form one set; all themes
+  pass the contrast gate.
+- Tests, UI gates, E2E, and `.deb` verification pass on every supported release.
 
 ## 8. Bugs
 
@@ -1205,8 +1263,8 @@ Typecheck/build, E2E screenshots per theme, manual contrast check.
 
 ### IMP-003 — Codewhale agent in the AI assistant
 
-- **Status:** PLANNED (0.0.5)
-- **Priority:** high — first item of 0.0.5
+- **Status:** PLANNED (0.0.6)
+- **Priority:** high — first item of 0.0.6
 - **Area:** UI AI panel, core process management, security, settings
 - **Why:** the owner uses Codewhale and wants in-IDE assistance. The owner
   delegated the transport choice and asked for a real agent, not a read-only
@@ -1216,11 +1274,11 @@ Typecheck/build, E2E screenshots per theme, manual contrast check.
 with the user in control of how much autonomy it has.
 
 **Transport decision (owner delegated, 2026-12-04):**
-`codewhale exec --output-format stream-json` is the 0.0.3 MVP. It uses fixed
+`codewhale exec --output-format stream-json` is the MVP (0.0.6). It uses fixed
 argv, the workspace as cwd, a minimal environment, and streams parsed events
 into the panel. It sits behind an `AgentProvider` interface so other agents can
 be added later without changing the UI. `codewhale mcp-server` over stdio with
-an approval bridge is the follow-up transport, not a 0.0.3 requirement.
+an approval bridge is the follow-up transport, not a 0.0.6 requirement.
 
 **Access modes (IMP-013):** a visible switch in the panel and status bar.
 - `ask` (default) — every tool call or file modification the agent proposes is
@@ -1248,7 +1306,7 @@ pending approvals.
 - Error states: binary missing, not authenticated, unreachable provider,
   rate-limited, cancelled, tool denied.
 
-**Out of scope (0.0.3)**
+**Out of scope (0.0.6)**
 - Other providers (OpenAI/Anthropic/Ollama) and other agent binaries; the
   interface must allow them, the implementation does not include them.
 - Repository-wide context crawling and telemetry.
@@ -1542,7 +1600,7 @@ defines a process filter is refused. Paths are workspace-relative and
 validated. Every spawn is audited. No network operations are exposed.
 
 **Out of scope:** branch switching, merge/rebase, rebase UI, push/pull, and a
-side-by-side diff editor (0.0.3).
+side-by-side diff editor (0.0.4).
 
 **Evidence:** `core/tests/test_git.cpp` covers status/stage/unstage/commit,
 hook neutralisation, external-diff neutralisation, clean-filter neutralisation,
@@ -1574,11 +1632,11 @@ states that explicitly.
 
 ### IMP-011 — Complete Git workflow
 
-- **Status:** PLANNED (0.0.3) — highest priority
+- **Status:** PLANNED (0.0.4)
 - **Area:** core Git service, UI SCM panel, diff editor, security
 - **Why:** IMP-009 gave status, stage, unstage, commit, and a unified diff. The
-  owner wants a fully working Git client, and made it the top priority for
-  0.0.3.
+  owner wants a fully working Git client, and scheduled it as the top priority
+  for 0.0.4 (0.0.3 is distribution support).
 
 **In scope**
 - Branch list, switch, create, and delete (with confirmation); detached HEAD is
@@ -1638,9 +1696,9 @@ the status shows ahead/behind only after a fetch the user triggered.
 
 ### IMP-012 — Code navigation
 
-- **Status:** PLANNED (0.0.3)
+- **Status:** PLANNED (0.0.4)
 - **Area:** UI outline/symbols, Monaco providers, core LSP methods
-- **Why:** navigation is the second half of the 0.0.3 theme. `lsp/documentSymbols`
+- **Why:** navigation is the second half of the 0.0.4 theme. `lsp/documentSymbols`
   and `lsp/rename` exist in core but have no UI.
 
 **In scope**
@@ -1667,7 +1725,7 @@ the status shows ahead/behind only after a fetch the user triggered.
 
 ### IMP-013 — Agent access modes (ask / auto / full access)
 
-- **Status:** PLANNED (0.0.5, with IMP-003)
+- **Status:** PLANNED (0.0.6, with IMP-003)
 - **Area:** settings, AI panel, core approval bridge, audit
 - **Why:** the owner wants the agent to use its tools, controlled by an explicit
   access switch rather than a permanently limited agent.
@@ -1690,7 +1748,7 @@ a denial is visible and audited; switching down cancels pending requests.
 
 ### IMP-014 — Git credentials and network policy
 
-- **Status:** PLANNED (0.0.3, required by IMP-011)
+- **Status:** PLANNED (0.0.4, required by IMP-011)
 - **Area:** core, credential storage, settings, UI confirmation, threat model
 - **Why:** network Git (clone/fetch/pull/push) needs credentials. PROJECT.md
   §2.1.6 requires libsecret via D-Bus and forbids secrets in JSON or logs, so
@@ -1759,7 +1817,7 @@ configured? Proposed: only use what exists, plus the libsecret fallback.
 
 ### IMP-015 — Interface refresh
 
-- **Status:** PLANNED (0.0.5)
+- **Status:** PLANNED (0.0.6)
 - **Area:** UI (all layout, features, components), docs screenshots
 - **Why:** the UI grew feature by feature through 0.0.2. Labels, icons, spacing,
   and empty states are individually reasonable but not yet a coherent whole.
@@ -1791,6 +1849,75 @@ configured? Proposed: only use what exists, plus the libsecret fallback.
 2. All six themes pass the contrast gate; screenshots in English and Russian.
 3. Every panel and dialog has a consistent header and empty state.
 4. No layout regressions at 1280×800 or 1920×1080.
+
+---
+
+### IMP-016 — Ubuntu 20.04 – 26.04 distribution support
+
+- **Status:** PLANNED (0.0.3) — highest priority
+- **Area:** build system, packaging, CI, docs
+- **Why:** the owner will develop on Ubuntu 26.04 and needs the IDE to run on
+  other LTS releases too. Today the package is built only on 24.04 and cannot be
+  installed on 20.04 or 22.04.
+
+**Current blockers (verified against the shipped 0.0.2 `.deb` and binaries):**
+1. `Depends: libc6 (>= 2.38)`; `objdump -T` shows a `GLIBC_2.38` symbol
+   requirement. Ubuntu 22.04 (2.35) and 20.04 (2.31) cannot load the binary.
+2. Time64 package names `libgtk-3-0t64` / `libglib2.0-0t64` exist only on
+   24.04+; 20.04 and 22.04 use `libgtk-3-0` / `libglib2.0-0`.
+3. `libspdlog1.12-fmt9` is a 24.04 name; 22.04 ships `libspdlog1.9`, 20.04 has
+   no spdlog package at that version.
+4. `shell/CMakeLists.txt` requires `webkit2gtk-4.1`; 20.04 only has 4.0.
+5. `cmake_minimum_required(VERSION 3.20)` and C++20 clash with 20.04's
+   CMake 3.16 / GCC 9.
+6. The changelog suite and the APT repo path are hardcoded to `noble`.
+7. The bwrap AppArmor profile is installed unconditionally, although the
+   unprivileged-userns restriction only affects 23.10+.
+8. There is no CI, so nothing catches a regression on another release.
+
+**Approach**
+- Build release artifacts inside an Ubuntu 20.04 container (glibc 2.31 floor),
+  with a newer GCC from `ubuntu-toolchain-r/test` and
+  `-static-libstdc++ -static-libgcc` for that variant.
+- Add `-DANVIL_WEBKIT=4.0|4.1` to the shell build; both use the WebKit2 C API
+  the shell already targets.
+- Build one `.deb` per release in a container so `dpkg-shlibdeps` emits the
+  correct dependency names; derive the suite from the environment instead of
+  hardcoding `noble`.
+- Install the AppArmor profile only on releases that need it.
+- Add `scripts/build-distro-matrix.sh` driving `podman`/`docker` images for
+  20.04, 22.04, 24.04, and 26.04: configure, build, package, install, smoke
+  test, remove.
+- Add a `tar.gz` artifact (binaries + UI assets) as a fallback for other
+  distributions.
+- Add a symbol-version check: fail if any binary requires a `GLIBC_*` newer than
+  the target release.
+
+**Out of scope:** aarch64/ARM, Flatpak, snap, AppImage, Windows, macOS.
+
+**Security constraints**
+- No invariant changes: the same sandbox, path jail, and argv-only spawning.
+- The 20.04 variant must still fail closed when bubblewrap cannot create a user
+  namespace; a clearer error message, not a weaker sandbox.
+- Static libstdc++ is a packaging change only; it does not widen access.
+
+**Acceptance criteria**
+1. A `.deb` installs and starts on 20.04, 22.04, 24.04, and 26.04 (container
+   smoke test per release).
+2. `anvil --version`, `anvil-core --self-test`, and the GUI smoke pass on each.
+3. `apt-get install -s ./anvil.deb` resolves on each release.
+4. No `GLIBC_*` requirement newer than the target release (scripted check).
+5. The `tar.gz` fallback runs on Debian 12.
+6. `PROJECT.md`, `README.md`, and `docs/BUILD.md` document the matrix.
+
+**Verification**
+`scripts/build-distro-matrix.sh` output plus the per-release smoke logs; recorded
+in `docs/BUILD.md` with the exact image tags used.
+
+**Open question for the owner (non-blocking):** should 20.04 be best-effort
+(it is ESM-only since April 2025, and its WebKitGTK 4.0 is older) while 22.04
+and 24.04 are hard requirements? Proposed: all four are required, but 20.04 is
+reported separately if a WebKit feature is missing.
 
 ---
 
@@ -2000,9 +2127,10 @@ Delivered:
   are checked against it by `scripts/check-version.sh`.
 - Debian pre-release versioning: `0.0.2~pre1-1` sorts before the future
   `0.0.2-1`, so `apt install` upgrades cleanly to the final release.
-- Not started: IMP-011 (complete Git, including remotes), IMP-014 (Git
-  credentials), IMP-012 (navigation) for 0.0.3; IMP-003/IMP-013 (agent) and
-  IMP-015 (interface refresh) for 0.0.5.
+- Not started: IMP-016 (Ubuntu 20.04–26.04 support) for 0.0.3; IMP-011
+  (complete Git, including remotes), IMP-014 (Git credentials), IMP-012
+  (navigation) for 0.0.4; IMP-003/IMP-013 (agent) and IMP-015 (interface
+  refresh) for 0.0.6.
 - Rejected by the owner: IMP-005 (environment profiles from shell setup
   scripts). Dependency resolution is generic (IMP-006).
 

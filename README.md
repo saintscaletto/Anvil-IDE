@@ -96,7 +96,7 @@ leaving the editor.
 Repository hooks, fsmonitor, external diff drivers, textconv, commit signing,
 and clean/smudge filters cannot execute; a repository that defines a process
 filter is refused. 0.0.2 is local-only: clone, fetch, pull, and push land in
-0.0.3 together with credential handling.
+0.0.4 together with credential handling.
 
 ### Make it yours
 
@@ -139,8 +139,10 @@ sudo apt install ./anvil_0.0.2-1_amd64.deb
 anvil ~/src/my-project
 ```
 
-Ubuntu 24.04 LTS, x86_64. apt pulls in the recommended runtime:
-`bubblewrap`, `clangd-18`, `gdb` or `lldb`, `git`, `cmake`, `ninja-build`.
+Ubuntu 24.04 LTS, x86_64, for 0.0.2. Ubuntu 20.04, 22.04, and 26.04 packages
+land in 0.0.3; until then the binaries require glibc ≥ 2.38. apt pulls in the
+recommended runtime: `bubblewrap`, `clangd-18`, `gdb` or `lldb`, `git`,
+`cmake`, `ninja-build`.
 
 The package installs a minimal AppArmor profile for `/usr/bin/bwrap` so
 bubblewrap can create user namespaces on Ubuntu 24.04. If user namespaces are
@@ -194,7 +196,15 @@ Full threat model: [`docs/security/threat-model.md`](docs/security/threat-model.
 **0.0.2 — shipped 2026-12-04.** Six themes, font picker, Russian/English UI,
 automatic include resolution, Git panel, benchmarks.
 
-**0.0.3 — a complete Git client (priority).**
+**0.0.3 — every Ubuntu LTS, from 20.04 to 26.04 (priority).**
+
+- Build against the oldest supported release so one project runs on 20.04,
+  22.04, 24.04, and 26.04 without glibc or package-name mismatches.
+- Per-release `.deb` files with correct dependency names, plus a plain `tar.gz`
+  for other distributions.
+- Container smoke tests on every release before a package is published.
+
+**0.0.4 — a complete Git client + navigation.**
 
 - Local Git: branch switching and creation, hunk-level staging and unstaging,
   side-by-side diff editor, history and blame, stash, merge/rebase with explicit
@@ -208,13 +218,13 @@ automatic include resolution, Git panel, benchmarks.
 - Code navigation: symbol outline, Go to Symbol in File and Workspace,
   rename-symbol UI, and reference search across the project.
 
-**0.0.4 — speed and breadth.**
+**0.0.5 — speed and breadth.**
 
 - Startup under 500 ms and a full C++ stack under 300 MiB: lazy Monaco, a
   custom `anvil://` URI scheme, and clangd index tuning.
 - More languages through the same sandboxed LSP manager: Rust and Python first.
 
-**0.0.5 — agent and interface refresh.**
+**0.0.6 — agent and interface refresh.**
 
 - The Codewhale agent, with a provider interface for other agents later and an
   `ask / auto / full access` switch that is visible and never raised silently.
@@ -231,7 +241,7 @@ including the definition of 1.0, is [`PROJECT.md`](PROJECT.md).
 - No build/run, debugger, integrated terminal, plugin SDK, or AI yet. Those
   panels state their phase instead of pretending to work.
 - Git: 0.0.2 is local-only — no clone/fetch/pull/push, branch switching,
-  merge/rebase, or hunk staging yet. All of that is 0.0.3.
+  merge/rebase, or hunk staging yet. All of that is 0.0.4.
 - Native GTK file dialogs follow the system locale, not the in-app language.
 - The APT repository in `dist/` uses a demonstration key; do not publish it.
 

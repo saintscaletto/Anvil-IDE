@@ -1,6 +1,23 @@
 # Building Anvil 0.0.2
 
-Target: Ubuntu 24.04 LTS (noble), x86_64.
+## Supported platforms
+
+| Release | Status |
+|---|---|
+| Ubuntu 24.04 LTS (noble), x86_64 | Supported today (0.0.2) |
+| Ubuntu 22.04 LTS (jammy), x86_64 | 0.0.3 (IMP-016) |
+| Ubuntu 20.04 LTS (focal), x86_64 | 0.0.3 (IMP-016) |
+| Ubuntu 26.04 LTS, x86_64 | 0.0.3 (IMP-016) |
+| Debian 12+ via the `tar.gz` fallback | 0.0.3 (IMP-016) |
+| Other architectures, Windows, macOS | Not planned |
+
+The 0.0.2 package is built on 24.04 and therefore requires glibc ≥ 2.38 plus
+the time64 package names (`libgtk-3-0t64`). It cannot install on 20.04 or
+22.04. The 0.0.3 work builds on the oldest supported release, adds a
+`webkit2gtk-4.0` variant for 20.04, and emits one package per release; see
+`PROJECT.md` §7.10 and IMP-016.
+
+Build on Ubuntu 24.04 LTS (noble), x86_64, for the current 0.0.2 release.
 
 ## 1. Recommended: install the build dependencies
 
