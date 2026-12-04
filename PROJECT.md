@@ -454,7 +454,7 @@ documented in `docs/BUILD.md` §4. It is compiled out of release builds.
 ./scripts/prepare-fixtures.sh  # generate the fixture's compile_commands.json
 ./scripts/test-e2e.sh          # shell workspace-allowlist + bridge smoke
 cd apps/desktop && npm run typecheck && npm run build
-cd apps/desktop && npm run check:contrast   # WCAG AA gate for all three themes
+cd apps/desktop && npm run check:contrast   # WCAG AA gate for every theme
 cd apps/desktop && npm run check:i18n       # fails on literal untranslated UI text
 ```
 
@@ -1165,7 +1165,8 @@ Typecheck/build, E2E screenshots per theme, manual contrast check.
   boot info applies the persisted theme before the first frame.
 - CSS tokens are theme-scoped; Monaco registers `anvil-dark`, `anvil-light`,
   and `anvil-high-contrast`.
-- `npm run check:contrast` passes 4.5:1 for all three themes; 1920×1080
+- `npm run check:contrast` passes 4.5:1 for the three themes shipped with
+  IMP-002 (IMP-007 added three more, checked by the same gate); 1920×1080
   screenshots: `docs/screenshots/0.0.2/{ru-light-editor,
   ru-high-contrast-editor,en-dark-welcome}.png`.
 
