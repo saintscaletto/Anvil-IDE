@@ -1,17 +1,17 @@
 anvil (0.0.2~pre3-1) noble; urgency=medium
 
   * Fix C/C++ intelligence reports "file not found" for every project include.
-  * Real cause: compile_commands.json larger than 8 MiB (common in colcon and
-    ROS workspaces) was rejected by Anvil, so clangd received no compile
-    database at all and fell back to a command with no include flags.
+  * Real cause: compile_commands.json larger than 8 MiB (common in
+    multi-package workspaces) was rejected by Anvil, so clangd received no
+    compile database at all and fell back to a command with no include flags.
     The limit is now 64 MiB with up to 200000 entries per database.
   * A single compile database inside the workspace is passed to clangd
     untouched instead of being copied, so nothing can be lost in translation.
-  * Multiple databases (colcon build/<pkg>/) are merged; if merging or parsing
-    fails, Anvil falls back to the original database that clangd can read
-    itself, and never runs without a database silently.
+  * Multiple databases (build/<target>/ layouts) are merged; if merging or
+    parsing fails, Anvil falls back to the original database that clangd can
+    read itself, and never runs without a database silently.
   * New setting lsp.compileCommandsPath for build directories outside the
-    workspace (custom colcon --build-base, separate build trees). Such a
+    workspace (a custom build base, separate build trees). Such a
     database is copied into the private cache because the sandbox cannot see
     the original path.
   * Databases are only passed through when the sandbox can actually read them.
@@ -57,8 +57,8 @@ anvil (0.0.2~pre1-1) noble; urgency=medium
     editor.fontFamily, editor.lineHeight, and editor.fontLigatures.
   * Version is now derived from core/include/anvil/version.hpp, guarded by
     scripts/check-version.sh.
-  * This pre-release is experimental. The Codewhale connector (IMP-003) and
-    ROS 2 environment resolution (IMP-005) are not included.
+  * This pre-release is experimental. The Codewhale connector (IMP-003) is
+    not included.
 
  -- Anvil IDE Authors <anvil@localhost>  Mon, 16 Nov 2026 10:30:00 +0000
 

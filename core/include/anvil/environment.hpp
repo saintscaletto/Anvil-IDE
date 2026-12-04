@@ -44,8 +44,8 @@ struct Resolution {
 };
 
 // Discovers compile_commands.json files (project root, common build layouts,
-// and colcon's build/<pkg>/ layout), merges them into one cache copy, and
-// classifies include roots and compilers. Pure data transformation: no process
+// and the build/<package>/ layout of multi-package builds), merges them into a
+// cache copy, and classifies include roots and compilers. Pure data transformation: no process
 // is executed and no project file is written.
 //
 // output_dir must be a writable directory that is bind-mounted into the

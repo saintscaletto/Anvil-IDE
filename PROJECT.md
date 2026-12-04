@@ -6,9 +6,9 @@
 
 | Field | Value |
 |---|---|
-| File version | 1.4 |
+| File version | 1.5 |
 | Applies to | Anvil IDE **0.0.1** (released), **0.0.2~pre3** (pre-release packaged) |
-| Last updated | 2026-11-13 |
+| Last updated | 2026-12-04 |
 | Owner | Project author |
 | Repository | `github.com/saintscaletto/anvilide` |
 | Working branch | `devel/0.0.2` |
@@ -27,8 +27,8 @@
   (bubblewrap + seccomp), no telemetry, no remote content. §2 is binding.
 - **Released:** 0.0.1 — open/edit C++, clangd intelligence, diagnostics, `.deb`.
 - **Next:** 0.0.2 pre-release is packaged (`0.0.2~pre3-1`): IMP-001,
-  IMP-002, IMP-004, IMP-006 delivered; IMP-003 (Codewhale) and IMP-005
-  (ROS 2 setup.bash profiles) remain before the final 0.0.2.
+  IMP-002, IMP-004, IMP-006 delivered; IMP-003 (Codewhale) remains before the
+  final 0.0.2.
 - **Roadmap:** §7 — global plan with per-item status for Phase 1–4, release
   map, cross-cutting workstreams, and the definition of 1.0.
 - **Your two backlog fields:** §8 Bugs and §9 Improvements. Add entries with
@@ -96,7 +96,7 @@ IDE with the startup and footprint of a lightweight editor.
 
 - **Slogan:** *Forge C++ at full speed.*
 - **Primary audience:** C/C++ and systems developers on real codebases
-  (robotics/ROS 2, embedded, infrastructure, HFT, scientific computing).
+  (embedded, infrastructure, HFT, scientific computing, robotics).
 - **Differentiator:** first-class C++ intelligence (clangd), a native C++ core,
   and a small shell around the system WebView — no Electron, no bundled
   Chromium.
@@ -126,7 +126,7 @@ conflicts with an invariant, stop and name the conflict.
 1. **No shell interpolation.** Never use `system()`, `popen()`, or string-built
    `sh -c`. All processes are started with an argv array via the native spawn
    helper. A shell interpreter may only be executed as an explicit,
-   user-confirmed, audited action with fixed argv (see IMP-005).
+   user-confirmed, audited action with fixed argv.
 2. **Workspace path jail.** Every IPC path is a workspace-relative POSIX path,
    validated for `..`, absolute paths, backslashes, control characters, length,
    and UTF-8. The core canonicalises and checks containment; symlink escapes are
@@ -579,7 +579,7 @@ knows what comes next.
 | Release | Theme | Contents | Status |
 |---|---|---|---|
 | **0.0.1** | Phase 1 MVP | C++ editing, clangd intelligence, sandbox, `.deb` | Shipped 2026-11-13 |
-| **0.0.2** | Personalization + environment + agent | IMP-001…IMP-005 (§7.6) | In progress — IMP-001/002/004 delivered on `devel/0.0.2`; IMP-003/005 pending |
+| **0.0.2** | Personalization + dependency intelligence + agent | IMP-001, IMP-002, IMP-003, IMP-004, IMP-006 (§7.6) | In progress — IMP-001/002/004/006 delivered on `devel/0.0.2`; IMP-003 pending |
 | 0.0.3 (tentative) | Multi-language + navigation | Phase 2 + performance debt L-01…L-03 | Planned |
 | 0.0.4 (tentative) | Build / run / debug | Phase 3 | Planned |
 | 0.0.5 (tentative) | Parity + ecosystem | Phase 4 remainder | Planned |
@@ -712,23 +712,23 @@ Theme: **“Make it yours, make it resolve your environment, connect an agent.�
 
 | ID | Item | Type | Depends on | Status | Exit criterion |
 |---|---|---|---|---|---|
-| IMP-005 | Automatic dependency/environment resolution (ROS 2 / rclcpp) | Improvement | — | PLANNED | ROS 2 fixture resolves `rclcpp` after a confirmed environment profile; no auto-execution |
 | IMP-002 | Theme selection in Settings | Improvement | Appearance foundation | DONE (0.0.2) | Theme switches live and persists, AA contrast |
 | IMP-004 | Font selection (UI + editor) | Improvement | Appearance foundation | DONE (0.0.2) | Fonts switch live, persist, fallback safe |
 | IMP-001 | Russian UI localization | Improvement | — | DONE (0.0.2) | Language switch works without restart; all UI strings translated |
 | IMP-003 | Connect Codewhale agent to the AI panel | Improvement | IMP-001 optional | PLANNED | Opt-in prompt/response with streaming; no automatic edits |
 | IMP-006 | Automatic dependency/include resolution | Improvement | — | DONE (0.0.2) | C/C++ projects resolve dependencies with no manual includePath |
 
-**Recommended order:** appearance (IMP-002 + IMP-004) and localization
-(IMP-001) are delivered on `devel/0.0.2`. Next: IMP-005 (user-blocking,
-security-sensitive, needs the most review), then IMP-003 (needs an ADR, a
-security review, and a fake-Codewhale transport test).
+**Recommended order:** appearance (IMP-002), localization (IMP-001), and
+dependency resolution (IMP-006) are delivered on `devel/0.0.2`. Next: IMP-003
+(Codewhale), which needs an ADR, a security review, and a fake-transport test.
+IMP-005 was rejected by the owner: Anvil is a general-purpose IDE and ROS is
+not a product target.
 
 **0.0.2 exit criteria (all required):**
 
 - [x] IMP-001, IMP-002, IMP-004, IMP-006 meet their acceptance criteria in §9
       (delivered on `devel/0.0.2`).
-- [ ] IMP-003 and IMP-005 meet their acceptance criteria in §9.
+- [ ] IMP-003 meets its acceptance criteria in §9.
 - [x] `./scripts/test.sh` passes (71/71); new settings validation tests cover
       new external input.
 - [ ] New tests cover the environment profile and the AI transport.
@@ -741,7 +741,7 @@ security review, and a fake-Codewhale transport test).
 - [ ] Startup and idle memory are not worse than 0.0.1 by more than 10%; record
       the numbers in `docs/benchmarks.md`.
 - [x] `PROJECT.md` statuses and §11 changelog are updated.
-- [ ] `docs/security/threat-model.md` is reviewed for IMP-003/IMP-005.
+- [ ] `docs/security/threat-model.md` is reviewed for IMP-003.
 - [x] No invariant from §2 is weakened by the delivered changes.
 
 **Explicitly out of 0.0.2:** build execution, debugger, terminal, Git writes,
@@ -775,9 +775,8 @@ These are not tied to a phase and can be scheduled in any release.
    toolchain. Rationale and consequences: `docs/adr/0001-native-cpp-shell.md`.
    The core and IPC contract are unaffected; the shell is replaceable.
 2. **Phase 4 items pulled into 0.0.2.** The owner requested localization,
-   themes, fonts, a Codewhale connector, and ROS 2 environment resolution.
-   The owner's instruction overrides the phase placement. Remaining Phase 4
-   items stay in §7.5.
+   themes, fonts, and a Codewhale connector. The owner's instruction overrides
+   the phase placement. Remaining Phase 4 items stay in §7.5.
 3. **References, signature help, formatting, and the settings UI shipped in
    0.0.1**, although the master prompt listed references in Phase 2 and
    settings in Phase 4.
@@ -788,13 +787,19 @@ These are not tied to a phase and can be scheduled in any release.
 5. **Bundled classic UI script instead of lazy ES-module chunks.** `file://`
    cannot reliably load lazy module chunks; a custom URI scheme is the planned
    fix (L-03).
+6. **ROS is not a product target (owner decision, 2026-12-04).** Anvil is a
+   general-purpose C/C++ IDE. IMP-005 (ROS 2 environment profiles) is rejected
+   and must not be reintroduced; dependency resolution is handled generically
+   by IMP-006 from compile databases and include roots. Do not frame features
+   or documentation around ROS, colcon, or ament. Multi-package build layouts
+   are supported because they are ordinary CMake layouts, not because of ROS.
 
 ### 7.9. Milestones and the definition of 1.0
 
 | Milestone | Meaning |
 |---|---|
 | 0.0.1 | Phase 1: a working C++ editor with clangd and a sandbox |
-| 0.0.2 | Personalization, ROS 2 environment, Codewhale connector |
+| 0.0.2 | Personalization, automatic dependency resolution, Codewhale connector |
 | 0.1.0 (tentative) | Phase 2: multi-language and navigation |
 | 0.2.0 (tentative) | Phase 3: build, run, debug, terminal |
 | 1.0.0 (tentative) | Phase 4 essentials + production release criteria |
@@ -864,13 +869,12 @@ masterprompt is the frozen assignment for that version.
 - Severity: P1
 - Area: lsp
 - Found in: 0.0.2~pre1, 0.0.2~pre2
-- Environment: Ubuntu 24.04, clangd 18, colcon workspace built with
-  `--cmake-args -DCMAKE_EXPORT_COMPILE_COMMANDS=ON`
+- Environment: Ubuntu 24.04, clangd 18, multi-package CMake workspace built
+  with `-DCMAKE_EXPORT_COMPILE_COMMANDS=ON`
 
 **Steps to reproduce**
-1. Build a CMake/colcon workspace with
-   `-DCMAKE_EXPORT_COMPILE_COMMANDS=ON` so `build/<pkg>/compile_commands.json`
-   exists.
+1. Build a CMake workspace with `-DCMAKE_EXPORT_COMPILE_COMMANDS=ON` so a
+   `build/<target>/compile_commands.json` exists.
 2. Open the workspace (or a package) in Anvil and a `.cpp` file.
 3. Observe `'header' file not found` for every project include, not just one.
 
@@ -889,7 +893,8 @@ without any `-I` flags.
 **Notes**
 Three independent causes were fixed:
 1. `environment::load_compile_commands` rejected databases above 8 MiB, so a
-   real colcon database yielded zero entries and the merge produced nothing.
+   a real multi-package database yielded zero entries and the merge produced
+   nothing.
 2. A single database was passed through by path even when it lived outside the
    workspace/cache, where the sandbox cannot read it.
 3. A parse/merge failure left clangd with no database instead of falling back.
@@ -1260,130 +1265,26 @@ font switch.
 
 ---
 
-### IMP-005 — Automatic dependency and environment resolution (ROS 2 / rclcpp)
+### IMP-005 — Environment profiles from shell setup scripts
 
-- **Status:** PLANNED (0.0.2)
-- **Priority:** highest (blocks real ROS 2 work)
-- **Area:** LSP manager, sandbox, settings, UI, packaging docs
-- **Why:** opening a ROS 2 package shows “file not found” for `rclcpp` and
-  other headers because clangd lacks the environment (`AMENT_PREFIX_PATH`,
-  `CMAKE_PREFIX_PATH`, include dirs) that a sourced `setup.bash` provides.
+- **Status:** REJECTED (owner decision, 2026-12-04)
+- **Priority:** dropped
+- **Area:** —
+- **Why it was proposed:** sourced `setup.bash` files add include and library
+  paths that a compile database may not record.
 
-- **Entry points:** `core/src/lsp/manager.cpp` (`find_compile_commands`,
-  clangd `arguments`, `SandboxSpec` construction),
-  `core/src/security/sandbox.cpp` (`SandboxSpec::extra_env`,
-  `writable_paths`, `--ro-bind` emission), `core/src/util/process.cpp` (spawn),
-  new `core/src/environment.cpp` + header for the profile store,
-  `core/src/ipc/server.cpp` and `core/src/ipc/validate.cpp` for an `env/`
-  method namespace,
-  `apps/desktop/src/layout/Modals.tsx` (Configure environment + consent) and
-  the diagnostics handler in `apps/desktop/src/App.tsx` for the banner,
-  `scripts/stage-deb.sh` and `packaging/debian/anvil.install` to ship
-  `/usr/lib/anvil/envprobe.sh` and the `anvil-envprobe` helper binary.
+**Decision:** rejected. Anvil is a general-purpose C/C++ IDE; it is not built
+around any single ecosystem, and no ROS-specific work is in scope. Capturing an
+arbitrary shell environment would mean executing project-adjacent scripts, which
+adds attack surface for a case the generic compile-database resolution in
+IMP-006 already covers.
 
-**Goal:** make a real ROS 2 workspace resolve its dependencies with one
-explicit, auditable setup action, and stop reporting unresolved headers that
-the configured environment provides.
-
-**Design (three layers)**
-
-1. **Compile-commands discovery (automatic, safe).**
-   - Extend discovery to colcon layouts: `build/<pkg>/compile_commands.json`,
-     `install/`, `log/latest_build/`, and multiple CMake build dirs.
-   - Merge all discovered databases into a cache copy under
-     `~/.cache/anvil/env/<workspace-hash>/compile_commands.json`, rewriting
-     `directory`/`file` to absolute paths. This is **data transformation only**
-     — no process execution.
-   - Pass the directory containing the merged `compile_commands.json` to
-     clangd via `--compile-commands-dir`.
-   - Add `--query-driver` support in settings if needed for system includes.
-
-2. **Environment profile (explicit, confirmed).**
-   - New action: **“Configure environment…”** in Settings → C/C++ and in the
-     Problems banner when unresolved headers are detected.
-   - User picks a setup script via a native file dialog (e.g.
-     `/opt/ros/jazzy/setup.bash`). Anvil shows the exact path, its SHA-256, and
-     a warning that the script will execute.
-   - On confirmation, execute a fixed Anvil-owned wrapper, never a constructed
-     shell string:
-     `bwrap … -- /usr/bin/bash --noprofile --norc /usr/lib/anvil/envprobe.sh <setup-script>`.
-     The shipped `envprobe.sh` contains only `set -e; source "$1"; exec
-     /usr/lib/anvil/anvil-envprobe --dump`; the user-selected script path is a
-     positional argument, not interpolated text. The helper runs inside
-     bubblewrap with read-only `/opt`, `/usr`, `/usr/local`, the workspace, the
-     wrapper, and the selected script, and no network. `anvil-envprobe` filters
-     the environment to the whitelist and emits NUL-separated `KEY=VALUE`
-     pairs.
-   - Store only a whitelisted delta in
-     `~/.config/anvil/environments/<id>.json`:
-     `AMENT_PREFIX_PATH`, `CMAKE_PREFIX_PATH`, `COLCON_PREFIX_PATH`,
-     `LD_LIBRARY_PATH`, `PKG_CONFIG_PATH`, `PYTHONPATH`, `ROS_DISTRO`,
-     `ROS_VERSION`, `RMW_IMPLEMENTATION`, plus the script path/hash/timestamp.
-   - Invalidate the profile when the script hash changes; prompt to recapture.
-   - Pass the whitelisted variables into the clangd sandbox and add **read-only**
-     binds for every prefix under `/opt`, `/usr`, `/usr/local`, and (if the
-     user explicitly approved it) the ROS workspace under `$HOME`. Writable
-     paths never change: only the private cache and the workspace stay
-     writable as before.
-   - Audit: script path, hash, variable names (not values), timestamp.
-
-3. **Diagnostics UX.**
-   - When a `.cpp` file reports missing headers matching known ROS patterns,
-     show an actionable banner: “ROS 2 environment is not configured.
-     Configure environment…”.
-   - After the profile is active, show a small status-bar chip
-     (e.g. `ROS jazzy`) and list the profile in Settings.
-
-**In scope**
-- ROS 2 / colcon detection, environment profile, sandbox read-only binds,
-  merged compile commands, settings UI, tests and fixture.
-- Generic enough to support other prefix-based SDKs (e.g. `/opt/custom`).
-
-**Out of scope**
-- Running `colcon build`, `cmake`, `apt install`, or dependency installation.
-  That is Phase 3 build integration and must remain a separate confirmed action.
-- Automatically sourcing scripts on workspace open. **Never do this.**
-- Auto-generating `compile_commands.json` (requires a build; Phase 3).
-
-**Security constraints**
-- Setup scripts execute only after an explicit confirmation naming the path and
-  hash; no auto-run, no default profile, no silent retry.
-- The helper runs in a sandbox with no network and read-only system paths.
-- Capture only whitelisted variables; never log values that may contain tokens.
-- Extra read-only binds are restricted to canonical absolute prefixes that
-  exist and are under trusted roots; writable mounts are unchanged.
-- The release build still fails closed if bubblewrap is unavailable.
-
-**Acceptance criteria**
-1. Fixture: a minimal ROS 2 package (`package.xml`, `#include <rclcpp/rclcpp.hpp>`,
-   `compile_commands.json`) shows unresolved-header diagnostics before setup.
-2. After “Configure environment…” with `/opt/ros/<distro>/setup.bash`,
-   diagnostics clear and hover/definition work for `rclcpp`.
-3. The profile persists across restarts and is reused automatically (without
-   re-running the script).
-4. Changing the script invalidates the profile and asks to recapture.
-5. Cancelling the consent dialog changes nothing.
-6. Sandbox remains read-only for the workspace and system prefixes; clangd has
-   no network.
-7. Audit log records profile creation with path + hash and no secret values.
-8. Tests: merged compile-commands builder, env-var whitelist, hash
-   invalidation, sandbox bind construction, malicious script path rejection.
-9. A generic non-ROS fixture still works exactly as in 0.0.1.
-
-**Verification**
-Unit tests for the three layers; E2E with a ROS 2 fixture (headers can be faked
-with a stub `rclcpp` tree if the real distro is unavailable); screenshots of the
-banner and resolved diagnostics.
-
-**Open questions for the owner**
-1. Which ROS 2 distro is the primary target (Humble, Jazzy, Rolling)?
-2. Where do your workspaces live (`~/ros2_ws`, `/opt/...`)? This defines the
-   read-only bind policy.
-3. Is running `setup.bash` acceptable at all under an explicit confirmation, or
-   should 0.0.2 only support an environment file the user exports manually
-   (a `.env`-style JSON)? The confirmation design assumes the former.
-
----
+**What replaces it:** IMP-006 resolves includes from `compile_commands.json`,
+mounts safe include roots read-only, and accepts extra roots through
+`lsp.includePaths`. A project that needs unusual paths records them in its
+compile database or in that setting. If a future generic need for environment
+capture appears, it must be proposed as a new improvement with its own threat
+model, not as an ecosystem-specific one.
 
 ### IMP-006 — Automatic dependency and include resolution
 
@@ -1402,15 +1303,16 @@ workspace jail.
 
 **In scope**
 - Discover every `compile_commands.json` in the workspace root, `build/`,
-  `out/`, `.build/`, `cmake-build-*`, `build-<name>`, and colcon's
-  `build/<package>/`; merge into one cache copy with absolute
+  `out/`, `.build/`, `cmake-build-*`, `build-<name>`, and a
+  `build/<package>/` layout used by multi-package builds; merge into one cache
+  copy with absolute
   `directory`/`file` values; pass it via `--compile-commands-dir`.
 - Extract include roots from `-I`, `-isystem`, `-iquote`, `-idirafter`, and
   `--include-directory` arguments, resolving relative paths against the entry's
   directory. Bound the list (32 roots, 8 MiB database, 20k entries).
 - Mount roots read-only in the clangd sandbox automatically when they are under
   `/usr/local`, `/opt`, or a non-sensitive directory under `$HOME` (deps,
-  SDKs, sibling checkouts, colcon `install/`).
+  SDKs, sibling checkouts, multi-package `install/` trees).
 - Never mount or suggest sensitive paths: `.ssh`, `.gnupg`, `.aws`, `.azure`,
   `.kube`, `.config`, `.password-store`, `.pki`, browser profiles, `.docker`,
   `.npm`, `.netrc`, credential/keyring directories.
@@ -1423,9 +1325,8 @@ workspace jail.
   private cache, never in the read-only workspace.
 
 **Out of scope**
-- Running `cmake`, `colcon`, or package managers to generate a compile
-  database (Phase 3).
-- Sourcing shell setup files (that is IMP-005 and stays opt-in).
+- Running `cmake` or package managers to generate a compile database
+  (Phase 3).
 - Network or writable access for language servers.
 
 **Security constraints**
@@ -1475,7 +1376,7 @@ screenshots.
   directories outside the workspace.
 - Verified: `$HOME` dependency resolves with zero settings; `/tmp` dependency
   produces the banner and resolves after approval; `~/.ssh` stays refused even
-  when configured; a 14.85 MiB colcon database resolves with zero settings; a
+  when configured; a 14.85 MiB database resolves with zero settings; a
   package opened without its build tree resolves through
   `lsp.compileCommandsPath`; packaged core behaves the same.
 - Screenshots: `docs/screenshots/0.0.2/auto-deps-resolved.png`,
@@ -1535,6 +1436,9 @@ A change needs an explicit security note in the PR/summary and tests when it:
 - Do not run build/setup scripts automatically or silently retry them.
 - Do not ship fake UI content for unimplemented features.
 - Do not add telemetry, analytics, remote assets, or auto-update in 0.0.2.
+- Do not frame the product, backlog, or documentation around a specific
+  ecosystem (ROS, colcon, ament, or any similar framework). Anvil is a
+  general-purpose C/C++ IDE; features must be justified generically.
 - Do not push, rewrite history, or change git remotes.
 
 ### 10.5. Git conventions
@@ -1569,8 +1473,8 @@ A change needs an explicit security note in the PR/summary and tests when it:
 | 0.0.1 | 2026-11-13 | Phase 1 MVP | C++ editing, clangd intelligence, sandbox, `.deb`, tests, threat model | `anvil_0.0.1-1_amd64.deb` |
 | 0.0.2~pre1 | 2026-11-16 | Personalization + localization pre-release | IMP-001, IMP-002, IMP-004; version single-sourcing | `anvil_0.0.2~pre1-1_amd64.deb` |
 | 0.0.2~pre2 | 2026-11-17 | Dependency intelligence pre-release | IMP-006 automatic include resolution; 68 tests | `anvil_0.0.2~pre2-1_amd64.deb` |
-| 0.0.2~pre3 | 2026-12-04 | Compile-database reliability pre-release | BUG-001 fix: large colcon databases, pass-through, external DB path; 71 tests | `anvil_0.0.2~pre3-1_amd64.deb` |
-| 0.0.2 | in progress | Personalization + environment + agent | IMP-003, IMP-005 pending | `anvil_0.0.2-1_amd64.deb` (not built) |
+| 0.0.2~pre3 | 2026-12-04 | Compile-database reliability pre-release | BUG-001 fix: large databases, pass-through, external DB path; 71 tests | `anvil_0.0.2~pre3-1_amd64.deb` |
+| 0.0.2 | in progress | Personalization + dependency intelligence + agent | IMP-003 pending | `anvil_0.0.2-1_amd64.deb` (not built) |
 
 ### 0.0.1 — 2026-11-13
 
@@ -1595,8 +1499,8 @@ Fixed:
 
 - **BUG-001 — every project include reported "file not found".** Root cause was
   not missing include detection but a rejected compile database:
-  1. a `compile_commands.json` larger than 8 MiB (common for colcon/ROS
-     packages) was discarded, so no `--compile-commands-dir` reached clangd and
+  1. a `compile_commands.json` larger than 8 MiB (common for multi-package
+     builds) was discarded, so no `--compile-commands-dir` reached clangd and
      it ran with no flags at all;
   2. a database outside the sandbox mount set was passed through by path and
      was unreadable by clangd;
@@ -1656,9 +1560,9 @@ Delivered:
   are checked against it by `scripts/check-version.sh`.
 - Debian pre-release versioning: `0.0.2~pre1-1` sorts before the future
   `0.0.2-1`, so `apt install` upgrades cleanly to the final release.
-- Not started: IMP-003 (Codewhale, needs ADR/security review) and IMP-005
-  (ROS 2 setup.bash profiles, needs owner answers on distro/workspace policy).
-  IMP-006 covers the general include-resolution case those projects need.
+- Not started: IMP-003 (Codewhale, needs ADR/security review).
+- Rejected by the owner: IMP-005 (environment profiles from shell setup
+  scripts). Dependency resolution is generic (IMP-006).
 
 ---
 

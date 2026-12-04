@@ -364,17 +364,19 @@ std::vector<fs::path> discover_compile_commands(const fs::path& root) {
         add_if_present(root / relative);
     }
 
-    // colcon puts one database in each build/<package> directory; unique CMake
-    // projects use build-<name>. Both are one level below a known parent.
+    // Multi-package builds put one database in each build/<package>
+    // directory; unique CMake projects use build-<name>. Both are one level
+    // below a known parent.
     std::error_code ec;
     for (const auto& entry : fs::directory_iterator(root, ec)) {
         if (found.size() >= kMaxDiscoveredDatabases || inspected >= kMaxInspectedDirectories) break;
         if (!entry.is_directory(ec)) continue;
         const std::string name = entry.path().filename().string();
-        const bool colcon_parent = name == "build" || name == "out" || name == ".build";
+        const bool multi_package_parent = name == "build" || name == "out" ||
+                                      name == ".build";
         const bool cmake_variant = strings::starts_with(name, "cmake-build-") ||
                                    strings::starts_with(name, "build-");
-        if (!colcon_parent && !cmake_variant) continue;
+        if (!multi_package_parent && !cmake_variant) continue;
         add_if_present(entry.path());
         for (const auto& child : fs::directory_iterator(entry.path(), ec)) {
             if (found.size() >= kMaxDiscoveredDatabases ||

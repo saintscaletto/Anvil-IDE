@@ -169,8 +169,7 @@ UI evidence is in `docs/screenshots/`.
   index is the largest contributor.
 - No build/run, debugger, terminal, Git staging/commit, plugin, or AI support
   yet. Those panels state their phase instead of pretending to work. The
-  Codewhale connector (IMP-003) and ROS 2 environment resolution (IMP-005) are
-  not part of this pre-release.
+  Codewhale connector (IMP-003) is not part of this pre-release.
 - Native GTK file dialogs follow the system locale, not the in-app language
   setting.
 - A dependency folder outside `/usr/local`, `/opt`, and `$HOME` needs one click
