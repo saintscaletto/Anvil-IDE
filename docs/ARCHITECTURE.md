@@ -28,6 +28,9 @@ A standalone process with no GUI dependency. It owns:
 - settings, recent projects, and workspace tab state;
 - LSP lifecycle, document synchronisation, diagnostics, hover, completion,
   definition, references, signature help, rename, and formatting requests;
+- compile-database discovery/merge, include-root classification for the
+  language-server sandbox, and compiler (`--query-driver`) detection;
+- Git status, diff, stage/unstage, and commit with a hardened argv spawn;
 - bubblewrap/seccomp sandbox construction and process supervision;
 - security logging and redaction;
 - JSON-RPC validation and dispatch.
@@ -42,8 +45,10 @@ React 18 + TypeScript + Zustand + Monaco, bundled by Vite into a single classic
 script for reliable `file://` loading. It renders:
 
 - title bar, menus, activity bar, explorer, editor tabs, breadcrumbs, welcome;
-- Monaco with a custom Anvil theme;
-- problems/output/terminal/debug panels;
+- Monaco with Anvil Dark, Anvil Light, and Anvil High Contrast themes;
+- theme-scoped CSS tokens and validated UI/editor font preferences;
+- English/Russian localization with typed dictionaries and live switching;
+- problems/output/terminal/debug panels and a Git panel (stage, unstage, commit, diff);
 - command palette, quick open, settings/about/security/run-configuration
   dialogs;
 - status bar with cursor, encoding, EOL, language, clangd, and sandbox state.
@@ -59,8 +64,11 @@ explicit roadmap empty states rather than fabricated content.
 {"type":"request","id":1,"method":"fs/read","params":{"path":"src/main.cpp"},"apiVersion":1}
 ```
 
-The shell handles `shell/*` locally and forwards everything else as JSON-RPC
-2.0 to the core. Events from the core are delivered as:
+The shell handles `shell/*` locally (`shell/info`, `shell/openFolder`,
+`shell/openFile`, `shell/setTitle`, `shell/close`, `shell/restartCore`,
+`shell/listFonts`) and forwards everything else as JSON-RPC 2.0 to the core.
+Boot info also carries the persisted `ui.theme` id (for first paint) and the
+normalized system locale (for `ui.language: auto`). Events from the core are delivered as:
 
 ```json
 {"type":"event","method":"lsp:diagnostics","params":{...}}
@@ -79,7 +87,7 @@ The shell handles `shell/*` locally and forwards everything else as JSON-RPC
 | LSP requests | `lsp/hover`, `lsp/completion`, `lsp/definition`, `lsp/references`, `lsp/documentSymbols`, `lsp/signatureHelp`, `lsp/rename`, `lsp/format` |
 | LSP control | `lsp/restart`, `lsp/status` |
 | Security | `security/status` |
-| Git (read-only) | `git/branch` |
+| Git | `git/branch`, `git/status`, `git/diff`, `git/stage`, `git/unstage`, `git/commit` |
 | Cancellation | `request/cancel` notification |
 
 All request methods require `apiVersion: 1`. Every method has a typed
@@ -102,7 +110,13 @@ validator in `core/src/ipc/validate.cpp`; tests live in
 3. The UI calls `fs/read`; the core resolves the relative path, rejects symlink
    escapes, enforces size/UTF-8 limits, and returns content plus mtime.
 4. Monaco creates a model; the UI sends `lsp/didOpen`.
-5. The core starts clangd in the sandbox on demand and forwards the document.
+5. The core merges every `compile_commands.json` it finds into the private
+   cache, derives include roots, and starts clangd in the sandbox with
+   `--compile-commands-dir` and `--query-driver`. Include roots under
+   `/usr/local`, `/opt`, and safe `$HOME` directories are mounted read-only
+   automatically; other roots produce `lsp:unresolvedIncludes` for one-click
+   approval.
+6. The document is forwarded and intelligence becomes available.
 
 ### Hover / definition / diagnostics
 
@@ -136,7 +150,7 @@ validator in `core/src/ipc/validate.cpp`; tests live in
 - Strict CSP, local assets only, no network, no remote navigation, no
   telemetry.
 - Audit log in JSON Lines under the user's config directory.
-- No secrets are stored in 0.0.1.
+- No secrets are stored in 0.0.1 or 0.0.2.
 
 See `docs/security/threat-model.md` for the full analysis.
 
@@ -165,7 +179,7 @@ See `docs/security/threat-model.md` for the full analysis.
   payloads are bounded.
 - Release builds use LTO, `-Os`/`-O2`, `--gc-sections`, and stripped binaries.
 
-## 7. Deliberate 0.0.1 omissions
+## 7. Deliberate 0.0.1 omissions (unchanged in 0.0.2)
 
 - Build/run integration, PTY terminal, DAP, Git writes, AI, plugins, and
   auto-update are not implemented. Their panels and the run configuration

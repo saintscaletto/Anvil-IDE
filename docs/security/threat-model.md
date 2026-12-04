@@ -1,6 +1,7 @@
-# Anvil IDE — threat model (v0.0.1)
+# Anvil IDE — threat model (v0.0.2)
 
-Status: implemented reference for the 0.0.1 experimental release.
+Status: implemented reference for the 0.0.1 release plus the 0.0.2 appearance
+work in progress (`devel/0.0.2`).
 Last reviewed: 2026-11-13.
 
 ## 1. Scope
@@ -156,6 +157,16 @@ unsandboxed fallback.
   rejected before reaching services.
 - The shell's local methods (`shell/openFolder`, `shell/setTitle`, etc.) do not
   touch the filesystem beyond native GTK dialogs and the window title.
+- `shell/listFonts` only enumerates fontconfig families read-only, caps the
+  result at 300 entries, and returns data rendered as React text nodes. Font
+  family names never become raw CSS: the core and UI accept a conservative
+  character set (no quotes, braces, semicolons, backslashes, or control
+  characters) and the UI builds the quoted family plus a fixed fallback stack.
+- Appearance settings (`ui.theme`, `ui.language`, font keys) are allowlisted
+  enums or validated strings. The shell reads only the bounded, allowlisted
+  `ui.theme` id from `settings.json` for first paint; the core re-validates
+  every write. No appearance value causes a process spawn, network request, or
+  path access.
 - Workspace selection is mediated by the shell. Only the command-line
   workspace, paths returned by native GTK dialogs, and paths in the user's
   `recent.json` are allowed to become a workspace root. An arbitrary
@@ -195,7 +206,34 @@ unsandboxed fallback.
 - The `postinst`/`postrm` scripts do not execute project content and do not
   delete user data under `~/.config/anvil`.
 
-### 4.7 Resource exhaustion
+### 4.7. Git process profile
+
+- Git is spawned with an argv array (`git --no-optional-locks -c … <subcommand>`)
+  and a fixed minimal environment: `PATH`, `LANG`, `LC_ALL`, `HOME` (needed for
+  commit identity), `GIT_TERMINAL_PROMPT=0`, `GIT_ASKPASS=/bin/true`,
+  `GIT_OPTIONAL_LOCKS=0`, `GIT_CONFIG_NOSYSTEM=1`, `GIT_PAGER=cat`. No other
+  inherited variables reach it.
+- Repository-controlled execution is disabled: `core.hooksPath=/dev/null`,
+  `core.fsmonitor=false`, `diff.external=` plus `--no-ext-diff --no-textconv`,
+  `commit.gpgsign=false`, `core.pager=cat`.
+- Clean/smudge drivers configured in the repository are enumerated and replaced
+  with a pass-through (`clean=cat`, `smudge=cat`, `required=false`) before
+  staging. A repository that defines a `process` filter is refused with
+  `PermissionDenied` rather than executed.
+- Only local operations are exposed: status, diff, stage, unstage, commit.
+  There is no fetch, push, pull, submodule update, or remote operation, so Git
+  cannot open a network connection through Anvil.
+- Paths are workspace-relative and validated by the shared path validator.
+  Output is bounded (4 MiB, 5000 status entries, 512 KiB diff), and every spawn
+  is written to the audit log with the subcommand, exit code, and workspace.
+  Commit message text is never logged.
+- Residual risk: Git itself parses the repository and index. A Git vulnerability
+  reachable through status/diff/index writes would affect the user, as it would
+  in any editor. Git runs without filesystem namespaces because it must write
+  `.git/index`; a future release should wrap it in bubblewrap with a writable
+  `.git` and a read-only worktree.
+
+### 4.8. Resource exhaustion
 
 - Bounded IPC lines, JSON depth, file sizes, directory listings, watcher event
   batches, diagnostic counts, search results, and thread-pool queues.
@@ -234,7 +272,7 @@ unsandboxed fallback.
 
 ## 6. Security test coverage
 
-The test suite (`core/tests`, 51 cases) covers:
+The test suite (`core/tests`, 78 cases) covers:
 
 - every IPC validator: malformed types, unknown fields, missing fields,
   oversized payloads, traversal, absolute paths, NUL/control characters,

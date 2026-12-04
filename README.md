@@ -1,9 +1,10 @@
 # Anvil IDE
 
-> **Status: 0.0.1 (experimental).** C and C++ editing with clangd
+> **Status: 0.0.2 (experimental).** C and C++ editing with clangd
 > intelligence, a native C++ core, a sandboxed language server, and a Monaco
-> UI inside WebKitGTK. Build/run, debugging, the integrated terminal, Git write
-> operations, plugins, and AI are **not** part of this release.
+> UI inside WebKitGTK — with English/Russian UI, six themes, font selection,
+> automatic include resolution, and a Git panel. Build/run, debugging, the
+> integrated terminal, plugins, and AI are **not** part of this release.
 
 ## Project handbook
 
@@ -30,21 +31,38 @@ Most modern editors bolt C++ support on top of a generic text editor. Anvil take
 - **Security first** — project files are untrusted, every IPC path is
   workspace-scoped and validated, and clangd runs in bubblewrap + seccomp with
   a read-only workspace and no network.
-- **Multi-language by design** — the LSP manager is generic; 0.0.1 wires only
-  C/C++. Rust and Python are Phase 2.
+- **Multi-language by design** — the LSP manager is generic; this release wires
+  only C/C++. Rust and Python are Phase 2.
 
 ## Why "Anvil"?
 
 Because good code isn't written — it's forged. Anvil is the surface you strike against: hard, precise, and honest. Every tool in your workflow swings down onto it, and what comes out is something you can ship.
 
-## What works in 0.0.1
+## What works in 0.0.2
 
 - Open a real folder; lazy file tree with inotify refresh; create, rename, and
   delete files and folders.
 - Tabs with dirty state, crash-safe workspace state restore, atomic saves, and
   external-change detection with Reload/Overwrite.
-- Monaco editor with the Anvil dark theme, C++ syntax highlighting, minimap,
-  bracket colorization, view-state restore, and per-file models.
+- Monaco editor with C++ syntax highlighting, minimap, bracket colorization,
+  view-state restore, and per-file models.
+- Six themes plus automatic system following; all UI text pairs meet WCAG AA.
+- English and Russian interface with instant switching (`Automatic`, English,
+  Русский), typed dictionaries, and pluralization. Diagnostics and logs stay in
+  the language of the underlying tool.
+- UI and editor font family, size, line height, and ligature settings backed by
+  installed fontconfig families, with safe fallbacks, plus a picker that renders
+  each family name in its own typeface.
+- Six themes: Anvil Dark, Light, High Contrast, Monokai, Dracula, and Nord,
+  plus automatic system following.
+- Git panel: branch and ahead/behind status, staged/changed lists, stage,
+  unstage, commit, and a unified diff viewer. Repository hooks and filters are
+  disabled.
+- Automatic dependency resolution: `compile_commands.json` files are merged and
+  their include folders are mounted read-only in the language-server sandbox, so
+  projects with dependencies in `/opt`, `/usr/local`, or `~/deps` work without
+  hand-written `includePath` configuration. Anything unusual gets a one-click
+  prompt, and credential folders are never exposed.
 - clangd lifecycle in a sandbox: hover, completion, go-to-definition, find
   references, signature help, formatting requests, and diagnostics.
 - Problems panel with real clangd diagnostics and click-to-navigate.
@@ -61,7 +79,7 @@ Everything else is an explicit roadmap empty state, not a fake implementation.
 A ready package is built into `dist/`:
 
 ```bash
-sudo apt install ./dist/anvil_0.0.1-1_amd64.deb
+sudo apt install ./dist/anvil_0.0.2-1_amd64.deb
 anvil /path/to/your/project
 ```
 
@@ -118,7 +136,7 @@ methods, data flows, and deliberate omissions.
   compiled out; the development override requires a dev build, an environment
   variable, and a setting, and is written to the audit log.
 - Strict CSP, local assets only, no remote content, no telemetry, no AI
-  provider. Secrets are not stored in 0.0.1.
+  provider. Secrets are not stored in this release.
 - Security events are written to `~/.config/anvil/logs/security.log` with
   redaction.
 
@@ -127,10 +145,10 @@ Read the full [threat model](docs/security/threat-model.md).
 ## Build and test
 
 ```bash
-./scripts/test.sh          # 51 core/security/integration tests
+./scripts/test.sh          # 78 core/security/integration tests
 ./scripts/build.sh release # release binaries + UI bundle
 ./scripts/build-deb.sh     # .deb, SBOM, signed local APT repo
-./scripts/verify-deb.sh dist/anvil_0.0.1-1_amd64.deb
+./scripts/verify-deb.sh dist/anvil_0.0.2-1_amd64.deb
 ```
 
 Test hooks:
@@ -141,18 +159,26 @@ ANVIL_CORE_PATH=$PWD/build/dev/core/anvil-core \
 build/dev/shell/anvil --smoke-test --dev
 ```
 
-Screenshots and benchmark notes are in [docs/benchmarks.md](docs/benchmarks.md);
+Screenshots and Anvil-only benchmarks are in [docs/benchmarks.md](docs/benchmarks.md);
+the VS Code comparison is in [docs/benchmarks-vscode.md](docs/benchmarks-vscode.md);
 UI evidence is in `docs/screenshots/`.
 
-## Known limitations of 0.0.1
+## Known limitations of 0.0.2
 
-- Start-up to the interactive welcome screen measured ~0.85 s in the reference
-  VM, above the 500 ms goal. WebKitGTK process startup and the Monaco bundle
-  dominate. A lazy Monaco bundle is planned.
-- Full-stack memory with clangd exceeds the 300 MiB goal; clangd's background
-  index is the largest contributor.
+- Start-up to interactive measured 869 ms in the reference comparison, above
+  the 500 ms goal and slower than VS Code's 400 ms to first window. WebKitGTK
+  process startup and the 3.6 MB Monaco bundle dominate. A lazy bundle and a
+  custom URI scheme are planned for 0.0.3.
+- Idle PSS with a project was 280 MiB, below the 300 MiB target and 3.6× lighter
+  than VS Code (1014 MiB). Adding clangd for a full C++ session raises it and
+  still needs tuning.
 - No build/run, debugger, terminal, Git staging/commit, plugin, or AI support
-  yet. Those panels state their phase instead of pretending to work.
+  yet. Those panels state their phase instead of pretending to work. The
+  Codewhale connector (IMP-003) is deferred to 0.0.3.
+- Native GTK file dialogs follow the system locale, not the in-app language
+  setting.
+- A dependency folder outside `/usr/local`, `/opt`, and `$HOME` needs one click
+  to approve; sensitive folders such as `~/.ssh` can never be approved.
 - The UI is a single bundle because `file://` cannot reliably load lazy ES
   module chunks; a custom URI scheme is planned.
 - The local APT repository in `dist/` is signed with a demonstration key. It

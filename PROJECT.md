@@ -6,13 +6,13 @@
 
 | Field | Value |
 |---|---|
-| File version | 1.0 |
-| Applies to | Anvil IDE **0.0.1** (released), planning for **0.0.2** |
-| Last updated | 2026-11-13 |
+| File version | 2.0 |
+| Applies to | Anvil IDE **0.0.2** (released) |
+| Last updated | 2026-12-04 |
 | Owner | Project author |
 | Repository | `github.com/saintscaletto/anvilide` |
-| Working branch | `devel/0.0.1` |
-| Current artifact | `dist/anvil_0.0.1-1_amd64.deb` |
+| Working branch | `main` (0.0.2 released) |
+| Current artifact | `dist/anvil_0.0.2-1_amd64.deb` (1.40 MiB) |
 | Target platform | Ubuntu 24.04 LTS, x86_64 |
 | License | Apache-2.0 (bundled Monaco/React/Zustand are MIT) |
 
@@ -26,14 +26,20 @@
 - **Security:** workspace jail, argv-only spawn, sandboxed clangd
   (bubblewrap + seccomp), no telemetry, no remote content. §2 is binding.
 - **Released:** 0.0.1 — open/edit C++, clangd intelligence, diagnostics, `.deb`.
-- **Next:** 0.0.2 — IMP-001…IMP-005 in §9 (Russian UI, themes, Codewhale agent,
-  fonts, ROS 2 environment resolution).
+- **Released:** 0.0.2 — Russian/English UI, six themes, font picker,
+  automatic include resolution, Git panel, VS Code benchmarks.
+- **Next:** 0.0.3 — performance (L-01…L-03), navigation, and the Codewhale
+  connector (§7.10).
 - **Roadmap:** §7 — global plan with per-item status for Phase 1–4, release
   map, cross-cutting workstreams, and the definition of 1.0.
 - **Your two backlog fields:** §8 Bugs and §9 Improvements. Add entries with
   the templates; never delete old ones.
 - **Build/test:** `./scripts/build.sh release`, `./scripts/test.sh`,
-  `./scripts/build-deb.sh`.
+  `./scripts/build-deb.sh`; UI gates: `npm run typecheck`, `npm run build`,
+  `npm run check:contrast`, `npm run check:i18n`; version gate:
+  `./scripts/check-version.sh`.
+- **Install (pre-release):**
+  `sudo apt install ./dist/anvil_0.0.2~pre3-1_amd64.deb`.
 - **For a new chat:** use the prompt in §0.1 verbatim.
 
 ---
@@ -91,7 +97,7 @@ IDE with the startup and footprint of a lightweight editor.
 
 - **Slogan:** *Forge C++ at full speed.*
 - **Primary audience:** C/C++ and systems developers on real codebases
-  (robotics/ROS 2, embedded, infrastructure, HFT, scientific computing).
+  (embedded, infrastructure, HFT, scientific computing, robotics).
 - **Differentiator:** first-class C++ intelligence (clangd), a native C++ core,
   and a small shell around the system WebView — no Electron, no bundled
   Chromium.
@@ -99,8 +105,8 @@ IDE with the startup and footprint of a lightweight editor.
   all filesystem, workspace, language-server, and security logic lives in a
   separate C++ core process.
 - **Language scope:** C and C++ are first-class. Rust and Python are planned
-  through LSP (Phase 2). The UI is English in 0.0.1; Russian localization is
-  scheduled for 0.0.2 (IMP-001).
+  through LSP (Phase 2). The UI shipped in English in 0.0.1; 0.0.2 adds
+  English/Russian switching (IMP-001, delivered on `devel/0.0.2`).
 
 ### 1.1. What Anvil is not
 
@@ -121,7 +127,7 @@ conflicts with an invariant, stop and name the conflict.
 1. **No shell interpolation.** Never use `system()`, `popen()`, or string-built
    `sh -c`. All processes are started with an argv array via the native spawn
    helper. A shell interpreter may only be executed as an explicit,
-   user-confirmed, audited action with fixed argv (see IMP-005).
+   user-confirmed, audited action with fixed argv.
 2. **Workspace path jail.** Every IPC path is a workspace-relative POSIX path,
    validated for `..`, absolute paths, backslashes, control characters, length,
    and UTF-8. The core canonicalises and checks containment; symlink escapes are
@@ -208,7 +214,7 @@ conflicts with an invariant, stop and name the conflict.
 |---|---|---|
 | Core | `core/` | Workspace jail, fs, watcher, settings, recent/state, LSP lifecycle, sandbox, audit |
 | Shell | `shell/` | Window, WebKit view, JS bridge, native dialogs, core supervision, workspace allowlist, smoke/E2E/screenshot |
-| UI | `apps/desktop/` | React/Monaco editor, explorer, tabs, panels, palette, settings dialogs |
+| UI | `apps/desktop/` | React/Monaco editor, explorer, tabs, panels, palette, settings dialogs, i18n, themes/fonts |
 | Packaging | `packaging/`, `scripts/` | Debian metadata, build/stage/verify, SBOM, signed APT repo |
 | Docs | `docs/` | Architecture, threat model, build guide, benchmarks, ADR, release checklist |
 
@@ -231,7 +237,8 @@ typed validator in `core/src/ipc/validate.cpp`.
 | Git (read-only) | `git/branch` |
 | Cancel | `request/cancel` (notification) |
 
-Core → UI events: `lsp:status`, `lsp:diagnostics`, `lsp:log`, `lsp:message`,
+Core → UI events: `lsp:status`, `lsp:diagnostics`, `lsp:unresolvedIncludes`,
+`lsp:log`, `lsp:message`,
 `lsp:progress`, `fs:changed`, `fs:rescan`, `fs:watchUnavailable`.
 
 Shell-only methods: `shell/info`, `shell/openFolder`, `shell/openFile`,
@@ -280,22 +287,39 @@ metadata in 0.0.1 except files the user creates.
 | `--bg-active` | `#2e436e` | Selection, active states |
 | `--border` | `#393b40` | Dividers |
 | `--text-primary` | `#dfe1e5` | Primary text |
-| `--text-muted` | `#8b8e93` | Secondary text |
-| `--accent` | `#4a88c7` | Primary action, focus |
-| `--error` | `#f75464` | Errors |
+| `--text-muted` | `#94979c` | Secondary text |
+| `--accent` | `#4a88c7` | Brand accent, borders, focus rings |
+| `--accent-text` | `#7fb4e8` | Accent-colored text (AA on dark) |
+| `--accent-button` | `#2f6fa8` | Solid primary button (white text) |
+| `--error` | `#f75464` | Error borders and indicators |
+| `--error-text` | `#ff6c7a` | Error text (AA on panels) |
+| `--error-button` | `#b3261e` | Solid danger button (white text) |
 | `--warning` | `#e5b567` | Warnings |
 | `--success` | `#73c991` | Success, additions |
+| `--status-bg` / `--status-text` | dark blue / near-white | Status bar |
 
+- **Themes:** `ui.theme` selects `anvil-dark`, `anvil-light`, or
+  `anvil-high-contrast`; `auto` follows `prefers-color-scheme`. Tokens are
+  scoped under `:root[data-theme="…"]` in `styles.css`; `theme/apply.ts` sets
+  the attribute and color scheme. Monaco registers one theme per app theme.
+  No component may hardcode a color outside the preview swatches.
+- **Fonts:** UI and editor families are validated data stored in settings and
+  applied through `--font-ui`, `--font-code`, and `--ui-font-size` by
+  `theme/fonts.ts`. The default stacks are system sans and the code stack
+  below. Font size scales all chrome; the status bar caps its own chrome text
+  so it remains usable at 18 px.
 - UI font stack: system sans (`-apple-system, "Segoe UI", Roboto,
   "Noto Sans", sans-serif`). Code: `"JetBrains Mono", "Fira Code", Consolas,
   "Liberation Mono", monospace`.
 - Sizes: activity bar 48 px, sidebar 260 px, right panel 320 px, title bar
   36 px, tab bar 34 px, breadcrumbs 22 px, status bar 24 px. 8 px baseline.
 - Radius: 3 px inputs/buttons, 6 px modals/panels, 12 px chips.
-- Monaco theme: `anvil-dark` in `apps/desktop/src/editor/theme.ts`; token colors
-  follow the table there. Do not hardcode colors in components — use tokens.
+- Monaco themes: `anvil-dark`, `anvil-light`, `anvil-high-contrast` in
+  `apps/desktop/src/editor/theme.ts`; token colors follow the tables there. Do
+  not hardcode colors in components — use tokens.
 - Accessibility: visible `:focus-visible`, ARIA labels on icon-only buttons,
-  focus trap in modals, keyboard path for every primary action, AA contrast.
+  focus trap in modals, keyboard path for every primary action. All three
+  themes pass WCAG AA (4.5:1) for UI text pairs (`npm run check:contrast`).
 
 ### 3.7. Settings schema (current)
 
@@ -309,12 +333,32 @@ metadata in 0.0.1 except files the user creates.
 | `lsp.clangdPath` | string | `clangd` | Name or absolute path |
 | `lsp.clangdArgs` | string[] | `[]` | ≤ 32 entries, ≤ 256 chars each |
 | `lsp.enableProjectConfig` | bool | false | Reads untrusted `.clangd` |
+| `lsp.includePaths` | string[] | `[]` | ≤ 16 absolute dependency roots; explicit consent |
+| `lsp.queryDriver` | string | `""` | Optional compiler path for system include discovery |
+| `lsp.compileCommandsPath` | string | `""` | Absolute `compile_commands.json` file or folder outside the workspace |
 | `security.allowUnsandboxedLsp` | bool | false | Dev builds only |
 | `explorer.hideGit` | bool | true | Hide `.git` in tree |
+| `editor.fontFamily` | string | `""` (default mono stack) | Validated family name |
+| `editor.fontLigatures` | bool | true | Monaco |
+| `editor.lineHeight` | string | `normal` | `compact`, `normal`, `relaxed` |
+| `ui.theme` | string | `dark` | `auto`, `dark`, `light`, `high-contrast` |
+| `ui.fontFamily` | string | `""` (system sans) | Validated family name |
+| `ui.fontSize` | int | 11–18, default 12 | Scales UI chrome via `--ui-font-size` |
+| `ui.language` | string | `auto` | `auto`, `en`, `ru` |
 
 New settings must be added in three places: defaults and validation in
 `core/src/settings.cpp`, IPC validation in `core/src/ipc/validate.cpp`, and the
 typed interface plus UI in `apps/desktop/src/stores/settings.ts`.
+
+The shell reads only the persisted `ui.theme` id for first-paint boot and the
+normalized system locale for `auto`; core remains the owner and validator of
+both values. `shell/listFonts` enumerates fontconfig families read-only for the
+font picker.
+
+The product version is single-sourced in `core/include/anvil/version.hpp`:
+CMake derives the project version from it, the shell uses the CMake macro, and
+the Debian changelog, AppStream metadata, UI manifest and SBOM are checked by
+`scripts/check-version.sh` (run from `scripts/test.sh`).
 
 ---
 
@@ -333,7 +377,7 @@ core/
   src/recent.cpp            recent projects + workspace state
   src/git_branch.cpp        read-only .git/HEAD inspection
   src/main.cpp              CLI: --stdio, --self-test, --dev
-  tests/                    51 GoogleTest cases + fake LSP server
+  tests/                    71 GoogleTest cases + fake LSP server
 shell/src/main.cpp          GTK3/WebKitGTK shell, bridge, dialogs, E2E
 apps/desktop/
   src/layout/               TitleBar, ActivityBar, Sidebar, EditorArea,
@@ -342,13 +386,17 @@ apps/desktop/
   src/editor/               models, theme, providers, markers, text sync
   src/stores/               Zustand: core, workspace, editor, lsp, settings, ui
   src/ipc/                  typed bridge, API wrappers, types
-  src/commands.ts           command registry + keybindings
+  src/commands.ts           command registry (message-keyed titles)
   src/actions.ts            user-facing workflows
-  src/styles.css            design tokens and layout
+  src/i18n/                 typed en/ru dictionaries, t(), pluralization
+  src/theme/                theme resolution and font application
+  scripts/                  contrast, i18n, and version-consistency gates
+  src/styles.css            theme-scoped design tokens and layout
 assets/                     icon PNG/SVG
 packaging/debian/           control, changelog, copyright, desktop, metainfo,
                             maintainer scripts, bwrap AppArmor profile
-scripts/                    build, test, package, verify, E2E, SBOM, sysroot
+scripts/                    build, test, package, verify, E2E, SBOM, sysroot,
+                            version-consistency gate
 tests/fixtures/sample_cpp/  C++ fixture used by E2E (run prepare-fixtures.sh)
 tests/e2e/                  shell allowlist test page
 docs/                       ARCHITECTURE, BUILD, benchmarks, threat-model,
@@ -402,10 +450,12 @@ documented in `docs/BUILD.md` §4. It is compiled out of release builds.
 ### 5.4. Tests and checks
 
 ```bash
-./scripts/test.sh              # 51 core/security/integration tests
+./scripts/test.sh              # version check + 71 core/security/integration tests
 ./scripts/prepare-fixtures.sh  # generate the fixture's compile_commands.json
 ./scripts/test-e2e.sh          # shell workspace-allowlist + bridge smoke
 cd apps/desktop && npm run typecheck && npm run build
+cd apps/desktop && npm run check:contrast   # WCAG AA gate for all three themes
+cd apps/desktop && npm run check:i18n       # fails on literal untranslated UI text
 ```
 
 The fixture build directory is git-ignored, so a fresh clone must run
@@ -416,8 +466,9 @@ project scripts.
 Package verification:
 
 ```bash
-./scripts/build-deb.sh
-./scripts/verify-deb.sh dist/anvil_0.0.1-1_amd64.deb
+ANVIL_PRERELEASE=pre1 ./scripts/build-deb.sh   # default for 0.0.2
+./scripts/verify-deb.sh dist/anvil_0.0.2~pre3-1_amd64.deb
+ANVIL_PRERELEASE= ./scripts/build-deb.sh       # final 0.0.2-1 later
 ```
 
 `build-deb.sh` runs tests, release build, staging, SBOM, dependency
@@ -430,11 +481,20 @@ calculation, `dpkg-deb`, signed APT repo generation, and the verifier.
 | Startup to interactive welcome | ~0.85 s | < 0.5 s | Missed |
 | Idle PSS (no workspace) | ~255 MiB | < 300 MiB | Met (PSS) |
 | Full stack with clangd | > 800 MiB RSS | < 300 MiB | Missed |
-| `.deb` size | ~1.35 MiB | < 15 MiB | Met |
-| Core/security tests | 51/51 | all | Met |
+| `.deb` size | 1.4 MiB (0.0.2) | < 15 MiB | Met |
+| Core/security tests | 78/78 | all | Met |
+| Startup vs VS Code 1.142 | 869 ms vs 400 ms | — | Slower (L-01) |
+| Idle PSS vs VS Code 1.142 | 280 vs 1014 MiB | — | 3.6× lighter |
+| Installed size vs VS Code 1.142 | 40 vs 972 MiB | — | 24× smaller |
 
 Details and methodology: `docs/benchmarks.md`. Do not quote these numbers
 without re-measuring on the target machine.
+
+0.0.2 was measured against VS Code 1.142 on the same Xvfb display with
+extensions disabled; methodology, caveats, and reproduction steps are in
+`docs/benchmarks-vscode.md`. Anvil wins memory and disk by a wide margin and
+loses startup to first window; the two startup milestones are not identical
+and the document says so.
 
 ---
 
@@ -453,7 +513,26 @@ without re-measuring on the target machine.
   quick open; settings; security status; about.
 - Status bar: branch, problem counts, cursor, indentation, EOL, encoding,
   language, clangd state, sandbox state.
-- Smoke/E2E/screenshot modes; shell workspace allowlist E2E.
+- Appearance: six themes (Anvil Dark, Light, High Contrast, Monokai,
+  Dracula, Nord) plus `auto`; UI and editor font family/size, ligatures, and
+  line height, with a font picker that renders every family in its own
+  typeface. All text pairs pass WCAG AA.
+- Git integration: branch and ahead/behind status, staged and changed file
+  lists, per-file and bulk stage/unstage, commit with a message, and a unified
+  diff viewer. Hooks, fsmonitor, external diff, textconv, signing, and
+  repository filters cannot execute.
+- Automatic dependency resolution: every `compile_commands.json` in the project
+  and common build layouts is merged; include roots are mounted read-only in the
+  clangd sandbox without manual `includePath` configuration (`/usr/local`,
+  `/opt`, and safe `$HOME` dependency folders). Roots outside those prefixes get
+  a one-click banner that persists `lsp.includePaths`. Sensitive directories
+  (`~/.ssh`, `~/.gnupg`, keyrings, credential stores) are never exposed.
+- Localization: English and Russian UI dictionaries with live switching
+  (`Automatic`, English, Русский), typed message keys, pluralization, localized
+  dates, and `<html lang>`. Technical diagnostics/logs stay in their original
+  language; native GTK dialogs follow the system locale.
+- Smoke/E2E/screenshot modes; shell workspace allowlist E2E. 0.0.2 evidence
+  screenshots live in `docs/screenshots/0.0.2/`.
 - `.deb` with desktop entry, AppStream metadata, icons, SBOM, threat model,
   bwrap AppArmor profile, signed local APT repository.
 
@@ -475,6 +554,7 @@ disabled.
 | L-05 | Clean-VM `apt install` not executed in container | Install path unverified end-to-end | Owner to verify on a real Ubuntu 24.04 machine |
 | L-06 | Demo APT signing key | Not for public distribution | Generate an offline release key before publishing |
 | L-07 | Container blocks user namespaces | Release LSP fails closed there | AppArmor profile shipped; verify on a real desktop |
+| L-08 | Native GTK dialog labels follow the system locale, not `ui.language` | File/folder dialogs stay in the system language | Documented; no fix planned for 0.0.2 |
 
 Owner-reported bugs belong in §8, not here. If the owner promotes a limitation
 to a required fix, convert it to a `BUG-xxx` entry.
@@ -508,8 +588,8 @@ knows what comes next.
 | Release | Theme | Contents | Status |
 |---|---|---|---|
 | **0.0.1** | Phase 1 MVP | C++ editing, clangd intelligence, sandbox, `.deb` | Shipped 2026-11-13 |
-| **0.0.2** | Personalization + environment + agent | IMP-001…IMP-005 (§7.6) | Planned |
-| 0.0.3 (tentative) | Multi-language + navigation | Phase 2 + performance debt L-01…L-03 | Planned |
+| **0.0.2** | Personalization + dependency intelligence + Git | IMP-001, IMP-002, IMP-004, IMP-006, IMP-007, IMP-008, IMP-009, IMP-010 (§7.6) | Shipped 2026-12-04 |
+| 0.0.3 (tentative) | Speed, navigation, agent | Performance L-01…L-03, Phase 2 navigation, IMP-003 Codewhale | Planned — see §7.10 |
 | 0.0.4 (tentative) | Build / run / debug | Phase 3 | Planned |
 | 0.0.5 (tentative) | Parity + ecosystem | Phase 4 remainder | Planned |
 | 1.0.0 (tentative) | Public release | §7.9 criteria | Planned |
@@ -604,65 +684,112 @@ breakpoint, inspect variables — all inside Anvil.
 Goal: an IDE that can replace a heavyweight one for daily C++ work, plus an
 extension surface.
 
-- [ ] Git panel: stage/unstage/commit/branch switch/diff.
+- [~] Git panel. **IMP-009** delivered in 0.0.2: status, stage, unstage,
+      commit, and a unified diff viewer. Branch switching and a side-by-side
+      diff editor remain (0.0.3).
 - [ ] Diff editor (Monaco `createDiffEditor`) driven by Git status.
 - [ ] Refactorings beyond LSP: extract function, inline variable
       (through `libclang` in the core).
 - [ ] Global index (Tree-sitter + `libclang`) for instant project-wide search.
-- [~] AI assistant panel. **IMP-003** brings a Codewhale connector to 0.0.2
-      as an opt-in, read-only MVP. Other providers and agentic tool use are
-      not scheduled.
+- [ ] AI assistant panel. **IMP-003** brings a Codewhale connector to 0.0.2
+      as an opt-in, read-only MVP; it is not started yet. Other providers and
+      agentic tool use are not scheduled.
 - [ ] Plugin SDK with a WASM sandbox and explicit capabilities.
-- [~] Light theme and high-contrast theme. **IMP-002** delivers theme
-      selection in 0.0.2, including a light and a high-contrast theme.
+- [x] Themes. **IMP-002** and **IMP-007** delivered six themes plus `auto`
+      in 0.0.2: Anvil Dark, Light, High Contrast, Monokai, Dracula, and Nord,
+      each with a Monaco variant and AA contrast.
 - [x] Settings UI. Shipped in 0.0.1 as a modal with editor, C/C++, and
-      security sections (the master prompt considered a JSON file enough for
-      v1).
+      security sections; 0.0.2 adds Appearance (language, theme, fonts).
 - [ ] Auto-updater through APT, with explicit user consent.
-- [~] Localization. **IMP-001** delivers Russian in 0.0.2; more languages are
-      not scheduled yet.
+- [x] Localization. **IMP-001** delivered English/Russian switching in 0.0.2
+      with typed dictionaries, pluralization, and `<html lang>`. The structure
+      supports more languages; none are scheduled yet.
 - [ ] Secret storage through libsecret/D-Bus. Nothing in 0.0.1 needs secrets;
       this becomes mandatory before Git credentials or API keys are stored.
 - [x] Security audit log with redaction (shipped early in 0.0.1).
 - [ ] Dependency auditing in CI (`npm audit` is manual today; C++ and Rust
       dependency audits are not wired into a pipeline).
-- [~] Font selection (**IMP-004**, owner request, not in the master prompt):
-      planned for 0.0.2.
+- [x] Font selection (**IMP-004**, owner request, not in the master prompt):
+      delivered in 0.0.2 for UI and editor families, sizes, ligatures, and line
+      height, with fontconfig enumeration in the shell.
+- [x] Automatic dependency/include resolution (**IMP-006**, owner request):
+      delivered in 0.0.2. Compile databases are merged, safe include roots are
+      mounted read-only automatically, and unresolved roots get a one-click
+      approval banner.
 
-### 7.6. Release 0.0.2 scope (pulled-forward Phase 4 items)
+### 7.6. Release 0.0.2 scope — shipped 2026-12-04
 
-Theme: **“Make it yours, make it resolve your environment, connect an agent.”**
+Theme: **“Make it yours, make it resolve your dependencies, keep your history.”**
 
-| ID | Item | Type | Depends on | Exit criterion |
-|---|---|---|---|---|
-| IMP-005 | Automatic dependency/environment resolution (ROS 2 / rclcpp) | Improvement | — | ROS 2 fixture resolves `rclcpp` after a confirmed environment profile; no auto-execution |
-| IMP-002 | Theme selection in Settings | Improvement | Appearance foundation | Theme switches live and persists, AA contrast |
-| IMP-004 | Font selection (UI + editor) | Improvement | Appearance foundation | Fonts switch live, persist, fallback safe |
-| IMP-001 | Russian UI localization | Improvement | — | Language switch works without restart; all UI strings translated |
-| IMP-003 | Connect Codewhale agent to the AI panel | Improvement | IMP-001 optional | Opt-in prompt/response with streaming; no automatic edits |
+| ID | Item | Status | Exit criterion |
+|---|---|---|---|
+| IMP-001 | Russian UI localization | DONE (0.0.2) | Language switch works without restart; all UI strings translated |
+| IMP-002 | Theme selection in Settings | DONE (0.0.2) | Theme switches live and persists, AA contrast |
+| IMP-004 | Font selection (UI + editor) | DONE (0.0.2) | Fonts switch live, persist, fallback safe |
+| IMP-006 | Automatic dependency/include resolution | DONE (0.0.2) | C/C++ projects resolve dependencies with no manual includePath |
+| IMP-007 | Additional themes (Monokai, Dracula, Nord) | DONE (0.0.2) | Six themes + automatic; AA contrast on each |
+| IMP-008 | Font picker with per-family preview | DONE (0.0.2) | Dropdown renders each family name in its own font |
+| IMP-009 | Git panel (stage, unstage, commit, diff) | DONE (0.0.2) | Hooks and repository filters cannot execute |
+| IMP-010 | VS Code benchmark comparison | DONE (0.0.2) | Reproducible script and honest methodology |
+| IMP-003 | Codewhale agent in the AI panel | DEFERRED (0.0.3) | Owner asked to move it to the end; needs an ADR |
 
-**Recommended order:** IMP-002 + IMP-004 (shared appearance work) → IMP-005
-(user-blocking, security-sensitive, needs the most review) → IMP-001 →
-IMP-003 (needs an ADR and a security review). If the owner wants the fastest
-relief for daily work, start with IMP-005 and run appearance work in parallel.
+**0.0.2 exit criteria — final state:**
 
-**0.0.2 exit criteria (all required):**
+- [x] IMP-001, IMP-002, IMP-004, IMP-006, IMP-007, IMP-008, IMP-009, IMP-010
+      meet their acceptance criteria in §9.
+- [x] `./scripts/test.sh` passes (78/78).
+- [x] `npm run typecheck && npm run build` passes.
+- [x] UI gates pass: `npm run check:contrast` (six themes, AA) and
+      `npm run check:i18n`.
+- [x] Screenshots in `en` and `ru` exist under `docs/screenshots/0.0.2/`.
+- [x] `./scripts/build-deb.sh` and `./scripts/verify-deb.sh` pass for
+      `anvil_0.0.2-1_amd64.deb`.
+- [x] Startup and idle memory measured against VS Code
+      (`docs/benchmarks-vscode.md`); Anvil is 3.6× lighter in memory and
+      24× smaller on disk, but 2.2× slower to interactive.
+- [x] `PROJECT.md` statuses and §11 changelog are updated.
+- [x] `docs/security/threat-model.md` covers the Git process profile and
+      compile-database handling.
+- [x] No invariant from §2 is weakened by the delivered changes.
 
-- All five IMPs meet their acceptance criteria in §9.
-- `./scripts/test.sh` passes; new tests cover new external input and the
-  environment profile.
-- `npm run typecheck && npm run build` passes; E2E screenshots in `en` and `ru`.
-- `./scripts/build-deb.sh` produces a `.deb` under 15 MiB and
-  `./scripts/verify-deb.sh` passes.
-- Startup and idle memory are not worse than 0.0.1 by more than 10%; record
-  the numbers in `docs/benchmarks.md`.
-- `PROJECT.md` statuses, §11 changelog, and `docs/security/threat-model.md`
-  are updated.
-- No invariant from §2 is weakened.
+**Owner re-scope during 0.0.2:** Git write operations were moved *into* 0.0.2
+(status, stage, unstage, commit, diff) at the owner's request, replacing the
+agent for this release. The agent (IMP-003) moves to the end of the roadmap.
 
-**Explicitly out of 0.0.2:** build execution, debugger, terminal, Git writes,
-plugin sandbox, auto-update, Rust/Python servers. Do not start them unless the
-owner re-scopes.
+**Still out of 0.0.2:** build execution, debugger, terminal, plugin sandbox,
+auto-update, Rust/Python servers, Git branch switching and merge/rebase.
+
+### 7.10. Release 0.0.3 plan (draft)
+
+Theme: **“Fast, navigable, and optionally connected.”** Scope is tentative
+until the owner re-confirms it.
+
+Priority order:
+
+1. **Performance debt L-01…L-03.** Lazy Monaco loading, a custom `anvil://`
+   URI scheme so ES modules can be split, and clangd background-index tuning.
+   Targets: interactive under 500 ms on the reference VM; full C++ stack under
+   300 MiB. Re-measure and record in `docs/benchmarks.md`.
+2. **Navigation (Phase 2).** Symbol outline panel using the existing
+   `lsp/documentSymbols`, Go to Symbol in File (`Ctrl+Shift+O`) and Workspace
+   (`Ctrl+T`), plus a UI command for the already-implemented `lsp/rename`.
+3. **Multi-language.** `rust-analyzer` and `pylsp`/`pyright` through the same
+   sandboxed manager, starting with Rust or Python end-to-end rather than both
+   at once. LSP providers must register per language, not `cpp` only.
+4. **Codewhale connector (IMP-003), last.** Needs an ADR, a security review, a
+   fake-transport test, and the owner's answers on transport (`exec` vs
+   `mcp-server`) and tool policy (read-only in 0.0.3).
+5. **Git follow-ups.** Branch switching, a side-by-side diff editor, and a
+   refresh triggered by the file watcher. Keep hooks and filters disabled.
+
+Exit criteria for 0.0.3:
+
+- Startup and idle memory meet the targets, or the owner formally revises them
+  with measurements.
+- At least one non-C++ language works end-to-end through LSP.
+- Outline and both Go to Symbol commands work on a real project.
+- `./scripts/test.sh`, UI gates, E2E, and the `.deb` verifier pass.
+- No new P0/P1 bug is open.
 
 ### 7.7. Cross-cutting workstreams
 
@@ -691,9 +818,9 @@ These are not tied to a phase and can be scheduled in any release.
    toolchain. Rationale and consequences: `docs/adr/0001-native-cpp-shell.md`.
    The core and IPC contract are unaffected; the shell is replaceable.
 2. **Phase 4 items pulled into 0.0.2.** The owner requested localization,
-   themes, fonts, a Codewhale connector, and ROS 2 environment resolution.
-   The owner's instruction overrides the phase placement. Remaining Phase 4
-   items stay in §7.5.
+   themes, fonts, Git, and a Codewhale connector. Localization, themes, fonts,
+   and Git shipped; the agent was deferred to the end of 0.0.3. Remaining
+   Phase 4 items stay in §7.5.
 3. **References, signature help, formatting, and the settings UI shipped in
    0.0.1**, although the master prompt listed references in Phase 2 and
    settings in Phase 4.
@@ -704,13 +831,27 @@ These are not tied to a phase and can be scheduled in any release.
 5. **Bundled classic UI script instead of lazy ES-module chunks.** `file://`
    cannot reliably load lazy module chunks; a custom URI scheme is the planned
    fix (L-03).
+6. **Git runs without filesystem namespaces (0.0.2).** Git must write
+   `.git/index` and read the worktree, so it is spawned directly with argv,
+   `no_new_privs`, a fixed minimal environment, and audited. Hooks, fsmonitor,
+   external diff, textconv, pager, commit signing, clean/smudge filters are
+   disabled; a repository that defines a process filter is refused. This is a
+   documented deviation from the "defined sandbox profile" wording of §2.1.9;
+   residual risk and the future path (bubblewrap with a writable `.git`) are in
+   `docs/security/threat-model.md`.
+7. **ROS is not a product target (owner decision, 2026-12-04).** Anvil is a
+   general-purpose C/C++ IDE. IMP-005 (ROS 2 environment profiles) is rejected
+   and must not be reintroduced; dependency resolution is handled generically
+   by IMP-006 from compile databases and include roots. Do not frame features
+   or documentation around ROS, colcon, or ament. Multi-package build layouts
+   are supported because they are ordinary CMake layouts, not because of ROS.
 
 ### 7.9. Milestones and the definition of 1.0
 
 | Milestone | Meaning |
 |---|---|
 | 0.0.1 | Phase 1: a working C++ editor with clangd and a sandbox |
-| 0.0.2 | Personalization, ROS 2 environment, Codewhale connector |
+| 0.0.2 | Personalization, automatic dependency resolution, Git panel, benchmarks |
 | 0.1.0 (tentative) | Phase 2: multi-language and navigation |
 | 0.2.0 (tentative) | Phase 3: build, run, debug, terminal |
 | 1.0.0 (tentative) | Phase 4 essentials + production release criteria |
@@ -774,7 +915,47 @@ masterprompt is the frozen assignment for that version.
 - Suspected cause, related files, workaround.
 ```
 
-*No bugs recorded yet.*
+### BUG-001 — every project include reported as "file not found"
+
+- Status: FIXED (0.0.2~pre3)
+- Severity: P1
+- Area: lsp
+- Found in: 0.0.2~pre1, 0.0.2~pre2
+- Environment: Ubuntu 24.04, clangd 18, multi-package CMake workspace built
+  with `-DCMAKE_EXPORT_COMPILE_COMMANDS=ON`
+
+**Steps to reproduce**
+1. Build a CMake workspace with `-DCMAKE_EXPORT_COMPILE_COMMANDS=ON` so a
+   `build/<target>/compile_commands.json` exists.
+2. Open the workspace (or a package) in Anvil and a `.cpp` file.
+3. Observe `'header' file not found` for every project include, not just one.
+
+**Expected**
+clangd receives the compile database and resolves project includes.
+
+**Actual**
+clangd started with no `--compile-commands-dir` and used a fallback command
+without any `-I` flags.
+
+**Evidence**
+- `compile database: none` in the core log even though
+  `build/pkg/compile_commands.json` existed and was 14.85 MiB.
+- Reproduced with a 14.85 MiB database: 2 diagnostics before, 0 after the fix.
+
+**Notes**
+Three independent causes were fixed:
+1. `environment::load_compile_commands` rejected databases above 8 MiB, so a
+   a real multi-package database yielded zero entries and the merge produced
+   nothing.
+2. A single database was passed through by path even when it lived outside the
+   workspace/cache, where the sandbox cannot read it.
+3. A parse/merge failure left clangd with no database instead of falling back.
+
+The fix raises the limit to 64 MiB / 200k entries, passes a single readable
+database through untouched, merges multiple databases, falls back to the
+largest readable original, and adds `lsp.compileCommandsPath` for build
+directories outside the workspace. Regression tests cover oversized
+databases, pass-through, external merges, and missing databases.
 
 ---
 
@@ -794,7 +975,7 @@ approach, security constraints, acceptance criteria, verification.
 
 ### IMP-001 — Russian UI localization
 
-- **Status:** PLANNED (0.0.2)
+- **Status:** DONE (0.0.2)
 - **Priority:** high
 - **Area:** UI + shell + settings
 - **Why:** the owner and a significant part of the target audience work in
@@ -871,6 +1052,19 @@ persisted choice, without translating technical diagnostics.
 `npm run typecheck && npm run build`; `./scripts/test.sh`; E2E screenshots;
 manual sweep of every panel with the language set to Russian.
 
+**Delivered evidence (0.0.2):**
+- `apps/desktop/src/i18n/{en,ru,index}.tsx`: typed dictionaries,
+  `satisfies Record<MessageKey, string>`, pluralization, `Intl` dates.
+- `ui.language` is validated in `core/src/settings.cpp` and
+  `core/src/ipc/validate.cpp` (tests in `test_settings.cpp` /
+  `test_validate.cpp`); the shell passes normalized `LC_ALL`/`LC_MESSAGES`/
+  `LANG` plus `--lang`/`ANVIL_LANG` overrides in boot info.
+- `npm run check:i18n` finds no literal untranslated JSX text or attributes;
+  screenshots: `docs/screenshots/0.0.2/{ru-light-editor,ru-light-settings,
+  en-dark-settings,ru-light-large-font,ru-auto-dark-editor}.png`; the last one
+  verifies `ui.language: auto` with `ANVIL_LANG=ru_RU.UTF-8`.
+- `./scripts/test.sh`: 71/71; `npm run typecheck && npm run build`: pass.
+
 **Open questions**
 - Should `auto` also consult `LANGUAGE`? (Proposal: yes, after `LC_ALL`.)
 - Should the language switcher also appear in the command palette?
@@ -880,7 +1074,7 @@ manual sweep of every panel with the language set to Russian.
 
 ### IMP-002 — Theme selection in Settings
 
-- **Status:** PLANNED (0.0.2)
+- **Status:** DONE (0.0.2)
 - **Priority:** high
 - **Area:** UI (appearance), settings
 - **Why:** the dark-only palette is a blocker for users in bright environments
@@ -936,12 +1130,22 @@ persistence.
 **Verification**
 Typecheck/build, E2E screenshots per theme, manual contrast check.
 
+**Delivered evidence (0.0.2):**
+- `ui.theme` (`auto|dark|light|high-contrast`) validated in core + IPC;
+  `theme/apply.ts` resolves `auto`, sets `data-theme` and `color-scheme`;
+  boot info applies the persisted theme before the first frame.
+- CSS tokens are theme-scoped; Monaco registers `anvil-dark`, `anvil-light`,
+  and `anvil-high-contrast`.
+- `npm run check:contrast` passes 4.5:1 for all three themes; 1920×1080
+  screenshots: `docs/screenshots/0.0.2/{ru-light-editor,
+  ru-high-contrast-editor,en-dark-welcome}.png`.
+
 ---
 
 ### IMP-003 — Codewhale agent in the AI assistant
 
-- **Status:** PLANNED (0.0.2)
-- **Priority:** high
+- **Status:** DEFERRED (0.0.3)
+- **Priority:** medium (last item of 0.0.3, owner decision 2026-12-04)
 - **Area:** UI AI panel + core process management + security
 - **Why:** the owner uses Codewhale and wants in-IDE assistance without copying
   code into a separate chat.
@@ -1037,7 +1241,7 @@ with the real binary; screenshots of consent, streaming, error, and stop.
 
 ### IMP-004 — Font selection
 
-- **Status:** PLANNED (0.0.2)
+- **Status:** DONE (0.0.2)
 - **Priority:** medium
 - **Area:** UI (appearance), settings, shell
 - **Why:** developers have strong font preferences; the current hardcoded stack
@@ -1099,130 +1303,228 @@ persistence, and safe fallbacks.
 Typecheck/build; unit tests for family validation; E2E screenshots; manual
 font switch.
 
+**Delivered evidence (0.0.2):**
+- Settings → Appearance exposes UI/editor families, UI size (11–18), editor
+  size, line height, and ligatures. `theme/fonts.ts` applies validated values
+  through CSS variables; Monaco updates live.
+- `shell/listFonts` enumerates fontconfig families (bounded at 300) and marks
+  monospace fonts; no network or project access.
+- Family validation is shared by `settings.cpp` and `validate.cpp` and covered
+  in `test_settings.cpp` / `test_validate.cpp` (injection attempts rejected).
+- Screenshot at UI font 18 px and 1280×800:
+  `docs/screenshots/0.0.2/ru-light-large-font.png`; panel tabs wrap and the
+  status bar caps chrome text so nothing clips.
+
 ---
 
-### IMP-005 — Automatic dependency and environment resolution (ROS 2 / rclcpp)
+### IMP-005 — Environment profiles from shell setup scripts
 
-- **Status:** PLANNED (0.0.2)
-- **Priority:** highest (blocks real ROS 2 work)
-- **Area:** LSP manager, sandbox, settings, UI, packaging docs
-- **Why:** opening a ROS 2 package shows “file not found” for `rclcpp` and
-  other headers because clangd lacks the environment (`AMENT_PREFIX_PATH`,
-  `CMAKE_PREFIX_PATH`, include dirs) that a sourced `setup.bash` provides.
+- **Status:** REJECTED (owner decision, 2026-12-04)
+- **Priority:** dropped
+- **Area:** —
+- **Why it was proposed:** sourced `setup.bash` files add include and library
+  paths that a compile database may not record.
 
-- **Entry points:** `core/src/lsp/manager.cpp` (`find_compile_commands`,
-  clangd `arguments`, `SandboxSpec` construction),
-  `core/src/security/sandbox.cpp` (`SandboxSpec::extra_env`,
-  `writable_paths`, `--ro-bind` emission), `core/src/util/process.cpp` (spawn),
-  new `core/src/environment.cpp` + header for the profile store,
-  `core/src/ipc/server.cpp` and `core/src/ipc/validate.cpp` for an `env/`
-  method namespace,
-  `apps/desktop/src/layout/Modals.tsx` (Configure environment + consent) and
-  the diagnostics handler in `apps/desktop/src/App.tsx` for the banner,
-  `scripts/stage-deb.sh` and `packaging/debian/anvil.install` to ship
-  `/usr/lib/anvil/envprobe.sh` and the `anvil-envprobe` helper binary.
+**Decision:** rejected. Anvil is a general-purpose C/C++ IDE; it is not built
+around any single ecosystem, and no ROS-specific work is in scope. Capturing an
+arbitrary shell environment would mean executing project-adjacent scripts, which
+adds attack surface for a case the generic compile-database resolution in
+IMP-006 already covers.
 
-**Goal:** make a real ROS 2 workspace resolve its dependencies with one
-explicit, auditable setup action, and stop reporting unresolved headers that
-the configured environment provides.
+**What replaces it:** IMP-006 resolves includes from `compile_commands.json`,
+mounts safe include roots read-only, and accepts extra roots through
+`lsp.includePaths`. A project that needs unusual paths records them in its
+compile database or in that setting. If a future generic need for environment
+capture appears, it must be proposed as a new improvement with its own threat
+model, not as an ecosystem-specific one.
 
-**Design (three layers)**
+### IMP-006 — Automatic dependency and include resolution
 
-1. **Compile-commands discovery (automatic, safe).**
-   - Extend discovery to colcon layouts: `build/<pkg>/compile_commands.json`,
-     `install/`, `log/latest_build/`, and multiple CMake build dirs.
-   - Merge all discovered databases into a cache copy under
-     `~/.cache/anvil/env/<workspace-hash>/compile_commands.json`, rewriting
-     `directory`/`file` to absolute paths. This is **data transformation only**
-     — no process execution.
-   - Pass the directory containing the merged `compile_commands.json` to
-     clangd via `--compile-commands-dir`.
-   - Add `--query-driver` support in settings if needed for system includes.
+- **Status:** DONE (0.0.2)
+- **Priority:** highest (owner request: "be better than VS Code")
+- **Area:** LSP manager, environment discovery, sandbox, settings, UI
+- **Why:** clangd inside the sandbox only saw `/usr`, the workspace, and its
+  private cache. A project whose dependencies live in `/opt`, `/usr/local`, or a
+  user folder such as `~/deps` reported `'header' file not found` even though
+  `compile_commands.json` named the include directory. VS Code requires manual
+  `includePath` edits in this situation; Anvil must resolve it on its own.
 
-2. **Environment profile (explicit, confirmed).**
-   - New action: **“Configure environment…”** in Settings → C/C++ and in the
-     Problems banner when unresolved headers are detected.
-   - User picks a setup script via a native file dialog (e.g.
-     `/opt/ros/jazzy/setup.bash`). Anvil shows the exact path, its SHA-256, and
-     a warning that the script will execute.
-   - On confirmation, execute a fixed Anvil-owned wrapper, never a constructed
-     shell string:
-     `bwrap … -- /usr/bin/bash --noprofile --norc /usr/lib/anvil/envprobe.sh <setup-script>`.
-     The shipped `envprobe.sh` contains only `set -e; source "$1"; exec
-     /usr/lib/anvil/anvil-envprobe --dump`; the user-selected script path is a
-     positional argument, not interpolated text. The helper runs inside
-     bubblewrap with read-only `/opt`, `/usr`, `/usr/local`, the workspace, the
-     wrapper, and the selected script, and no network. `anvil-envprobe` filters
-     the environment to the whitelist and emits NUL-separated `KEY=VALUE`
-     pairs.
-   - Store only a whitelisted delta in
-     `~/.config/anvil/environments/<id>.json`:
-     `AMENT_PREFIX_PATH`, `CMAKE_PREFIX_PATH`, `COLCON_PREFIX_PATH`,
-     `LD_LIBRARY_PATH`, `PKG_CONFIG_PATH`, `PYTHONPATH`, `ROS_DISTRO`,
-     `ROS_VERSION`, `RMW_IMPLEMENTATION`, plus the script path/hash/timestamp.
-   - Invalidate the profile when the script hash changes; prompt to recapture.
-   - Pass the whitelisted variables into the clangd sandbox and add **read-only**
-     binds for every prefix under `/opt`, `/usr`, `/usr/local`, and (if the
-     user explicitly approved it) the ROS workspace under `$HOME`. Writable
-     paths never change: only the private cache and the workspace stay
-     writable as before.
-   - Audit: script path, hash, variable names (not values), timestamp.
-
-3. **Diagnostics UX.**
-   - When a `.cpp` file reports missing headers matching known ROS patterns,
-     show an actionable banner: “ROS 2 environment is not configured.
-     Configure environment…”.
-   - After the profile is active, show a small status-bar chip
-     (e.g. `ROS jazzy`) and list the profile in Settings.
+**Goal:** a C/C++ project builds its intelligence without the user configuring
+include paths by hand, while the sandbox keeps protecting secrets and the
+workspace jail.
 
 **In scope**
-- ROS 2 / colcon detection, environment profile, sandbox read-only binds,
-  merged compile commands, settings UI, tests and fixture.
-- Generic enough to support other prefix-based SDKs (e.g. `/opt/custom`).
+- Discover every `compile_commands.json` in the workspace root, `build/`,
+  `out/`, `.build/`, `cmake-build-*`, `build-<name>`, and a
+  `build/<package>/` layout used by multi-package builds; merge into one cache
+  copy with absolute
+  `directory`/`file` values; pass it via `--compile-commands-dir`.
+- Extract include roots from `-I`, `-isystem`, `-iquote`, `-idirafter`, and
+  `--include-directory` arguments, resolving relative paths against the entry's
+  directory. Bound the list (32 roots, 8 MiB database, 20k entries).
+- Mount roots read-only in the clangd sandbox automatically when they are under
+  `/usr/local`, `/opt`, or a non-sensitive directory under `$HOME` (deps,
+  SDKs, sibling checkouts, multi-package `install/` trees).
+- Never mount or suggest sensitive paths: `.ssh`, `.gnupg`, `.aws`, `.azure`,
+  `.kube`, `.config`, `.password-store`, `.pki`, browser profiles, `.docker`,
+  `.npm`, `.netrc`, credential/keyring directories.
+- Roots outside those prefixes (for example `/srv`, `/data`, a temporary build
+  tree) produce a banner with one click to allow the exact directory; the
+  choice is persisted in `lsp.includePaths`.
+- `--query-driver` is passed for the compiler recorded in the compile database
+  so clangd can extract GCC/Clang built-in include paths inside the sandbox.
+- The merged database and clangd's background index live in the writable
+  private cache, never in the read-only workspace.
 
 **Out of scope**
-- Running `colcon build`, `cmake`, `apt install`, or dependency installation.
-  That is Phase 3 build integration and must remain a separate confirmed action.
-- Automatically sourcing scripts on workspace open. **Never do this.**
-- Auto-generating `compile_commands.json` (requires a build; Phase 3).
+- Running `cmake` or package managers to generate a compile database
+  (Phase 3).
+- Network or writable access for language servers.
 
 **Security constraints**
-- Setup scripts execute only after an explicit confirmation naming the path and
-  hash; no auto-run, no default profile, no silent retry.
-- The helper runs in a sandbox with no network and read-only system paths.
-- Capture only whitelisted variables; never log values that may contain tokens.
-- Extra read-only binds are restricted to canonical absolute prefixes that
-  exist and are under trusted roots; writable mounts are unchanged.
-- The release build still fails closed if bubblewrap is unavailable.
+- Include roots are read-only binds; writable paths never change.
+- Project data cannot expose secrets: sensitive components are rejected in the
+  discovery policy and re-validated in the sandbox.
+- `/etc`, `/root`, `/proc`, `/sys`, `/dev`, `/run`, `/boot` are reserved trees
+  and cannot be mounted even through explicit settings.
+- Every mount decision is written to the audit log
+  (`sandbox.include_roots`, `sandbox.include_root_denied`,
+  `environment.sensitive_include_ignored`).
 
 **Acceptance criteria**
-1. Fixture: a minimal ROS 2 package (`package.xml`, `#include <rclcpp/rclcpp.hpp>`,
-   `compile_commands.json`) shows unresolved-header diagnostics before setup.
-2. After “Configure environment…” with `/opt/ros/<distro>/setup.bash`,
-   diagnostics clear and hover/definition work for `rclcpp`.
-3. The profile persists across restarts and is reused automatically (without
-   re-running the script).
-4. Changing the script invalidates the profile and asks to recapture.
-5. Cancelling the consent dialog changes nothing.
-6. Sandbox remains read-only for the workspace and system prefixes; clangd has
-   no network.
-7. Audit log records profile creation with path + hash and no secret values.
-8. Tests: merged compile-commands builder, env-var whitelist, hash
-   invalidation, sandbox bind construction, malicious script path rejection.
-9. A generic non-ROS fixture still works exactly as in 0.0.1.
+1. A project with `-isystem $HOME/deps/include` in `compile_commands.json` gets
+   hover, completion, and diagnostics with no settings change.
+2. A project whose dependency lives in `/opt` resolves through the normal
+   `/opt` mount; `/usr/local` behaves the same.
+3. A dependency outside those prefixes shows a banner; one click mounts it and
+   restarts clangd; the choice survives a restart.
+4. `-i$HOME/.ssh/...` is never mounted, never suggested, and diagnostics stay
+   unresolved; the audit log records the refusal.
+5. Genuine C++ errors are still reported (include resolution does not mask
+   them).
+6. Relative `-I` paths are resolved against the compile command directory.
+7. No background-index errors appear for a read-only workspace.
+8. `./scripts/test.sh` covers discovery, classification, refusal, and mounts.
 
 **Verification**
-Unit tests for the three layers; E2E with a ROS 2 fixture (headers can be faked
-with a stub `rclcpp` tree if the real distro is unavailable); screenshots of the
-banner and resolved diagnostics.
+Unit tests (`test_environment.cpp`, `test_sandbox.cpp`), raw clangd
+comparison, live JSON-RPC runs against the dev and packaged cores, and UI
+screenshots.
 
-**Open questions for the owner**
-1. Which ROS 2 distro is the primary target (Humble, Jazzy, Rolling)?
-2. Where do your workspaces live (`~/ros2_ws`, `/opt/...`)? This defines the
-   read-only bind policy.
-3. Is running `setup.bash` acceptable at all under an explicit confirmation, or
-   should 0.0.2 only support an environment file the user exports manually
-   (a `.env`-style JSON)? The confirmation design assumes the former.
+**Delivered evidence (0.0.2)**
+- `core/src/environment.cpp` + `core/include/anvil/environment.hpp`: database
+  discovery/merge, include extraction, policy classification, query drivers.
+- `core/src/security/sandbox.cpp`: read-only include binds validated by the
+  shared policy; audit events.
+- `core/src/lsp/manager.cpp`: merged database, `--query-driver`, include roots
+  in `SandboxSpec`, `lsp:unresolvedIncludes` event.
+- Settings and IPC validation for `lsp.includePaths` (≤16 absolute paths) and
+  `lsp.queryDriver` (compiler executable).
+- UI: one-click banner (`App.tsx`), C/C++ settings fields and the new strings in
+  `en`/`ru`.
+- Reliability follow-up in 0.0.2~pre3 (BUG-001): databases up to 64 MiB and
+  200k entries, single readable database passed through untouched, merge
+  fallback when parsing fails, and `lsp.compileCommandsPath` for build
+  directories outside the workspace.
+- Verified: `$HOME` dependency resolves with zero settings; `/tmp` dependency
+  produces the banner and resolves after approval; `~/.ssh` stays refused even
+  when configured; a 14.85 MiB database resolves with zero settings; a
+  package opened without its build tree resolves through
+  `lsp.compileCommandsPath`; packaged core behaves the same.
+- Screenshots: `docs/screenshots/0.0.2/auto-deps-resolved.png`,
+  `pending-include-banner.png`, `settings-ccpp.png`.
+
+---
+
+### IMP-007 — Additional themes
+
+- **Status:** DONE (0.0.2)
+- **Area:** UI (appearance), settings
+- **Why:** three themes covered the basics, but developers expect a wider
+  palette choice; the owner asked for more themes.
+
+**In scope:** Monokai, Dracula, and Nord alongside Dark, Light, High Contrast,
+and `auto`. Each theme defines the full semantic token set, a matching Monaco
+theme, and a preview swatch. Theme ids are allowlisted in core and IPC.
+
+**Acceptance:** switching is instant and persists; Monaco follows; every theme
+passes the WCAG AA contrast gate; screenshots exist.
+
+**Evidence:** `styles.css` theme blocks, `editor/theme.ts` Monaco definitions,
+`npm run check:contrast` reports six themes at 4.5:1, screenshot
+`docs/screenshots/0.0.2/themes-picker.png`.
+
+---
+
+### IMP-008 — Font picker with per-family preview
+
+- **Status:** DONE (0.0.2)
+- **Area:** UI (appearance), settings
+- **Why:** a free-text font field forced users to know exact family names. The
+  owner asked for a dropdown where every family name is rendered in that
+  family, like a type specimen.
+
+**In scope:** a custom listbox (`components/FontPicker.tsx`) with a search
+field, keyboard navigation, a "system default" entry, monospace tags, and each
+name plus an `Aa 0123` sample drawn in that family. Used for both UI and editor
+fonts. The native `<select>` was rejected because WebKit cannot style
+individual options portably.
+
+**Security:** family names remain validated data; the picker only emits names
+already accepted by the shared validator. Missing families fall back safely.
+
+**Evidence:** `docs/screenshots/0.0.2/font-picker.png`; typecheck, i18n gate,
+and build pass.
+
+---
+
+### IMP-009 — Git panel
+
+- **Status:** DONE (0.0.2)
+- **Area:** core process management, UI SCM panel, security
+- **Why:** the owner asked for real Git support instead of an AI connector in
+  this release.
+
+**In scope:** status (branch, ahead/behind, staged/unstaged/untracked),
+stage/unstage per file and all, commit with a message, and a unified diff
+viewer. New IPC: `git/status`, `git/diff`, `git/stage`, `git/unstage`,
+`git/commit`.
+
+**Security:** argv-only spawn of `/usr/bin/git` with a fixed minimal
+environment. Hooks (`core.hooksPath=/dev/null`), fsmonitor, external diff,
+textconv, pager, and commit signing are disabled. Repository clean/smudge
+filters are replaced with a pass-through before staging; a repository that
+defines a process filter is refused. Paths are workspace-relative and
+validated. Every spawn is audited. No network operations are exposed.
+
+**Out of scope:** branch switching, merge/rebase, rebase UI, push/pull, and a
+side-by-side diff editor (0.0.3).
+
+**Evidence:** `core/tests/test_git.cpp` covers status/stage/unstage/commit,
+hook neutralisation, external-diff neutralisation, clean-filter neutralisation,
+process-filter refusal, invalid paths, and non-repositories. Screenshot
+`docs/screenshots/0.0.2/git-panel.png`.
+
+---
+
+### IMP-010 — VS Code benchmark comparison
+
+- **Status:** DONE (0.0.2)
+- **Area:** documentation, benchmarking
+- **Why:** the owner asked for a factual comparison with VS Code.
+
+**In scope:** `scripts/bench-compare.sh` measures Anvil startup to interactive,
+idle PSS with a project, and install size, then does the same for VS Code with
+extensions disabled and a fresh profile. `scripts/bench_memory.py` sums PSS
+over the process tree. Results and caveats: `docs/benchmarks-vscode.md`.
+
+**Result:** Anvil is 3.6× lighter in memory (280 vs 1014 MiB) and about 24×
+smaller on disk (1.4 MB `.deb`, 40 MiB installed vs 972 MiB), but 2.2× slower
+to interactive (869 vs 400 ms). The startup milestones differ and the document
+states that explicitly.
+
+**Evidence:** script, document, and the interface screenshots under
+`docs/screenshots/0.0.2/`.
 
 ---
 
@@ -1243,8 +1545,10 @@ banner and resolved diagnostics.
 
 - [ ] Code compiles with `-Wall -Wextra -Wpedantic -Werror`.
 - [ ] Tests pass (`./scripts/test.sh`), including new security-relevant tests.
-- [ ] `npm run typecheck` and `npm run build` pass for UI changes.
-- [ ] E2E/screenshot evidence exists for UI changes.
+- [ ] `npm run typecheck`, `npm run build`, `npm run check:contrast`, and
+      `npm run check:i18n` pass for UI changes.
+- [ ] E2E/screenshot evidence exists for UI changes (0.0.2 evidence:
+      `docs/screenshots/0.0.2/`).
 - [ ] `./scripts/build-deb.sh` succeeds and `verify-deb.sh` passes for
       release changes.
 - [ ] No invariant in §2 is weakened.
@@ -1276,6 +1580,9 @@ A change needs an explicit security note in the PR/summary and tests when it:
 - Do not run build/setup scripts automatically or silently retry them.
 - Do not ship fake UI content for unimplemented features.
 - Do not add telemetry, analytics, remote assets, or auto-update in 0.0.2.
+- Do not frame the product, backlog, or documentation around a specific
+  ecosystem (ROS, colcon, ament, or any similar framework). Anvil is a
+  general-purpose C/C++ IDE; features must be justified generically.
 - Do not push, rewrite history, or change git remotes.
 
 ### 10.5. Git conventions
@@ -1308,7 +1615,10 @@ A change needs an explicit security note in the PR/summary and tests when it:
 | Version | Date | Theme | Delivered | Artifact |
 |---|---|---|---|---|
 | 0.0.1 | 2026-11-13 | Phase 1 MVP | C++ editing, clangd intelligence, sandbox, `.deb`, tests, threat model | `anvil_0.0.1-1_amd64.deb` |
-| 0.0.2 | planned | Personalization + environment + agent | IMP-001…IMP-005 | `anvil_0.0.2-1_amd64.deb` |
+| 0.0.2~pre1 | 2026-11-16 | Personalization + localization pre-release | IMP-001, IMP-002, IMP-004; version single-sourcing | `anvil_0.0.2~pre1-1_amd64.deb` |
+| 0.0.2~pre2 | 2026-11-17 | Dependency intelligence pre-release | IMP-006 automatic include resolution; 68 tests | `anvil_0.0.2~pre2-1_amd64.deb` |
+| 0.0.2~pre3 | 2026-12-04 | Compile-database reliability pre-release | BUG-001 fix: large databases, pass-through, external DB path; 71 tests | `anvil_0.0.2~pre3-1_amd64.deb` |
+| 0.0.2 | 2026-12-04 | Personalization + dependency intelligence + Git | IMP-001/002/004/006/007/008/009/010; six themes; Git panel; VS Code benchmarks | `anvil_0.0.2-1_amd64.deb` |
 
 ### 0.0.1 — 2026-11-13
 
@@ -1323,13 +1633,110 @@ A change needs an explicit security note in the PR/summary and tests when it:
 - 51 tests; `.deb` with SBOM, threat model, AppStream, bwrap AppArmor profile,
   signed local APT repo.
 
-### 0.0.2 — planned
+### 0.0.2 — 2026-12-04 (released)
 
-- IMP-001 Russian UI localization.
-- IMP-002 Theme selection in Settings.
-- IMP-003 Codewhale agent in the AI panel (opt-in, read-only MVP).
-- IMP-004 Font selection for UI and editor.
-- IMP-005 Automatic dependency/environment resolution for ROS 2 / rclcpp.
+Installable package: `dist/anvil_0.0.2-1_amd64.deb` (1.4 MB, `PASS` from
+`scripts/verify-deb.sh`, including a GUI smoke test from the extracted
+package). Release notes: `docs/releases/v0.0.2.md`.
+
+Delivered:
+
+- **IMP-001 Russian UI localization.** Live English/Russian switching,
+  system-locale detection, typed dictionaries, pluralization, localized dates,
+  `<html lang>`, and the `check:i18n` gate.
+- **IMP-002 + IMP-007 Themes.** Six themes plus `auto`: Anvil Dark, Light,
+  High Contrast, Monokai, Dracula, and Nord; theme-scoped CSS tokens, matching
+  Monaco themes, pre-paint boot theme, WCAG AA contrast gate.
+- **IMP-004 + IMP-008 Fonts.** UI/editor family and size, line height,
+  ligatures, fontconfig enumeration, and a custom picker that renders every
+  family name in its own typeface.
+- **IMP-006 Automatic dependency resolution.** Merged compile databases,
+  automatic read-only include mounts, one-click approval for unusual roots,
+  `--query-driver`, secret-path denylist, index in the writable cache, and
+  `lsp.compileCommandsPath` for external build trees (BUG-001).
+- **IMP-009 Git panel.** Status, stage, unstage, commit, and unified diff, with
+  hooks, fsmonitor, external diff, textconv, signing, and repository filters
+  neutralised; process filters are refused.
+- **IMP-010 Benchmarks.** Reproducible Anvil vs VS Code comparison: 3.6×
+  lighter memory, 24× smaller install, 2.2× slower startup.
+- **Version single-sourcing** from `core/include/anvil/version.hpp`, guarded
+  by `scripts/check-version.sh`.
+- Tests: 78/78.
+
+### 0.0.2~pre3 — 2026-12-04 (pre-release package)
+
+Installable pre-release: `dist/anvil_0.0.2~pre3-1_amd64.deb` (1.38 MiB, `PASS`
+from `scripts/verify-deb.sh`, including a GUI smoke test from the extracted
+package). Release notes: `docs/releases/v0.0.2-pre3.md`.
+
+Fixed:
+
+- **BUG-001 — every project include reported "file not found".** Root cause was
+  not missing include detection but a rejected compile database:
+  1. a `compile_commands.json` larger than 8 MiB (common for multi-package
+     builds) was discarded, so no `--compile-commands-dir` reached clangd and
+     it ran with no flags at all;
+  2. a database outside the sandbox mount set was passed through by path and
+     was unreadable by clangd;
+  3. there was no fallback if parsing or merging failed.
+  The limit is now 64 MiB / 200k entries; a single readable database is passed
+  through untouched; multiple databases are merged; failures fall back to an
+  original database clangd can read; `lsp.compileCommandsPath` covers custom
+  build directories outside the workspace.
+- A regression test covers each of those paths; suite is 71/71.
+
+### 0.0.2~pre2 — 2026-11-17 (pre-release package)
+
+Installable pre-release: `dist/anvil_0.0.2~pre3-1_amd64.deb` (1.37 MiB,
+`PASS` from `scripts/verify-deb.sh`, including a GUI smoke test from the
+extracted package). Release notes: `docs/releases/v0.0.2-pre2.md`.
+
+Delivered:
+
+- **IMP-006 Automatic dependency and include resolution.** Merged compile
+  databases, automatic read-only include mounts for `/usr/local`, `/opt`, and
+  safe `$HOME` dependency folders, one-click approval for other prefixes,
+  `--query-driver`, secret-path denylist, background index moved to the
+  writable cache.
+- New settings `lsp.includePaths` and `lsp.queryDriver`; `lsp:unresolvedIncludes`
+  event; C/C++ settings UI and bilingual strings.
+- Tests: 68/68, including environment discovery, classification, secret
+  refusal, and sandbox mount checks.
+- Verified with the packaged core: an external `$HOME` dependency resolves
+  with zero configuration.
+
+### 0.0.2~pre1 — 2026-11-16 (pre-release package)
+
+Installable pre-release: `dist/anvil_0.0.2~pre1-1_amd64.deb` (1.35 MiB,
+`PASS` from `scripts/verify-deb.sh`, including a GUI smoke test from the
+extracted package). Release notes: `docs/releases/v0.0.2-pre1.md`.
+The extracted package was also exercised directly: `settings/set` persists for
+theme/language/font size, and the shipped bundle renders the Russian light
+theme (`docs/screenshots/0.0.2/packaged-ru-light-editor.png`).
+
+Delivered:
+
+- **IMP-001 Russian UI localization:** typed `en`/`ru` dictionaries, live
+  switching via `ui.language`, system-locale detection, pluralization,
+  localized dates, translated ARIA labels, `check:i18n` gate.
+- **IMP-002 Theme selection:** Anvil Dark, Anvil Light, Anvil High Contrast,
+  and `auto`; theme-scoped CSS tokens; Monaco variants; pre-paint boot theme;
+  WCAG AA contrast gate; light theme darkens/adjusts semantic text tokens for
+  AA while keeping the brand accent hue.
+- **IMP-004 Font selection:** UI/editor font family, UI size 11–18, editor
+  size, line height, ligatures; fontconfig-backed `shell/listFonts`; validated
+  CSS variables and Monaco updates; large-font layout fixes.
+- Core settings schema and IPC validation extended; 55 tests pass.
+- Verification screenshots in `docs/screenshots/0.0.2/`; visual checks were run
+  under Xvfb with the real WebKitGTK shell.
+- Version single-sourcing: `core/include/anvil/version.hpp` is canonical;
+  CMake, shell, Debian metadata, AppStream, UI manifest and SBOM derive from or
+  are checked against it by `scripts/check-version.sh`.
+- Debian pre-release versioning: `0.0.2~pre1-1` sorts before the future
+  `0.0.2-1`, so `apt install` upgrades cleanly to the final release.
+- Not started: IMP-003 (Codewhale, needs ADR/security review).
+- Rejected by the owner: IMP-005 (environment profiles from shell setup
+  scripts). Dependency resolution is generic (IMP-006).
 
 ---
 
@@ -1344,6 +1751,11 @@ A change needs an explicit security note in the PR/summary and tests when it:
 | `docs/RELEASE-CHECKLIST.md` | Per-release checklist status for 0.0.1 |
 | `docs/adr/0001-native-cpp-shell.md` | Why the shell is C++ WebKitGTK, not Tauri |
 | `docs/releases/v0.0.1.md` | Release notes for 0.0.1 (also used on GitHub) |
+| `docs/releases/v0.0.2-pre1.md` | Release notes for the 0.0.2~pre1 pre-release |
+| `docs/releases/v0.0.2-pre2.md` | Release notes for the 0.0.2~pre2 pre-release |
+| `docs/releases/v0.0.2-pre3.md` | Release notes for the 0.0.2~pre3 pre-release |
+| `docs/releases/v0.0.2.md` | Release notes for 0.0.2 (also used on GitHub) |
+| `docs/benchmarks-vscode.md` | Anvil vs VS Code measurements and caveats |
 | `prompts/masterprompt_0.0.1.md` | Original product specification (historical) |
 
 If a reference document and this file disagree about **current status, scope, or

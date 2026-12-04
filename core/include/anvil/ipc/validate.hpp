@@ -139,6 +139,19 @@ struct LspRestart {
     std::string language_id;
 };
 
+struct GitDiff {
+    std::string path;
+    bool staged = false;
+};
+
+struct GitPaths {
+    std::vector<std::string> paths;
+};
+
+struct GitCommit {
+    std::string message;
+};
+
 struct Cancel {
     Json target_id;
 };
@@ -184,6 +197,10 @@ LspReferences parse_lsp_references(const Json& params);
 LspRename parse_lsp_rename(const Json& params);
 LspFormat parse_lsp_format(const Json& params);
 LspRestart parse_lsp_restart(const Json& params);
+
+GitDiff parse_git_diff(const Json& params);
+GitPaths parse_git_paths(const Json& params);
+GitCommit parse_git_commit(const Json& params);
 Cancel parse_cancel(const Json& params);
 
 }  // namespace anvil::ipc::validate

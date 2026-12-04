@@ -2,6 +2,7 @@ import { create } from "zustand";
 import { api } from "../ipc/api";
 import type { Settings } from "../ipc/types";
 import { useUiStore } from "./ui";
+import { t } from "../i18n";
 
 export const defaultSettings: Settings = {
   "editor.fontSize": 14,
@@ -9,11 +10,21 @@ export const defaultSettings: Settings = {
   "editor.wordWrap": false,
   "editor.minimap": true,
   "editor.formatOnSave": false,
+  "editor.fontFamily": "",
+  "editor.fontLigatures": true,
+  "editor.lineHeight": "normal",
   "lsp.clangdPath": "clangd",
   "lsp.clangdArgs": [],
   "lsp.enableProjectConfig": false,
+  "lsp.includePaths": [],
+  "lsp.queryDriver": "",
+  "lsp.compileCommandsPath": "",
   "security.allowUnsandboxedLsp": false,
   "explorer.hideGit": true,
+  "ui.theme": "dark",
+  "ui.fontFamily": "",
+  "ui.fontSize": 12,
+  "ui.language": "auto",
 };
 
 interface SettingsState {
@@ -32,7 +43,7 @@ export const useSettingsStore = create<SettingsState>((set) => ({
     } catch (error) {
       useUiStore
         .getState()
-        .toast("error", error instanceof Error ? error.message : "Could not update settings");
+        .toast("error", error instanceof Error ? error.message : t("settings.updateFailed"));
     }
   },
 }));

@@ -3,12 +3,14 @@
 #include <jsc/jsc.h>
 
 #include <cairo.h>
+#include <fontconfig/fontconfig.h>
 
 #include <nlohmann/json.hpp>
 
 #include <algorithm>
 #include <chrono>
 #include <cstdio>
+#include <cctype>
 #include <cstdlib>
 #include <cstring>
 #include <deque>
@@ -40,7 +42,29 @@ struct ShellOptions {
     int e2e_hover_character = 0;
     std::string ui_dir;
     std::string core_path;
+    std::string lang;
 };
+
+// The UI resolves "auto" from this value. LC_ALL wins over LC_MESSAGES and
+// LANG, matching POSIX precedence. ANVIL_LANG and --lang exist for tests and
+// deterministic screenshots.
+std::string system_locale(const ShellOptions& options) {
+    std::string value = options.lang;
+    for (const char* name : {"ANVIL_LANG", "LC_ALL", "LC_MESSAGES", "LANG"}) {
+        if (!value.empty()) break;
+        const char* env = std::getenv(name);
+        if (env != nullptr && *env != '\0') value = env;
+    }
+    if (value.empty()) return "en";
+    std::string normalized;
+    normalized.reserve(std::min<std::size_t>(value.size(), 64));
+    for (const unsigned char c : value) {
+        if (normalized.size() >= 64) break;
+        if (c < 0x20 || c == 0x7f) continue;
+        normalized.push_back(static_cast<char>(std::tolower(c)));
+    }
+    return normalized.empty() ? "en" : normalized;
+}
 
 std::filesystem::path shell_config_dir() {
     if (const char* env = std::getenv("ANVIL_CONFIG_DIR"); env != nullptr && *env != '\0') {
@@ -54,6 +78,106 @@ std::filesystem::path shell_config_dir() {
         return std::filesystem::path(home) / ".config" / "anvil";
     }
     return {};
+}
+
+// The UI renders before the core has answered system/info. Reading only the
+// persisted theme id here lets the first frame use the user's theme instead of
+// flashing the default. The value is an allowlisted enum; the core remains the
+// owner of the setting and re-validates every write.
+std::string initial_ui_theme() {
+    const std::filesystem::path config_dir = shell_config_dir();
+    if (config_dir.empty()) return "dark";
+    const std::filesystem::path path = config_dir / "settings.json";
+    std::ifstream input(path, std::ios::binary);
+    if (!input) return "dark";
+    std::string content((std::istreambuf_iterator<char>(input)),
+                        std::istreambuf_iterator<char>());
+    if (content.size() > 256U * 1024U) return "dark";
+    const Json parsed = Json::parse(content, nullptr, false);
+    if (parsed.is_discarded() || !parsed.is_object()) return "dark";
+    const auto item = parsed.find("ui.theme");
+    if (item == parsed.end() || !item->is_string()) return "dark";
+    const std::string theme = item->get<std::string>();
+    if (theme == "auto" || theme == "dark" || theme == "light" || theme == "high-contrast") {
+        return theme;
+    }
+    return "dark";
+}
+
+// Enumerates installed font families through fontconfig. This is read-only and
+// bounded: at most 300 unique families are returned, sorted by name. The UI
+// treats the result as suggestions; free-text family names are still allowed.
+Json list_font_families() {
+    Json families = Json::array();
+    if (FcInit() == FcFalse) {
+        return Json{{"families", families}, {"truncated", false}};
+    }
+    FcPattern* pattern = FcPatternCreate();
+    FcObjectSet* object_set =
+        FcObjectSetBuild(FC_FAMILY, FC_SPACING, static_cast<char*>(nullptr));
+    if (pattern == nullptr || object_set == nullptr) {
+        if (object_set != nullptr) FcObjectSetDestroy(object_set);
+        if (pattern != nullptr) FcPatternDestroy(pattern);
+        return Json{{"families", families}, {"truncated", false}};
+    }
+    std::set<std::string> seen;
+    std::vector<std::pair<std::string, bool>> entries;
+    bool truncated = false;
+    auto add_family = [&](std::string name, bool monospace) {
+        const std::size_t begin = name.find_first_not_of(" \t");
+        if (begin == std::string::npos) return true;
+        const std::size_t end = name.find_last_not_of(" \t");
+        name = name.substr(begin, end - begin + 1);
+        if (name.empty() || name.size() > 128) return true;
+        if (!seen.insert(name).second) return true;
+        if (entries.size() >= 300) {
+            truncated = true;
+            return false;
+        }
+        entries.emplace_back(std::move(name), monospace);
+        return true;
+    };
+    if (FcFontSet* fonts = FcFontList(nullptr, pattern, object_set); fonts != nullptr) {
+        for (int index = 0; index < fonts->nfont && !truncated; ++index) {
+            int spacing = FC_PROPORTIONAL;
+            const bool monospace =
+                FcPatternGetInteger(fonts->fonts[index], FC_SPACING, 0, &spacing) ==
+                    FcResultMatch &&
+                (spacing == FC_MONO || spacing == FC_DUAL || spacing == FC_CHARCELL);
+            // Fontconfig can expose multiple family values per pattern, and a
+            // single value may list aliases separated by commas. The settings
+            // validator rejects commas, so split them into real families.
+            for (int family_index = 0; !truncated; ++family_index) {
+                FcChar8* family = nullptr;
+                if (FcPatternGetString(fonts->fonts[index], FC_FAMILY, family_index,
+                                       &family) != FcResultMatch ||
+                    family == nullptr) {
+                    break;
+                }
+                const std::string value(reinterpret_cast<const char*>(family));
+                std::size_t start = 0;
+                while (start <= value.size() && !truncated) {
+                    const std::size_t comma = value.find(',', start);
+                    const std::string alias =
+                        value.substr(start, comma == std::string::npos
+                                               ? std::string::npos
+                                               : comma - start);
+                    if (!add_family(alias, monospace)) break;
+                    if (comma == std::string::npos) break;
+                    start = comma + 1;
+                }
+            }
+        }
+        FcFontSetDestroy(fonts);
+    }
+    FcObjectSetDestroy(object_set);
+    FcPatternDestroy(pattern);
+    std::sort(entries.begin(), entries.end(),
+              [](const auto& left, const auto& right) { return left.first < right.first; });
+    for (const auto& [family, monospace] : entries) {
+        families.push_back(Json{{"family", family}, {"monospace", monospace}});
+    }
+    return Json{{"families", families}, {"truncated", truncated}};
 }
 
 struct WriteTask {
@@ -578,12 +702,16 @@ void handle_shell_message(ShellApp* app, const Json& message) {
 
     if (method == "shell/info") {
         send_js_response(app, id,
-                         Json{{"version", "0.0.1"},
+                         Json{{"version", ANVIL_VERSION},
                               {"native", true},
                               {"platform", "linux"},
                               {"uiDir", app->options.ui_dir},
                               {"core", app->options.core_path},
                               {"devMode", app->options.dev_mode}});
+        return;
+    }
+    if (method == "shell/listFonts") {
+        send_js_response(app, id, list_font_families());
         return;
     }
     if (method == "shell/openFolder") {
@@ -821,11 +949,13 @@ void on_activate(GtkApplication* application, gpointer user_data) {
                      G_CALLBACK(on_script_message), app);
 
     Json boot{{"native", true},
-              {"version", "0.0.1"},
+              {"version", ANVIL_VERSION},
               {"e2e", app->options.e2e},
               {"devMode", app->options.dev_mode},
               {"initialWorkspace", app->options.workspace},
-              {"e2eFile", app->options.e2e_file}};
+              {"e2eFile", app->options.e2e_file},
+              {"theme", initial_ui_theme()},
+              {"locale", system_locale(app->options)}};
     std::string bootstrap =
         "window.__ANVIL_BOOT__ = " + boot.dump() +
         "; window.__ANVIL_NATIVE__ = true;";
@@ -895,7 +1025,7 @@ int main(int argc, char** argv) {
     for (int i = 1; i < argc; ++i) {
         const std::string argument = argv[i];
         if (argument == "--version" || argument == "-v") {
-            std::printf("anvil 0.0.1\n");
+            std::printf("anvil %s\n", ANVIL_VERSION);
             return 0;
         }
         if (argument == "--help" || argument == "-h") {
@@ -909,6 +1039,7 @@ int main(int argc, char** argv) {
                         "  --workspace PATH        initial workspace\n"
                         "  --ui-dir PATH           override the bundled UI directory\n"
                         "  --core PATH             override the anvil-core path\n"
+                        "  --lang LOCALE           override the UI locale (also ANVIL_LANG)\n"
                         "  --dev                   enable developer extras and debug logging\n");
             return 0;
         }
@@ -958,6 +1089,10 @@ int main(int argc, char** argv) {
         }
         if (argument == "--core" && i + 1 < argc) {
             options.core_path = argv[++i];
+            continue;
+        }
+        if (argument == "--lang" && i + 1 < argc) {
+            options.lang = argv[++i];
             continue;
         }
         if (argument.rfind("--", 0) == 0) {

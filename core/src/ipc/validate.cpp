@@ -4,6 +4,8 @@
 #include <cmath>
 #include <limits>
 
+#include "anvil/environment.hpp"
+#include "anvil/settings.hpp"
 #include "anvil/util/strings.hpp"
 
 namespace anvil::ipc::validate {
@@ -417,6 +419,73 @@ SettingsSet parse_settings_set(const Json& params) {
         }
     } else if (out.key == "lsp.clangdPath") {
         out.value = executable_name_value(out.value);
+    } else if (out.key == "ui.theme") {
+        if (!out.value.is_string() ||
+            !anvil::is_valid_theme_id(out.value.get<std::string>())) {
+            throw ApiError(ErrorCode::InvalidParams, "Invalid ui.theme");
+        }
+    } else if (out.key == "editor.lineHeight") {
+        if (!out.value.is_string() ||
+            !anvil::is_valid_line_height_mode(out.value.get<std::string>())) {
+            throw ApiError(ErrorCode::InvalidParams, "Invalid editor.lineHeight");
+        }
+    } else if (out.key == "lsp.includePaths") {
+        if (!out.value.is_array() || out.value.size() > 16) {
+            throw ApiError(ErrorCode::InvalidParams,
+                           "lsp.includePaths must be an array of at most 16 paths");
+        }
+        for (const auto& item : out.value) {
+            if (!item.is_string()) {
+                throw ApiError(ErrorCode::InvalidParams,
+                               "lsp.includePaths entries must be strings");
+            }
+            std::string reason;
+            if (!anvil::environment::is_valid_include_path(item.get<std::string>(),
+                                                           &reason)) {
+                throw ApiError(ErrorCode::InvalidParams,
+                               "Invalid lsp.includePaths entry: " + reason);
+            }
+        }
+    } else if (out.key == "lsp.compileCommandsPath") {
+        if (!out.value.is_string()) {
+            throw ApiError(ErrorCode::InvalidParams,
+                           "lsp.compileCommandsPath must be a string");
+        }
+        const std::string path = out.value.get<std::string>();
+        std::string reason;
+        if (!path.empty() && !anvil::environment::is_valid_include_path(path, &reason)) {
+            throw ApiError(ErrorCode::InvalidParams,
+                           "Invalid lsp.compileCommandsPath: " + reason);
+        }
+    } else if (out.key == "lsp.queryDriver") {
+        if (!out.value.is_string()) {
+            throw ApiError(ErrorCode::InvalidParams, "lsp.queryDriver must be a string");
+        }
+        std::string reason;
+        if (!anvil::environment::is_valid_query_driver(out.value.get<std::string>(),
+                                                       &reason)) {
+            throw ApiError(ErrorCode::InvalidParams,
+                           "Invalid lsp.queryDriver: " + reason);
+        }
+    } else if (out.key == "ui.language") {
+        if (!out.value.is_string() ||
+            !anvil::is_valid_language_preference(out.value.get<std::string>())) {
+            throw ApiError(ErrorCode::InvalidParams, "Invalid ui.language");
+        }
+    } else if (out.key == "ui.fontSize") {
+        out.value = integer_field(params, "value", 11, 18);
+    } else if (out.key == "ui.fontFamily" || out.key == "editor.fontFamily") {
+        if (!out.value.is_string()) {
+            throw ApiError(ErrorCode::InvalidParams, "Setting value must be a string");
+        }
+        const std::string family = out.value.get<std::string>();
+        if (family.size() > 128 || !anvil::is_valid_font_family(family)) {
+            throw ApiError(ErrorCode::InvalidParams, "Invalid font family");
+        }
+    } else if (out.key == "editor.fontLigatures") {
+        if (!out.value.is_boolean()) {
+            throw ApiError(ErrorCode::InvalidParams, "Setting value must be boolean");
+        }
     } else if (out.key == "lsp.clangdArgs") {
         if (!out.value.is_array() || out.value.size() > 32) {
             throw ApiError(ErrorCode::InvalidParams,
@@ -569,6 +638,38 @@ LspRestart parse_lsp_restart(const Json& params) {
     LspRestart out;
     if (params.contains("languageId")) {
         out.language_id = language_id_value(params.at("languageId"), "languageId");
+    }
+    return out;
+}
+
+GitDiff parse_git_diff(const Json& params) {
+    reject_unknown(params, {"path", "staged"});
+    GitDiff out;
+    out.path = relative_path(params, "path");
+    out.staged = bool_field(params, "staged", false);
+    return out;
+}
+
+GitPaths parse_git_paths(const Json& params) {
+    reject_unknown(params, {"paths"});
+    const Json paths = array_field(params, "paths", 1, 500, true);
+    GitPaths out;
+    out.paths.reserve(paths.size());
+    for (const auto& item : paths) {
+        if (!item.is_string()) {
+            throw ApiError(ErrorCode::InvalidParams, "Git paths must be strings");
+        }
+        out.paths.push_back(path_value(item, "paths[]", false));
+    }
+    return out;
+}
+
+GitCommit parse_git_commit(const Json& params) {
+    reject_unknown(params, {"message"});
+    GitCommit out;
+    out.message = text_value(required(params, "message"), "message", 4000);
+    if (strings::trim(out.message).empty()) {
+        throw ApiError(ErrorCode::InvalidParams, "Commit message must not be empty");
     }
     return out;
 }

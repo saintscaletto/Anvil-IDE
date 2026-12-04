@@ -100,6 +100,30 @@ export interface FileReadResult {
   size: number;
 }
 
+export interface GitChange {
+  path: string;
+  originalPath: string;
+  index: string;
+  worktree: string;
+}
+
+export interface GitStatus {
+  repository: boolean;
+  branch: string;
+  detached: boolean;
+  unborn: boolean;
+  ahead: number;
+  behind: number;
+  changes: GitChange[];
+  reason: string;
+}
+
+export interface GitDiffResult {
+  path: string;
+  staged: boolean;
+  diff: string;
+}
+
 export interface GitInfo {
   repository: boolean;
   branch?: string;
@@ -164,17 +188,59 @@ export interface SystemInfo {
   };
 }
 
+export type ThemePreference =
+  | "auto"
+  | "dark"
+  | "light"
+  | "high-contrast"
+  | "monokai"
+  | "dracula"
+  | "nord";
+export type LanguagePreference = "auto" | "en" | "ru";
+export type EditorLineHeight = "compact" | "normal" | "relaxed";
+
 export interface Settings {
   "editor.fontSize": number;
   "editor.tabSize": number;
   "editor.wordWrap": boolean;
   "editor.minimap": boolean;
   "editor.formatOnSave": boolean;
+  "editor.fontFamily": string;
+  "editor.fontLigatures": boolean;
+  "editor.lineHeight": EditorLineHeight;
   "lsp.clangdPath": string;
   "lsp.clangdArgs": string[];
   "lsp.enableProjectConfig": boolean;
+  "lsp.includePaths": string[];
+  "lsp.queryDriver": string;
+  "lsp.compileCommandsPath": string;
   "security.allowUnsandboxedLsp": boolean;
   "explorer.hideGit": boolean;
+  "ui.theme": ThemePreference;
+  "ui.fontFamily": string;
+  "ui.fontSize": number;
+  "ui.language": LanguagePreference;
+}
+
+export interface IncludeCandidate {
+  root: string;
+  include: string;
+}
+
+export interface UnresolvedIncludesPayload {
+  languageId: string;
+  path: string;
+  candidates: IncludeCandidate[];
+}
+
+export interface FontFamilyInfo {
+  family: string;
+  monospace: boolean;
+}
+
+export interface FontListResult {
+  families: FontFamilyInfo[];
+  truncated: boolean;
 }
 
 export interface LspStatusPayload {

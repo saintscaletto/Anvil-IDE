@@ -1,3 +1,5 @@
+import type { ThemePreference } from "./ipc/types";
+
 export interface BootInfo {
   native: boolean;
   version: string;
@@ -5,6 +7,8 @@ export interface BootInfo {
   devMode: boolean;
   initialWorkspace: string;
   e2eFile: string;
+  theme: ThemePreference;
+  locale: string;
 }
 
 declare global {
@@ -35,6 +39,8 @@ export const boot: BootInfo = {
   devMode: Boolean(window.__ANVIL_BOOT__?.devMode),
   initialWorkspace: window.__ANVIL_BOOT__?.initialWorkspace ?? "",
   e2eFile: window.__ANVIL_BOOT__?.e2eFile ?? "",
+  theme: window.__ANVIL_BOOT__?.theme ?? "dark",
+  locale: window.__ANVIL_BOOT__?.locale ?? "en",
 };
 
 export const nativeBridgeAvailable = Boolean(
