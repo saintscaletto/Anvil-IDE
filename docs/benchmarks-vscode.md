@@ -74,12 +74,15 @@ work.
 
 Anvil 0.0.2 on the same workspace:
 
-- `docs/screenshots/0.0.2/ru-light-editor.png` — editor, Russian UI, light theme
+- `docs/screenshots/0.0.2/welcome.png` — welcome screen, dark theme
+- `docs/screenshots/0.0.2/editor-dark.png` — editor, dark theme
+- `docs/screenshots/0.0.2/editor-light.png` — editor, light theme
+- `docs/screenshots/0.0.2/editor-high-contrast.png` — high-contrast theme
 - `docs/screenshots/0.0.2/themes-picker.png` — six themes plus automatic
 - `docs/screenshots/0.0.2/font-picker.png` — font names rendered in their own
   typeface
 - `docs/screenshots/0.0.2/git-panel.png` — staged and changed files, commit box
-- `docs/screenshots/0.0.2/ru-high-contrast-editor.png` — high-contrast theme
+- `docs/screenshots/0.0.2/ru-light-editor.png` — Russian UI
 
 ## Reproducibility notes
 

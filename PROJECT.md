@@ -6,7 +6,7 @@
 
 | Field | Value |
 |---|---|
-| File version | 2.1 |
+| File version | 2.2 |
 | Applies to | Anvil IDE **0.0.2** (released) |
 | Last updated | 2026-12-04 |
 | Owner | Project author |
@@ -28,9 +28,9 @@
 - **Released:** 0.0.1 — open/edit C++, clangd intelligence, diagnostics, `.deb`.
 - **Released:** 0.0.2 — Russian/English UI, six themes, font picker,
   automatic include resolution, Git panel, VS Code benchmarks.
-- **Next:** 0.0.3 — a complete Git client (local and network) plus code
-  navigation; 0.0.4 — speed and more languages; the Codewhale agent is
-  unscheduled (§7.10).
+- **Next:** 0.0.3 — a complete Git client plus code navigation; 0.0.4 —
+  speed and more languages; 0.0.5 — Codewhale agent and an interface refresh
+  (§7.10).
 - **Roadmap:** §7 — global plan with per-item status for Phase 1–4, release
   map, cross-cutting workstreams, and the definition of 1.0.
 - **Your two backlog fields:** §8 Bugs and §9 Improvements. Add entries with
@@ -543,7 +543,7 @@ and the document says so.
 ### 6.2. Explicit non-features (not bugs)
 
 Terminal, debugger/DAP, build/run/CMake configure, the remaining Git UI
-(branch switching, merge/rebase, remotes — 0.0.3), AI provider (unscheduled),
+(branch switching, merge/rebase, remotes — 0.0.3), AI provider (0.0.5),
 plugins, auto-update, Rust/Python servers (0.0.4), Tree-sitter index. Their
 panels show a phase notice; the Start button in run configuration is disabled.
 
@@ -593,10 +593,10 @@ knows what comes next.
 |---|---|---|---|
 | **0.0.1** | Phase 1 MVP | C++ editing, clangd intelligence, sandbox, `.deb` | Shipped 2026-11-13 |
 | **0.0.2** | Personalization + dependency intelligence + Git | IMP-001, IMP-002, IMP-004, IMP-006, IMP-007, IMP-008, IMP-009, IMP-010 (§7.6) | Shipped 2026-12-04 |
-| **0.0.3** | A complete Git client | IMP-011 (local + network Git), IMP-014 (credentials), IMP-012 (navigation) | Planned — highest priority |
-| **0.0.4** | Speed and languages | Performance L-01…L-03, Rust/Python through LSP | Planned |
-| after 0.0.4 (unscheduled) | Agent | IMP-003 Codewhale with IMP-013 access modes | Owner to schedule |
-| 0.0.5 (tentative) | Build / run / debug | Phase 3 | Planned |
+| **0.0.3** | A complete Git client + navigation | IMP-011 (local + network Git), IMP-014 (credentials), IMP-012 (navigation) | Planned — highest priority |
+| **0.0.4** | Speed and languages | Performance L-01…L-03, Rust/Python through the LSP manager | Planned |
+| **0.0.5** | Agent + interface refresh | IMP-003 Codewhale with IMP-013 access modes, IMP-015 UI overhaul | Planned |
+| 0.0.6 (tentative) | Build / run / debug | Phase 3 | Planned |
 | 1.0.0 (tentative) | Public release | §7.9 criteria | Planned |
 
 ### 7.2. Phase 1 — MVP (shipped in 0.0.1)
@@ -697,10 +697,9 @@ extension surface.
 - [ ] Refactorings beyond LSP: extract function, inline variable
       (through `libclang` in the core).
 - [ ] Global index (Tree-sitter + `libclang`) for instant project-wide search.
-- [ ] AI assistant panel. **IMP-003** is unscheduled at the owner's request;
-      a working Git client takes priority. The design allows an agent to use
-      its own tools, gated by the ask/auto/full access switch (IMP-013). Other
-      providers are architecturally possible but not scheduled.
+- [ ] AI assistant panel. **IMP-003** ships in 0.0.5 with the ask/auto/full
+      access switch (IMP-013). The design allows an agent to use its own tools;
+      other providers are architecturally possible but not scheduled.
 - [ ] Plugin SDK with a WASM sandbox and explicit capabilities.
 - [x] Themes. **IMP-002** and **IMP-007** delivered six themes plus `auto`
       in 0.0.2: Anvil Dark, Light, High Contrast, Monokai, Dracula, and Nord,
@@ -738,7 +737,7 @@ Theme: **“Make it yours, make it resolve your dependencies, keep your history.
 | IMP-008 | Font picker with per-family preview | DONE (0.0.2) | Dropdown renders each family name in its own font |
 | IMP-009 | Git panel (stage, unstage, commit, diff) | DONE (0.0.2) | Hooks and repository filters cannot execute |
 | IMP-010 | VS Code benchmark comparison | DONE (0.0.2) | Reproducible script and honest methodology |
-| IMP-003 | Codewhale agent in the AI panel (tools + access modes) | DEFERRED (unscheduled) | Owner deprioritized it; needs a slot, ADR, and security review |
+| IMP-003 | Codewhale agent in the AI panel (tools + access modes) | PLANNED (0.0.5) | Agent may use tools; ask/auto/full switch; needs an ADR |
 
 **0.0.2 exit criteria — final state:**
 
@@ -794,7 +793,7 @@ These are not tied to a phase and can be scheduled in any release.
    The core and IPC contract are unaffected; the shell is replaceable.
 2. **Phase 4 items pulled into 0.0.2.** The owner requested localization,
    themes, fonts, Git, and a Codewhale connector. Localization, themes, fonts,
-   and Git shipped; the agent is unscheduled. Remaining Phase 4 items stay in
+   and Git shipped; the agent moved to 0.0.5. Remaining Phase 4 items stay in
    §7.5.
 3. **References, signature help, formatting, and the settings UI shipped in
    0.0.1**, although the master prompt listed references in Phase 2 and
@@ -829,7 +828,7 @@ These are not tied to a phase and can be scheduled in any release.
 | 0.0.2 | Personalization, automatic dependency resolution, Git panel, benchmarks |
 | 0.0.3 | Complete Git client including remotes, plus code navigation |
 | 0.0.4 | Speed (L-01…L-03) and additional languages through LSP |
-| unscheduled | Codewhale agent with ask/auto/full access modes |
+| 0.0.5 | Codewhale agent with access modes, and an interface refresh |
 | 0.1.0 (tentative) | Phase 3: build, run, debug, terminal |
 | 1.0.0 (tentative) | Phase 4 essentials + production release criteria |
 
@@ -850,51 +849,49 @@ masterprompt is the frozen assignment for that version.
 
 ---
 
-### 7.10. Release plan 0.0.3 and 0.0.4
+### 7.10. Release priorities 0.0.3 – 0.0.5
 
-The owner set this order on 2026-12-04. It overrides earlier drafts.
+The owner fixed this order on 2026-12-04. It overrides earlier drafts. Each
+release has one theme; work from a later release does not start early unless the
+owner re-scopes.
 
-#### 0.0.3 — complete Git and code navigation (highest priority)
+#### 0.0.3 — complete Git + code navigation (highest priority)
 
 Theme: **“Work in the editor, not around it.”**
 
-1. **A fully working Git client (IMP-011).** The owner's explicit priority.
-   - Branch switching and creation, including detached HEAD handling.
+1. **A fully working Git client (IMP-011).**
+   - Branch switching and creation, detached HEAD handling.
    - Hunk- and line-level staging and unstaging in a proper diff editor.
    - Side-by-side diff editor driven by Monaco `createDiffEditor`.
    - History: log, per-file history, and blame annotations.
    - Stash: save, list, apply, drop.
-   - Merge and rebase with explicit confirmation, plus a conflict list and
-     "open in editor" for conflicted files.
-   - Refresh driven by the file watcher; status must never go stale.
+   - Merge and rebase with explicit confirmation, conflict list, and
+     "open conflicted file".
+   - Status refresh driven by the file watcher; status must never go stale.
    - **Network operations: clone, fetch, pull, push, and remote management.**
-     These are explicit, user-confirmed actions. Credentials come from a
-     credential helper or libsecret (IMP-014); Anvil never sees a password.
-     Hooks and repository filters stay neutralised on every path.
+     Explicit, foreground, user-confirmed. Credentials via IMP-014. No
+     background fetch, polling, or auto-retry.
+   - Hooks and repository filters stay neutralised on every path.
 2. **Code navigation (IMP-012).**
    - Symbol outline panel from `lsp/documentSymbols`.
    - Go to Symbol in File (`Ctrl+Shift+O`) and Workspace (`Ctrl+T`).
-   - Rename-symbol UI for the already-implemented `lsp/rename`, applying a
-     `WorkspaceEdit` atomically with a preview.
+   - Rename-symbol UI for the implemented `lsp/rename`, applied atomically with
+     a preview.
    - Project-wide reference search grouped by file.
-3. **Agent: not in 0.0.3.** The owner deprioritized it in favour of a fully
-   working Git client. IMP-003 and IMP-013 stay specified
-   but unscheduled until the owner gives them a slot. When scheduled:
-   - Transport: `codewhale exec --output-format stream-json` behind a provider
-     interface, so other agents can be added later; MCP is a follow-up.
-   - The agent may use its own tools, gated by `ask / auto / full access`
-     (IMP-013).
-   - Requires an ADR, a security review, and a fake-transport test.
 
-Exit criteria for 0.0.3:
+**Out of scope for 0.0.3:** agent work, performance rework, additional
+languages, build/run/debug, terminal.
 
-- A user can switch branches, stage hunks, commit, view history and blame,
-  stash, resolve a merge conflict, and fetch/pull/push against a remote
-  without leaving Anvil.
+Exit criteria:
+
+- Switch branches, stage hunks, commit, view history and blame, stash, resolve a
+  merge conflict, and fetch/pull/push against a remote without leaving Anvil.
 - Outline, both Go to Symbol commands, and rename work on a real C++ project.
-- No new P0/P1 bug; all tests, UI gates, E2E, and `.deb` verification pass.
+- No new P0/P1 bug; tests, UI gates, E2E, and `.deb` verification pass.
 
-#### 0.0.4 — speed and other languages
+#### 0.0.4 — speed and languages
+
+Theme: **“Fast, and no longer C++-only.”**
 
 1. **Performance debt L-01…L-03.** Lazy Monaco loading, a custom `anvil://` URI
    scheme so ES modules can be split, and clangd background-index tuning.
@@ -904,12 +901,37 @@ Exit criteria for 0.0.3:
    sandboxed manager, starting with one language end-to-end. LSP providers must
    register per language, not `cpp` only.
 
-Exit criteria for 0.0.4:
+Exit criteria:
 
 - Startup and idle memory meet the targets, or the owner formally revises them
   with measurements.
 - At least one non-C++ language works end-to-end through LSP with no C++
   regressions.
+
+#### 0.0.5 — agent and interface refresh
+
+Theme: **“An assistant, and a sharper workshop.”**
+
+1. **Codewhale agent (IMP-003)** at last, with the access-mode switch
+   (IMP-013). Transport: `codewhale exec --output-format stream-json` behind an
+   `AgentProvider` interface so other agents can follow; MCP is a later
+   transport. The agent may use its own tools under `ask / auto / full access`,
+   with the workspace jail, secret denylist, and audit log always enforced.
+   Requires an ADR, a security review, and a fake-transport test.
+2. **Interface refresh (IMP-015).** A deliberate pass over the whole UI:
+   labels and wording, icon set, spacing and alignment, empty states, panel
+   headers, dialogs, and the status bar. Goal: consistent, calm, and
+   self-explanatory — not a redesign of the layout or the design language.
+   Every change must keep the six themes and WCAG AA intact.
+
+**Out of scope for 0.0.5:** new editor features, new languages, build/debug.
+
+Exit criteria:
+
+- The agent works end-to-end with each access mode demonstrably different.
+- No visible string is inconsistent or untranslated; icons are one coherent
+  set; all themes still pass the contrast gate.
+- Tests, UI gates, E2E, and `.deb` verification pass.
 
 ## 8. Bugs
 
@@ -1183,8 +1205,8 @@ Typecheck/build, E2E screenshots per theme, manual contrast check.
 
 ### IMP-003 — Codewhale agent in the AI assistant
 
-- **Status:** DEFERRED (0.0.3, last item)
-- **Priority:** medium — after Git and navigation
+- **Status:** PLANNED (0.0.5)
+- **Priority:** high — first item of 0.0.5
 - **Area:** UI AI panel, core process management, security, settings
 - **Why:** the owner uses Codewhale and wants in-IDE assistance. The owner
   delegated the transport choice and asked for a real agent, not a read-only
@@ -1645,7 +1667,7 @@ the status shows ahead/behind only after a fetch the user triggered.
 
 ### IMP-013 — Agent access modes (ask / auto / full access)
 
-- **Status:** PLANNED (0.0.3, with IMP-003)
+- **Status:** PLANNED (0.0.5, with IMP-003)
 - **Area:** settings, AI panel, core approval bridge, audit
 - **Why:** the owner wants the agent to use its tools, controlled by an explicit
   access switch rather than a permanently limited agent.
@@ -1732,6 +1754,43 @@ repository as the "remote"; manual HTTPS and SSH push; audit-log inspection.
 **Open question for the owner (non-blocking):** should Anvil offer to install
 or configure a credential helper for the user, or only use what is already
 configured? Proposed: only use what exists, plus the libsecret fallback.
+
+---
+
+### IMP-015 — Interface refresh
+
+- **Status:** PLANNED (0.0.5)
+- **Area:** UI (all layout, features, components), docs screenshots
+- **Why:** the UI grew feature by feature through 0.0.2. Labels, icons, spacing,
+  and empty states are individually reasonable but not yet a coherent whole.
+  The owner asked for a deliberate pass in 0.0.5.
+
+**In scope**
+- One icon set: consistent stroke width, optical size, and metaphors; replace
+  ad-hoc glyphs.
+- Label and wording pass in English and Russian: no synonyms for the same
+  action, no leftover phase jargon, consistent capitalization.
+- Spacing and alignment audit against the 8 px baseline; panel headers, tab
+  bar, status bar, dialogs, and the command palette.
+- Empty states and phase notices: one visual pattern, honest, and translated.
+- Settings dialog: grouping, section order, and control consistency.
+- Accessibility: focus order, ARIA labels, visible focus in every theme.
+
+**Out of scope**
+- Changing the layout model, the design language, or the token palette.
+- New features; this is a refinement pass.
+- Light/dark/high-contrast coverage is a constraint, not a deliverable.
+
+**Constraints**
+- All six themes must keep WCAG AA.
+- No hardcoded colors; tokens only.
+- `npm run check:i18n` must stay clean; new strings go into both dictionaries.
+
+**Acceptance criteria**
+1. A visual sweep finds one icon style and one label per action.
+2. All six themes pass the contrast gate; screenshots in English and Russian.
+3. Every panel and dialog has a consistent header and empty state.
+4. No layout regressions at 1280×800 or 1920×1080.
 
 ---
 
@@ -1942,7 +2001,8 @@ Delivered:
 - Debian pre-release versioning: `0.0.2~pre1-1` sorts before the future
   `0.0.2-1`, so `apt install` upgrades cleanly to the final release.
 - Not started: IMP-011 (complete Git, including remotes), IMP-014 (Git
-  credentials), IMP-012 (navigation), IMP-003/IMP-013 (agent, unscheduled).
+  credentials), IMP-012 (navigation) for 0.0.3; IMP-003/IMP-013 (agent) and
+  IMP-015 (interface refresh) for 0.0.5.
 - Rejected by the owner: IMP-005 (environment profiles from shell setup
   scripts). Dependency resolution is generic (IMP-006).
 

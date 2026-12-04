@@ -6,7 +6,7 @@ A C++-first desktop IDE with a native C++ core, clangd intelligence, and the
 footprint of a lightweight editor. No Electron, no bundled Chromium, no
 telemetry. **0.0.2 · Apache-2.0 · Ubuntu 24.04 LTS**
 
-![Anvil IDE — welcome screen, dark theme](docs/screenshots/0.0.2/en-dark-welcome.png)
+![Anvil IDE — welcome screen, dark theme](docs/screenshots/0.0.2/welcome.png)
 
 ---
 
@@ -118,9 +118,13 @@ Instant switching with `Automatic (system)`, English, and Русский. Typed
 dictionaries, pluralization, localized dates, and `<html lang>`. Diagnostics
 and logs stay in the language of the tool that produced them.
 
-| Light | High contrast |
+![Editor, Russian UI](docs/screenshots/0.0.2/ru-light-editor.png)
+
+| Dark | Light |
 |---|---|
-| ![Russian light theme](docs/screenshots/0.0.2/ru-light-editor.png) | ![High contrast](docs/screenshots/0.0.2/ru-high-contrast-editor.png) |
+| ![Editor, dark theme](docs/screenshots/0.0.2/editor-dark.png) | ![Editor, light theme](docs/screenshots/0.0.2/editor-light.png) |
+
+![Editor, high contrast](docs/screenshots/0.0.2/editor-high-contrast.png)
 
 ### The rest of the workshop
 
@@ -204,14 +208,19 @@ automatic include resolution, Git panel, benchmarks.
 - Code navigation: symbol outline, Go to Symbol in File and Workspace,
   rename-symbol UI, and reference search across the project.
 
-**Unscheduled:** the Codewhale agent. The design exists — provider interface,
-`ask / auto / full access` switch — but a fully working Git client comes first.
-
 **0.0.4 — speed and breadth.**
 
 - Startup under 500 ms and a full C++ stack under 300 MiB: lazy Monaco, a
   custom `anvil://` URI scheme, and clangd index tuning.
 - More languages through the same sandboxed LSP manager: Rust and Python first.
+
+**0.0.5 — agent and interface refresh.**
+
+- The Codewhale agent, with a provider interface for other agents later and an
+  `ask / auto / full access` switch that is visible and never raised silently.
+- A deliberate pass over the interface: one icon set, consistent labels in both
+  languages, spacing, empty states, and dialogs — without changing the layout
+  or the design language.
 
 Later: build/run/debug, integrated terminal, plugin SDK. The living plan,
 including the definition of 1.0, is [`PROJECT.md`](PROJECT.md).
