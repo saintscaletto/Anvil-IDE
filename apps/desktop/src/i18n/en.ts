@@ -262,6 +262,7 @@ export const en = {
   "settings.lineHeightRelaxed": "Relaxed",
   "settings.appearanceNote":
     "Themes and fonts apply immediately and persist in settings.json. Font family names are validated as data; an unknown family falls back to the built-in stack.",
+  "settings.fontSearch": "Search fonts",
   "settings.monospace": "monospace",
   "settings.fontListUnavailable":
     "The installed font list is unavailable; type a family name to use it.",

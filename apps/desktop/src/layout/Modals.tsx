@@ -3,7 +3,8 @@ import { Modal } from "../components/Modal";
 import { CheckIcon, ShieldIcon, WarningIcon } from "../components/Icons";
 import { isValidEntryName } from "../lib/paths";
 import type { FontFamilyInfo, ThemePreference } from "../ipc/types";
-import { isValidFontFamily } from "../theme/fonts";
+import { DEFAULT_CODE_FONT, DEFAULT_UI_FONT, isValidFontFamily } from "../theme/fonts";
+import { FontPicker } from "../components/FontPicker";
 import { tCount, useI18n, type MessageKey } from "../i18n";
 import { useCoreStore } from "../stores/core";
 import { useEditorStore } from "../stores/editor";
@@ -137,17 +138,18 @@ function SettingsModal() {
             ))}
           </div>
         </div>
-        <label className="setting-row column">
+        <div className="setting-row column">
           <span>{t("settings.uiFontFamily")}</span>
-          <input
-            key={`ui-font-${values["ui.fontFamily"]}`}
-            type="text"
-            list="anvil-font-families"
-            defaultValue={values["ui.fontFamily"]}
-            placeholder={t("settings.systemDefault")}
-            onBlur={(event) => saveFontFamily("ui.fontFamily", event.target.value)}
+          <FontPicker
+            value={values["ui.fontFamily"]}
+            fonts={fonts}
+            onChange={(family) => saveFontFamily("ui.fontFamily", family)}
+            defaultLabel={t("settings.systemDefault")}
+            searchLabel={t("settings.fontSearch")}
+            ariaLabel={t("settings.uiFontFamily")}
+            fallbackStack={DEFAULT_UI_FONT}
           />
-        </label>
+        </div>
         <label className="setting-row">
           <span>{t("settings.uiFontSize")}</span>
           <input
@@ -161,17 +163,18 @@ function SettingsModal() {
             }}
           />
         </label>
-        <label className="setting-row column">
+        <div className="setting-row column">
           <span>{t("settings.editorFontFamily")}</span>
-          <input
-            key={`editor-font-${values["editor.fontFamily"]}`}
-            type="text"
-            list="anvil-font-families"
-            defaultValue={values["editor.fontFamily"]}
-            placeholder={t("settings.defaultMono")}
-            onBlur={(event) => saveFontFamily("editor.fontFamily", event.target.value)}
+          <FontPicker
+            value={values["editor.fontFamily"]}
+            fonts={fonts}
+            onChange={(family) => saveFontFamily("editor.fontFamily", family)}
+            defaultLabel={t("settings.defaultMono")}
+            searchLabel={t("settings.fontSearch")}
+            ariaLabel={t("settings.editorFontFamily")}
+            fallbackStack={DEFAULT_CODE_FONT}
           />
-        </label>
+        </div>
         <label className="setting-row">
           <span>{t("settings.editorLineHeight")}</span>
           <select
@@ -196,13 +199,6 @@ function SettingsModal() {
             onChange={(event) => void setValue("editor.fontLigatures", event.target.checked)}
           />
         </label>
-        <datalist id="anvil-font-families">
-          {fonts.map((font) => (
-            <option key={font.family} value={font.family}>
-              {font.monospace ? `${font.family} (${t("settings.monospace")})` : font.family}
-            </option>
-          ))}
-        </datalist>
         <div className="setting-note">{t("settings.appearanceNote")}</div>
         {fonts.length === 0 ? (
           <div className="setting-note">{t("settings.fontListUnavailable")}</div>

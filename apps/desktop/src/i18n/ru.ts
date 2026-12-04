@@ -265,6 +265,7 @@ export const ru: Record<MessageKey, string> = {
   "settings.lineHeightRelaxed": "Свободная",
   "settings.appearanceNote":
     "Темы и шрифты применяются сразу и сохраняются в settings.json. Имена шрифтов проверяются как данные; неизвестный шрифт заменяется встроенным набором.",
+  "settings.fontSearch": "Поиск шрифтов",
   "settings.monospace": "моноширинный",
   "settings.fontListUnavailable":
     "Список установленных шрифтов недоступен; введите имя шрифта вручную.",

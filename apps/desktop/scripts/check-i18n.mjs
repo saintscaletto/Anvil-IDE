@@ -40,6 +40,7 @@ const allowedText = new Set([
   "LF",
   "CRLF",
   "bubblewrap",
+  "mono",
   "clangd or /usr/bin/clangd-18",
   "--background-index",
   "/opt/sdk/include",
