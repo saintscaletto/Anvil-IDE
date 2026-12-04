@@ -28,8 +28,9 @@
 - **Released:** 0.0.1 — open/edit C++, clangd intelligence, diagnostics, `.deb`.
 - **Released:** 0.0.2 — Russian/English UI, six themes, font picker,
   automatic include resolution, Git panel, VS Code benchmarks.
-- **Next:** 0.0.3 — complete Git workflow and code navigation, with the
-  Codewhale agent last; 0.0.4 — speed and more languages (§7.10).
+- **Next:** 0.0.3 — a complete Git client (local and network) plus code
+  navigation; 0.0.4 — speed and more languages; the Codewhale agent is
+  unscheduled (§7.10).
 - **Roadmap:** §7 — global plan with per-item status for Phase 1–4, release
   map, cross-cutting workstreams, and the definition of 1.0.
 - **Your two backlog fields:** §8 Bugs and §9 Improvements. Add entries with
@@ -145,11 +146,14 @@ conflicts with an invariant, stop and name the conflict.
 5. **No remote content, no telemetry.** The UI is loaded from packaged local
    assets with a strict CSP (`default-src 'none'`, `connect-src 'none'`, no
    frames/objects). Navigation, popups, downloads, and permission requests are
-   denied. Nothing is sent anywhere unless a future feature is explicitly
-   opt-in and documented.
-6. **Secrets never in JSON or logs.** Future Git/AI credentials must use
-   libsecret via D-Bus. Anvil must never receive an API key from the UI. Logs
-   and language-server output pass through redaction.
+   denied. The UI itself never talks to the network. The only documented
+   outbound path is Git, and only as an explicit, foreground, user-confirmed
+   action (IMP-011/IMP-014); there is no background fetch, polling, or telemetry.
+6. **Secrets never in JSON or logs.** Git credentials use libsecret via D-Bus
+   (IMP-014) or a credential helper Git invokes itself; Anvil must never receive
+   an API key from the UI, and any token typed into Anvil goes straight to
+   libsecret. Nothing secret is written to settings, state, logs, the audit log,
+   or crash output; logs and language-server output pass through redaction.
 7. **Bounded input.** Requests, files, directory listings, watcher batches,
    diagnostics, search results, and queues are size-limited.
 8. **Atomic, conflict-aware saves.** Writes use a temp file + fsync + rename and
@@ -538,10 +542,10 @@ and the document says so.
 
 ### 6.2. Explicit non-features (not bugs)
 
-Terminal, debugger/DAP, build/run/CMake configure, Git network operations and
-branch/merge UI (0.0.3), AI provider (0.0.3, last), plugins, auto-update,
-Rust/Python servers (0.0.4), Tree-sitter index. Their panels show a phase
-notice; the Start button in run configuration is disabled.
+Terminal, debugger/DAP, build/run/CMake configure, the remaining Git UI
+(branch switching, merge/rebase, remotes — 0.0.3), AI provider (unscheduled),
+plugins, auto-update, Rust/Python servers (0.0.4), Tree-sitter index. Their
+panels show a phase notice; the Start button in run configuration is disabled.
 
 ### 6.3. Known limitations carried from 0.0.1
 
@@ -589,8 +593,9 @@ knows what comes next.
 |---|---|---|---|
 | **0.0.1** | Phase 1 MVP | C++ editing, clangd intelligence, sandbox, `.deb` | Shipped 2026-11-13 |
 | **0.0.2** | Personalization + dependency intelligence + Git | IMP-001, IMP-002, IMP-004, IMP-006, IMP-007, IMP-008, IMP-009, IMP-010 (§7.6) | Shipped 2026-12-04 |
-| **0.0.3** | Git and navigation | Full Git workflow (IMP-011), code navigation (IMP-012), IMP-003 Codewhale last | Planned — highest priority |
+| **0.0.3** | A complete Git client | IMP-011 (local + network Git), IMP-014 (credentials), IMP-012 (navigation) | Planned — highest priority |
 | **0.0.4** | Speed and languages | Performance L-01…L-03, Rust/Python through LSP | Planned |
+| after 0.0.4 (unscheduled) | Agent | IMP-003 Codewhale with IMP-013 access modes | Owner to schedule |
 | 0.0.5 (tentative) | Build / run / debug | Phase 3 | Planned |
 | 1.0.0 (tentative) | Public release | §7.9 criteria | Planned |
 
@@ -692,10 +697,10 @@ extension surface.
 - [ ] Refactorings beyond LSP: extract function, inline variable
       (through `libclang` in the core).
 - [ ] Global index (Tree-sitter + `libclang`) for instant project-wide search.
-- [ ] AI assistant panel. **IMP-003** brings a Codewhale connector at the end
-      of 0.0.3. The agent may use its own tools, gated by the ask/auto/full
-      access switch (IMP-013). Other providers are architecturally possible but
-      not scheduled.
+- [ ] AI assistant panel. **IMP-003** is unscheduled at the owner's request;
+      a working Git client takes priority. The design allows an agent to use
+      its own tools, gated by the ask/auto/full access switch (IMP-013). Other
+      providers are architecturally possible but not scheduled.
 - [ ] Plugin SDK with a WASM sandbox and explicit capabilities.
 - [x] Themes. **IMP-002** and **IMP-007** delivered six themes plus `auto`
       in 0.0.2: Anvil Dark, Light, High Contrast, Monokai, Dracula, and Nord,
@@ -706,8 +711,8 @@ extension surface.
 - [x] Localization. **IMP-001** delivered English/Russian switching in 0.0.2
       with typed dictionaries, pluralization, and `<html lang>`. The structure
       supports more languages; none are scheduled yet.
-- [ ] Secret storage through libsecret/D-Bus. Nothing in 0.0.1 needs secrets;
-      this becomes mandatory before Git credentials or API keys are stored.
+- [ ] Secret storage through libsecret/D-Bus. **IMP-014** makes this a
+      prerequisite for network Git in 0.0.3. Nothing in 0.0.2 stores secrets.
 - [x] Security audit log with redaction (shipped early in 0.0.1).
 - [ ] Dependency auditing in CI (`npm audit` is manual today; C++ and Rust
       dependency audits are not wired into a pipeline).
@@ -733,7 +738,7 @@ Theme: **“Make it yours, make it resolve your dependencies, keep your history.
 | IMP-008 | Font picker with per-family preview | DONE (0.0.2) | Dropdown renders each family name in its own font |
 | IMP-009 | Git panel (stage, unstage, commit, diff) | DONE (0.0.2) | Hooks and repository filters cannot execute |
 | IMP-010 | VS Code benchmark comparison | DONE (0.0.2) | Reproducible script and honest methodology |
-| IMP-003 | Codewhale agent in the AI panel (tools + access modes) | DEFERRED (0.0.3, last) | Agent may use tools; ask/auto/full switch; needs an ADR |
+| IMP-003 | Codewhale agent in the AI panel (tools + access modes) | DEFERRED (unscheduled) | Owner deprioritized it; needs a slot, ADR, and security review |
 
 **0.0.2 exit criteria — final state:**
 
@@ -789,8 +794,8 @@ These are not tied to a phase and can be scheduled in any release.
    The core and IPC contract are unaffected; the shell is replaceable.
 2. **Phase 4 items pulled into 0.0.2.** The owner requested localization,
    themes, fonts, Git, and a Codewhale connector. Localization, themes, fonts,
-   and Git shipped; the agent was deferred to the end of 0.0.3. Remaining
-   Phase 4 items stay in §7.5.
+   and Git shipped; the agent is unscheduled. Remaining Phase 4 items stay in
+   §7.5.
 3. **References, signature help, formatting, and the settings UI shipped in
    0.0.1**, although the master prompt listed references in Phase 2 and
    settings in Phase 4.
@@ -822,8 +827,9 @@ These are not tied to a phase and can be scheduled in any release.
 |---|---|
 | 0.0.1 | Phase 1: a working C++ editor with clangd and a sandbox |
 | 0.0.2 | Personalization, automatic dependency resolution, Git panel, benchmarks |
-| 0.0.3 | Complete Git workflow, code navigation, Codewhale agent with access modes |
+| 0.0.3 | Complete Git client including remotes, plus code navigation |
 | 0.0.4 | Speed (L-01…L-03) and additional languages through LSP |
+| unscheduled | Codewhale agent with ask/auto/full access modes |
 | 0.1.0 (tentative) | Phase 3: build, run, debug, terminal |
 | 1.0.0 (tentative) | Phase 4 essentials + production release criteria |
 
@@ -861,27 +867,30 @@ Theme: **“Work in the editor, not around it.”**
    - Merge and rebase with explicit confirmation, plus a conflict list and
      "open in editor" for conflicted files.
    - Refresh driven by the file watcher; status must never go stale.
-   - Hooks and repository filters stay neutralised; network operations
-     (fetch/push/pull) remain out of scope.
+   - **Network operations: clone, fetch, pull, push, and remote management.**
+     These are explicit, user-confirmed actions. Credentials come from a
+     credential helper or libsecret (IMP-014); Anvil never sees a password.
+     Hooks and repository filters stay neutralised on every path.
 2. **Code navigation (IMP-012).**
    - Symbol outline panel from `lsp/documentSymbols`.
    - Go to Symbol in File (`Ctrl+Shift+O`) and Workspace (`Ctrl+T`).
    - Rename-symbol UI for the already-implemented `lsp/rename`, applying a
      `WorkspaceEdit` atomically with a preview.
    - Project-wide reference search grouped by file.
-3. **Codewhale agent (IMP-003), last in the cycle.** The owner delegated the
-   transport decision. Design:
-   - Transport: `codewhale exec --output-format stream-json` as the MVP, behind
-     a provider interface so other agents can be added later; MCP is a
-     follow-up transport, not a 0.0.3 requirement.
-   - The agent may use its own tools. Access is controlled by an explicit
-     `ask / auto / full access` switch (IMP-013), not by disabling the agent.
-   - Still requires an ADR, a security review, and a fake-transport test.
+3. **Agent: not in 0.0.3.** The owner deprioritized it ("похер на агента")
+   in favour of a fully working Git client. IMP-003 and IMP-013 stay specified
+   but unscheduled until the owner gives them a slot. When scheduled:
+   - Transport: `codewhale exec --output-format stream-json` behind a provider
+     interface, so other agents can be added later; MCP is a follow-up.
+   - The agent may use its own tools, gated by `ask / auto / full access`
+     (IMP-013).
+   - Requires an ADR, a security review, and a fake-transport test.
 
 Exit criteria for 0.0.3:
 
 - A user can switch branches, stage hunks, commit, view history and blame,
-  stash, and resolve a merge conflict without leaving Anvil.
+  stash, resolve a merge conflict, and fetch/pull/push against a remote
+  without leaving Anvil.
 - Outline, both Go to Symbol commands, and rename work on a real C++ project.
 - No new P0/P1 bug; all tests, UI gates, E2E, and `.deb` verification pass.
 
@@ -1559,27 +1568,49 @@ states that explicitly.
 - Merge and rebase with explicit confirmation; conflict list; "open conflicted
   file" action.
 - Status refresh on file-watcher events.
+- **Remote operations:** clone (into a user-chosen directory through the native
+  dialog), fetch, pull, push, and remote list/add/remove/rename. Every network
+  action names the exact remote, refspec, and argv in a confirmation dialog
+  before it runs.
+- **Credentials:** delegated to Git's credential machinery or libsecret
+  (IMP-014). Anvil never receives a password or token from the UI, never stores
+  one in JSON, and never logs one.
 
-**Out of scope:** fetch, push, pull, remotes, submodules, Git LFS, and any
-network operation.
+**Out of scope:** submodules, Git LFS, force-push without an explicit
+confirmation, and any automatic background fetch. Anvil does not poll remotes;
+the status shows ahead/behind only after a fetch the user triggered.
 
 **Security constraints**
 - Every new subcommand goes through the existing hardened argv spawn: fixed
   environment, `core.hooksPath=/dev/null`, no fsmonitor, no external diff or
   textconv, no signing, clean/smudge filters neutralised, process filters
   refused.
-- Destructive operations (branch delete, stash drop, reset, rebase) require a
-  confirmation naming the exact command.
-- Paths and branch names are validated; output stays bounded; every spawn is
-  audited.
+- Destructive operations (branch delete, stash drop, reset, rebase, force-push)
+  require a confirmation naming the exact command.
+- Network operations are explicit and foreground-only: no background fetch, no
+  polling, no silent retry. The confirmation names the remote, the refspec, and
+  the direction.
+- `GIT_TERMINAL_PROMPT=0` stays; interactive password prompts are impossible.
+  Credentials come from the configured helper or libsecret. `GIT_ASKPASS` is
+  pointed at an Anvil-owned helper only when the user opts into entering a
+  token in Anvil's own dialog; that token goes to libsecret and is never logged.
+- Transport security follows Git and the remote: `https://` or `ssh://`. Anvil
+  does not downgrade, ignore TLS errors, or set `GIT_SSL_NO_VERIFY`.
+- Paths and branch names are validated; output stays bounded; every spawn,
+  including network operations, is audited with remote and refspec but never
+  with credentials.
 
 **Acceptance criteria**
 1. Switch branch, stage a single hunk, commit, view history and blame, stash and
    restore, and resolve a conflict without leaving Anvil.
-2. A repository hook, external diff driver, or clean filter still cannot execute.
-3. A `process` filter is still refused.
-4. Status updates within one second of an external file change.
-5. Tests cover each new subcommand's argv, validators, and failure path.
+2. Clone a repository, fetch, pull, and push to a remote from inside Anvil, with
+   the exact command confirmed first and the result reported.
+3. A repository hook, external diff driver, or clean filter still cannot execute.
+4. A `process` filter is still refused.
+5. Status updates within one second of an external file change.
+6. No password or token appears in settings, logs, the audit log, or the UI.
+7. Tests cover each new subcommand's argv, validators, and failure path,
+   including a fake remote served from a local bare repository.
 
 ---
 
@@ -1632,6 +1663,75 @@ bar, never raised silently, and lowering it cancels pending approvals.
 
 **Acceptance criteria:** each mode behaves as described in a fake-agent test;
 a denial is visible and audited; switching down cancels pending requests.
+
+---
+
+### IMP-014 — Git credentials and network policy
+
+- **Status:** PLANNED (0.0.3, required by IMP-011)
+- **Area:** core, credential storage, settings, UI confirmation, threat model
+- **Why:** network Git (clone/fetch/pull/push) needs credentials. PROJECT.md
+  §2.1.6 requires libsecret via D-Bus and forbids secrets in JSON or logs, so
+  this cannot be bolted on after the fact: it is a prerequisite for the network
+  part of IMP-011.
+
+**Goal:** network Git works with the user's existing credentials, and Anvil
+never holds a secret it can leak.
+
+**In scope**
+- Credential discovery order:
+  1. Git's configured credential helper (`credential.helper`), executed by Git
+     itself with `GIT_TERMINAL_PROMPT=0`;
+  2. libsecret through D-Bus (`org.freedesktop.secrets`) as the fallback store;
+  3. an Anvil dialog for HTTPS tokens only, writing straight to libsecret, with
+     "remember" unchecked by default and "store in plaintext" impossible.
+- SSH uses the user's SSH agent and `~/.ssh` through Git; Anvil never reads key
+  material. If the agent is unavailable the operation fails with Git's own
+  message.
+- A host-key prompt from SSH is surfaced, not auto-accepted.
+- Settings: `git.credentialMode` ∈ `helper | libsecret | prompt`, default
+  `helper`. Validated in core and IPC.
+- Audit events: remote, refspec, direction, exit code. Never a credential,
+  username/password pair, or token fragment.
+- Redaction covers `Authorization`, `Password for`, tokens in URLs
+  (`https://user:token@host/...`), and helper output.
+
+**Out of scope**
+- A password manager UI, multi-account profiles, OAuth device flows.
+- Storing SSH keys, passphrases, or certificates.
+- Credentials for anything other than Git.
+
+**Security constraints**
+- No secret enters the WebKit process. The UI sends only the token the user
+  typed, once, over the existing bridge; the core writes it to libsecret and
+  zeroes the buffer. It is never echoed back or included in `system/info`.
+- No secret in `settings.json`, `recent.json`, workspace state, logs, the audit
+  log, crash output, or the SBOM.
+- URLs containing embedded credentials are rejected before spawn and redacted in
+  any error text.
+- Release builds fail the network operation if libsecret is unavailable and the
+  user chose `libsecret`; they never fall back to plaintext.
+- The Git child keeps its hardened profile; network access is the only addition.
+  Confirmation dialogs name the remote and refspec.
+
+**Acceptance criteria**
+1. HTTPS push with a helper configured works without Anvil ever seeing the
+   secret.
+2. HTTPS push with `libsecret` stores the token in the keyring and reuses it
+   across restarts.
+3. SSH push uses the agent; Anvil never reads key files.
+4. A wrong password returns a clear error and does not persist anything.
+5. Grep of settings, logs, audit log, and crash output finds no token.
+6. Cancelling the confirmation launches nothing.
+7. Tests use a local bare repository and a fake credential helper.
+
+**Verification**
+Unit tests for redaction and validation; integration test with a local bare
+repository as the "remote"; manual HTTPS and SSH push; audit-log inspection.
+
+**Open question for the owner (non-blocking):** should Anvil offer to install
+or configure a credential helper for the user, or only use what is already
+configured? Proposed: only use what exists, plus the libsecret fallback.
 
 ---
 
@@ -1841,8 +1941,8 @@ Delivered:
   are checked against it by `scripts/check-version.sh`.
 - Debian pre-release versioning: `0.0.2~pre1-1` sorts before the future
   `0.0.2-1`, so `apt install` upgrades cleanly to the final release.
-- Not started: IMP-003 (Codewhale, 0.0.3 last), IMP-011 (complete Git),
-  IMP-012 (navigation), IMP-013 (agent access modes).
+- Not started: IMP-011 (complete Git, including remotes), IMP-014 (Git
+  credentials), IMP-012 (navigation), IMP-003/IMP-013 (agent, unscheduled).
 - Rejected by the owner: IMP-005 (environment profiles from shell setup
   scripts). Dependency resolution is generic (IMP-006).
 

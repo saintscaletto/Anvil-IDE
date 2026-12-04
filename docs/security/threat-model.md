@@ -220,9 +220,10 @@ unsandboxed fallback.
   with a pass-through (`clean=cat`, `smudge=cat`, `required=false`) before
   staging. A repository that defines a `process` filter is refused with
   `PermissionDenied` rather than executed.
-- Only local operations are exposed: status, diff, stage, unstage, commit.
-  There is no fetch, push, pull, submodule update, or remote operation, so Git
-  cannot open a network connection through Anvil.
+- 0.0.2 exposes only local operations: status, diff, stage, unstage, commit.
+  Network Git (clone, fetch, pull, push, remotes) is scheduled for 0.0.3 with
+  IMP-014 and will be explicit, foreground, and confirmed; there is no
+  background fetch, polling, or automatic retry.
 - Paths are workspace-relative and validated by the shared path validator.
   Output is bounded (4 MiB, 5000 status entries, 512 KiB diff), and every spawn
   is written to the audit log with the subcommand, exit code, and workspace.
@@ -232,6 +233,29 @@ unsandboxed fallback.
   in any editor. Git runs without filesystem namespaces because it must write
   `.git/index`; a future release should wrap it in bubblewrap with a writable
   `.git` and a read-only worktree.
+
+### 4.7b. Network Git and credentials (planned, 0.0.3)
+
+- The only outbound path from Anvil is Git, and only on an explicit,
+  user-confirmed action naming the remote and refspec. No background fetch, no
+  polling, no telemetry. This narrows §2.1.5 rather than weakening it: the rule
+  already allows an explicitly opt-in, documented feature.
+- Credentials resolve in this order: Git's own credential helper
+  (`GIT_TERMINAL_PROMPT=0`, so it can never block on a terminal prompt), then
+  libsecret through D-Bus. SSH uses the user's agent and Git's own handling of
+  `~/.ssh`; Anvil never reads key material.
+- A token typed into Anvil goes from the WebKit process to the core once, then
+  into libsecret. It is never echoed to the UI, written to settings or state,
+  or included in `system/info`.
+- URLs with embedded credentials (`https://user:token@host/...`) are rejected
+  before spawn and redacted from errors. Redaction also covers
+  `Authorization:` headers, `Password for ...` prompts, and helper output.
+- Transport security is Git's: `https://` or `ssh://`, no TLS downgrade, no
+  `GIT_SSL_NO_VERIFY`, no extra CA override.
+- The audit log records remote, refspec, direction, and exit code, never a
+  credential or a fragment of one.
+- If the user chooses `libsecret` and it is unavailable, the operation fails
+  closed; there is no plaintext fallback.
 
 ### 4.8. Resource exhaustion
 
@@ -260,8 +284,9 @@ unsandboxed fallback.
 4. **No independent verification of clangd.** Anvil trusts the system package
    manager for the clangd binary. Future releases should verify a pinned
    package version or signature.
-5. **No secret storage yet.** Future Git/AI features must add libsecret and
-   D-Bus keyring integration; plaintext JSON must never be used.
+5. **Secret storage arrives with network Git.** IMP-014 adds libsecret/D-Bus
+   integration in 0.0.3 before clone/fetch/pull/push ship. Plaintext JSON is
+   never used. Until then, no Anvil feature stores a secret.
 6. **No build/debug/terminal sandbox yet.** Those features are not implemented;
    when they are, they need separate capability profiles. Running arbitrary
    project build scripts would be a much larger trust decision and is explicitly

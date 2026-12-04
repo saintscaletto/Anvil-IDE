@@ -95,7 +95,8 @@ leaving the editor.
 
 Repository hooks, fsmonitor, external diff drivers, textconv, commit signing,
 and clean/smudge filters cannot execute; a repository that defines a process
-filter is refused. Only local operations are exposed: no fetch, push, or pull.
+filter is refused. 0.0.2 is local-only: clone, fetch, pull, and push land in
+0.0.3 together with credential handling.
 
 ### Make it yours
 
@@ -189,15 +190,22 @@ Full threat model: [`docs/security/threat-model.md`](docs/security/threat-model.
 **0.0.2 — shipped 2026-12-04.** Six themes, font picker, Russian/English UI,
 automatic include resolution, Git panel, benchmarks.
 
-**0.0.3 — the Git and navigation release (priority).**
+**0.0.3 — a complete Git client (priority).**
 
-- A complete Git workflow: branch switching and creation, staged/unstaged
-  hunk-level actions, side-by-side diff editor, history and blame, stash,
-  merge/rebase with explicit confirmation, and conflict resolution.
+- Local Git: branch switching and creation, hunk-level staging and unstaging,
+  side-by-side diff editor, history and blame, stash, merge/rebase with explicit
+  confirmation, and conflict resolution.
+- **Network Git:** clone, fetch, pull, push, and remote management. Every
+  network action is explicit, foreground, and confirmed with its exact
+  remote/refspec; there is no background fetch.
+- **Credentials done properly:** Git's credential helper or libsecret through
+  D-Bus. Anvil never sees a password, never writes a token to JSON or logs, and
+  refuses URLs with embedded credentials.
 - Code navigation: symbol outline, Go to Symbol in File and Workspace,
   rename-symbol UI, and reference search across the project.
-- Codewhale agent at the end of the cycle, with an `ask / auto / full access`
-  switch and a provider interface designed to host other agents later.
+
+**Unscheduled:** the Codewhale agent. The design exists — provider interface,
+`ask / auto / full access` switch — but a fully working Git client comes first.
 
 **0.0.4 — speed and breadth.**
 
@@ -213,7 +221,8 @@ including the definition of 1.0, is [`PROJECT.md`](PROJECT.md).
 - Startup is above the 500 ms goal; memory is already below the 300 MiB target.
 - No build/run, debugger, integrated terminal, plugin SDK, or AI yet. Those
   panels state their phase instead of pretending to work.
-- Git: no push/pull, branch switching, merge/rebase, or hunk staging yet.
+- Git: 0.0.2 is local-only — no clone/fetch/pull/push, branch switching,
+  merge/rebase, or hunk staging yet. All of that is 0.0.3.
 - Native GTK file dialogs follow the system locale, not the in-app language.
 - The APT repository in `dist/` uses a demonstration key; do not publish it.
 
