@@ -279,6 +279,10 @@ export const en = {
   "settings.includePathsNote":
       "Dependency folders referenced by compile_commands.json are mounted read-only automatically. Add paths here only for folders that cannot be detected.",
   "settings.includePathInvalid": "Include paths must be existing absolute directories.",
+  "settings.compileCommandsPath": "Compile database path (optional)",
+  "settings.compileCommandsPathPlaceholder": "Automatic (project build folders)",
+  "settings.compileCommandsPathNote":
+      "Point to a compile_commands.json file or its folder when the build directory lives outside the project. Anvil reads it as data only; nothing is executed.",
   "settings.queryDriver": "Compiler for system includes",
   "settings.queryDriverPlaceholder": "Automatic (from compile_commands.json)",
   "settings.queryDriverNote":

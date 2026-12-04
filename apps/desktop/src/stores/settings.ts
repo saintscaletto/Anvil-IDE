@@ -18,6 +18,7 @@ export const defaultSettings: Settings = {
   "lsp.enableProjectConfig": false,
   "lsp.includePaths": [],
   "lsp.queryDriver": "",
+  "lsp.compileCommandsPath": "",
   "security.allowUnsandboxedLsp": false,
   "explorer.hideGit": true,
   "ui.theme": "dark",

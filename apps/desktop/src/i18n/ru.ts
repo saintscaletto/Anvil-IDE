@@ -282,6 +282,10 @@ export const ru: Record<MessageKey, string> = {
   "settings.includePathsNote":
       "Каталоги зависимостей из compile_commands.json подключаются автоматически только для чтения. Добавляйте сюда лишь то, что не удалось определить.",
   "settings.includePathInvalid": "Нужны существующие абсолютные каталоги.",
+  "settings.compileCommandsPath": "Путь к базе компиляции (необязательно)",
+  "settings.compileCommandsPathPlaceholder": "Автоматически (сборочные папки проекта)",
+  "settings.compileCommandsPathNote":
+      "Укажите файл compile_commands.json или его папку, если каталог сборки находится вне проекта. Anvil читает её только как данные и ничего не выполняет.",
   "settings.queryDriver": "Компилятор для системных заголовков",
   "settings.queryDriverPlaceholder": "Автоматически (из compile_commands.json)",
   "settings.queryDriverNote":

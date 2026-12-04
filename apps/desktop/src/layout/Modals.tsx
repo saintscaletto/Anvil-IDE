@@ -328,6 +328,25 @@ function SettingsModal() {
         </label>
         <div className="setting-note">{t("settings.includePathsNote")}</div>
         <label className="setting-row column">
+          <span>{t("settings.compileCommandsPath")}</span>
+          <input
+            key={`compile-db-${values["lsp.compileCommandsPath"]}`}
+            type="text"
+            defaultValue={values["lsp.compileCommandsPath"]}
+            placeholder={t("settings.compileCommandsPathPlaceholder")}
+            onBlur={(event) => {
+              const value = event.target.value.trim();
+              if (value === values["lsp.compileCommandsPath"]) return;
+              if (value && !value.startsWith("/")) {
+                useUiStore.getState().toast("error", t("settings.includePathInvalid"));
+                return;
+              }
+              void setValue("lsp.compileCommandsPath", value);
+            }}
+          />
+        </label>
+        <div className="setting-note">{t("settings.compileCommandsPathNote")}</div>
+        <label className="setting-row column">
           <span>{t("settings.queryDriver")}</span>
           <input
             key={`query-driver-${values["lsp.queryDriver"]}`}

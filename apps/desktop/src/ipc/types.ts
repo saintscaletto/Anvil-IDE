@@ -182,6 +182,7 @@ export interface Settings {
   "lsp.enableProjectConfig": boolean;
   "lsp.includePaths": string[];
   "lsp.queryDriver": string;
+  "lsp.compileCommandsPath": string;
   "security.allowUnsandboxedLsp": boolean;
   "explorer.hideGit": boolean;
   "ui.theme": ThemePreference;
