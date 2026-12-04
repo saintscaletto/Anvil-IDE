@@ -7,6 +7,7 @@ target_link_libraries(anvil_fake_lsp PRIVATE anvil_core_lib)
 add_executable(anvil_core_tests
     test_environment.cpp
     test_fs_util.cpp
+    test_git.cpp
     test_jsonrpc.cpp
     test_line_reader.cpp
     test_lsp_client.cpp

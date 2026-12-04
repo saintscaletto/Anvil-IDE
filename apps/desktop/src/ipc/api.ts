@@ -4,7 +4,9 @@ import type {
   FileReadResult,
   FontListResult,
   FsChangedPayload,
+  GitDiffResult,
   GitInfo,
+  GitStatus,
   LspCompletionResponse,
   LspDiagnostic,
   LspHover,
@@ -96,6 +98,20 @@ export const api = {
   securityStatus: () => bridge.request<SecurityInfo>("security/status", {}, 10_000),
 
   gitBranch: () => bridge.request<GitInfo>("git/branch", {}, 8_000),
+
+  gitStatus: () => bridge.request<GitStatus>("git/status", {}, 20_000),
+
+  gitDiff: (path: string, staged: boolean) =>
+    bridge.request<GitDiffResult>("git/diff", { path, staged }, 20_000),
+
+  gitStage: (paths: string[]) =>
+    bridge.request<{ ok: boolean }>("git/stage", { paths }, 20_000),
+
+  gitUnstage: (paths: string[]) =>
+    bridge.request<{ ok: boolean }>("git/unstage", { paths }, 20_000),
+
+  gitCommit: (message: string) =>
+    bridge.request<{ ok: boolean; summary: string }>("git/commit", { message }, 40_000),
 
   recentList: () =>
     bridge.request<{ recent: RecentProject[] }>("recent/list", {}, 8_000),

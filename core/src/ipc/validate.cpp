@@ -642,6 +642,38 @@ LspRestart parse_lsp_restart(const Json& params) {
     return out;
 }
 
+GitDiff parse_git_diff(const Json& params) {
+    reject_unknown(params, {"path", "staged"});
+    GitDiff out;
+    out.path = relative_path(params, "path");
+    out.staged = bool_field(params, "staged", false);
+    return out;
+}
+
+GitPaths parse_git_paths(const Json& params) {
+    reject_unknown(params, {"paths"});
+    const Json paths = array_field(params, "paths", 1, 500, true);
+    GitPaths out;
+    out.paths.reserve(paths.size());
+    for (const auto& item : paths) {
+        if (!item.is_string()) {
+            throw ApiError(ErrorCode::InvalidParams, "Git paths must be strings");
+        }
+        out.paths.push_back(path_value(item, "paths[]", false));
+    }
+    return out;
+}
+
+GitCommit parse_git_commit(const Json& params) {
+    reject_unknown(params, {"message"});
+    GitCommit out;
+    out.message = text_value(required(params, "message"), "message", 4000);
+    if (strings::trim(out.message).empty()) {
+        throw ApiError(ErrorCode::InvalidParams, "Commit message must not be empty");
+    }
+    return out;
+}
+
 Cancel parse_cancel(const Json& params) {
     reject_unknown(params, {"targetId"});
     if (!params.contains("targetId")) {

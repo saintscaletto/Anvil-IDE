@@ -18,6 +18,7 @@
 #include <utility>
 
 #include "anvil/error.hpp"
+#include "anvil/git.hpp"
 #include "anvil/git_branch.hpp"
 #include "anvil/ipc/cancel.hpp"
 #include "anvil/ipc/jsonrpc.hpp"
@@ -514,6 +515,30 @@ struct Server::Impl {
         if (method == "git/branch") {
             ipc::validate::parse_no_params(params);
             return read_git_branch(workspace);
+        }
+        if (method == "git/status") {
+            ipc::validate::parse_no_params(params);
+            return git_status_json(read_git_status(workspace));
+        }
+        if (method == "git/diff") {
+            const auto parsed = ipc::validate::parse_git_diff(params);
+            return Json{{"path", parsed.path},
+                        {"staged", parsed.staged},
+                        {"diff", read_git_diff(workspace, parsed.path, parsed.staged)}};
+        }
+        if (method == "git/stage") {
+            const auto parsed = ipc::validate::parse_git_paths(params);
+            git_stage(workspace, parsed.paths);
+            return Json{{"ok", true}};
+        }
+        if (method == "git/unstage") {
+            const auto parsed = ipc::validate::parse_git_paths(params);
+            git_unstage(workspace, parsed.paths);
+            return Json{{"ok", true}};
+        }
+        if (method == "git/commit") {
+            const auto parsed = ipc::validate::parse_git_commit(params);
+            return Json{{"ok", true}, {"summary", git_commit(workspace, parsed.message)}};
         }
         if (method == "recent/list") {
             ipc::validate::parse_no_params(params);

@@ -100,6 +100,30 @@ export interface FileReadResult {
   size: number;
 }
 
+export interface GitChange {
+  path: string;
+  originalPath: string;
+  index: string;
+  worktree: string;
+}
+
+export interface GitStatus {
+  repository: boolean;
+  branch: string;
+  detached: boolean;
+  unborn: boolean;
+  ahead: number;
+  behind: number;
+  changes: GitChange[];
+  reason: string;
+}
+
+export interface GitDiffResult {
+  path: string;
+  staged: boolean;
+  diff: string;
+}
+
 export interface GitInfo {
   repository: boolean;
   branch?: string;

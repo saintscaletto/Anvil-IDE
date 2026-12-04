@@ -4,6 +4,7 @@ find_package(Threads REQUIRED)
 
 add_library(anvil_core_lib STATIC
     src/environment.cpp
+    src/git.cpp
     src/git_branch.cpp
     src/recent.cpp
     src/settings.cpp

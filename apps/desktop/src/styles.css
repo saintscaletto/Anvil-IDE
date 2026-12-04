@@ -969,6 +969,212 @@ kbd {
   font-size: calc(var(--ui-font-size) * 10 / 12);
 }
 
+.scm-branch-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.scm-chip {
+  flex: 0 0 auto;
+  padding: 0 4px;
+  border: 1px solid var(--border);
+  border-radius: 3px;
+  color: var(--text-muted);
+  font-size: calc(var(--ui-font-size) * 9 / 12);
+  white-space: nowrap;
+}
+
+.scm-section {
+  border-bottom: 1px solid var(--border);
+}
+
+.scm-section-header {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 12px 4px;
+  color: var(--text-muted);
+  font-size: calc(var(--ui-font-size) * 9 / 12);
+  font-weight: 600;
+  letter-spacing: 0.6px;
+  text-transform: uppercase;
+}
+
+.scm-section-header .text-button {
+  margin-left: auto;
+  text-transform: none;
+  letter-spacing: 0;
+  font-weight: 500;
+}
+
+.scm-count {
+  padding: 0 5px;
+  background: var(--bg-hover);
+  border-radius: 8px;
+  color: var(--text-muted);
+  font-size: calc(var(--ui-font-size) * 9 / 12);
+}
+
+.scm-empty {
+  padding: 2px 12px 9px;
+  color: var(--text-muted);
+  font-size: calc(var(--ui-font-size) * 10 / 12);
+}
+
+.scm-row {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 0 6px 0 10px;
+}
+
+.scm-row:hover {
+  background: var(--bg-hover);
+}
+
+.scm-row-main {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  flex: 1;
+  min-width: 0;
+  padding: 3px 2px;
+  text-align: left;
+  color: var(--text-primary);
+  font-size: calc(var(--ui-font-size) * 11 / 12);
+}
+
+.scm-path {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  min-width: 0;
+  overflow: hidden;
+}
+
+.scm-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.scm-dir {
+  flex: 0 0 auto;
+  max-width: 45%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--text-muted);
+  font-size: calc(var(--ui-font-size) * 9 / 12);
+}
+
+.scm-status {
+  display: inline-grid;
+  place-items: center;
+  flex: 0 0 auto;
+  width: 14px;
+  height: 14px;
+  border-radius: 2px;
+  font-family: var(--font-code);
+  font-size: calc(var(--ui-font-size) * 8 / 12);
+  font-weight: 700;
+}
+
+.scm-status-m {
+  color: var(--warning);
+  background: var(--warning-bg);
+}
+
+.scm-status-a,
+.scm-status-u {
+  color: var(--success);
+  background: var(--success-bg);
+}
+
+.scm-status-d,
+.scm-status-! {
+  color: var(--error-text);
+  background: var(--error-bg);
+}
+
+.scm-status-r,
+.scm-status-c {
+  color: var(--badge-text);
+  background: var(--badge-bg);
+}
+
+.scm-row-actions {
+  display: flex;
+  align-items: center;
+  gap: 1px;
+  flex: 0 0 auto;
+  opacity: 0.45;
+}
+
+.scm-row:hover .scm-row-actions,
+.scm-row:focus-within .scm-row-actions {
+  opacity: 1;
+}
+
+.scm-action {
+  display: grid;
+  place-items: center;
+  width: 19px;
+  height: 19px;
+  border-radius: 3px;
+  color: var(--text-muted);
+}
+
+.scm-action:hover {
+  background: var(--bg-active);
+  color: var(--text-primary);
+}
+
+.scm-commit {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  padding: 10px 12px;
+}
+
+.scm-commit textarea {
+  width: 100%;
+  resize: vertical;
+  min-height: 52px;
+  padding: 6px 8px;
+  background: var(--bg-tertiary);
+  border: 1px solid var(--border);
+  border-radius: 3px;
+  color: var(--text-primary);
+  font-size: calc(var(--ui-font-size) * 11 / 12);
+  outline: none;
+}
+
+.scm-commit textarea:focus {
+  border-color: var(--accent);
+}
+
+.scm-commit .primary-button {
+  align-self: flex-end;
+}
+
+.git-diff {
+  max-height: 60vh;
+  overflow: auto;
+  padding: 10px 12px;
+  background: var(--bg-tertiary);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  color: var(--text-primary);
+  font-family: var(--font-code);
+  font-size: calc(var(--ui-font-size) * 11 / 12);
+  line-height: 1.45;
+  white-space: pre;
+}
+
 /* AI */
 .ai-panel {
   flex: 1;
