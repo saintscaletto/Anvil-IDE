@@ -274,7 +274,9 @@ std::optional<Json> try_read_json_file(const fs::path& path, std::size_t max_byt
         if (error_message != nullptr) *error_message = "Invalid JSON";
         return std::nullopt;
     }
-    return value;
+    // Explicit in-place construction: `return value;` is ambiguous between
+    // optional(const T&) and optional(T&&) with GCC 15 and libstdc++ 15.
+    return std::optional<Json>(std::in_place, value);
 }
 
 void write_json_file_atomic(const fs::path& path, const Json& value) {

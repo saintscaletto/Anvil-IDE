@@ -45,7 +45,8 @@ TEST(LineReader, ReturnsPartialFinalLineAndEnforcesLimit) {
     int second[2];
     ASSERT_EQ(::pipe(second), 0);
     const std::string long_line(100, 'x');
-    ::write(second[1], long_line.data(), long_line.size());
+    const ssize_t written = ::write(second[1], long_line.data(), long_line.size());
+    ASSERT_EQ(written, static_cast<ssize_t>(long_line.size()));
     ::close(second[1]);
     anvil::FdLineReader limited(second[0]);
     EXPECT_FALSE(limited.read_line(&line, 10, &too_large, &error));

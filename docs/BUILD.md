@@ -7,7 +7,7 @@
 | Ubuntu 24.04 LTS (noble), x86_64 | Supported today (0.0.2) |
 | Ubuntu 22.04 LTS (jammy), x86_64 | 0.0.3 (IMP-016) |
 | Ubuntu 20.04 LTS (focal), x86_64 | 0.0.3 (IMP-016) |
-| Ubuntu 26.04 LTS, x86_64 | 0.0.3 (IMP-016) |
+| Ubuntu 26.04 LTS, x86_64 | Builds and passes tests today; supported in 0.0.3 (IMP-016) |
 | Debian 12+ via the `tar.gz` fallback | 0.0.3 (IMP-016) |
 | Other architectures, Windows, macOS | Not planned |
 
@@ -18,6 +18,32 @@ the time64 package names (`libgtk-3-0t64`). It cannot install on 20.04 or
 `PROJECT.md` §7.10 and IMP-016.
 
 Build on Ubuntu 24.04 LTS (noble), x86_64, for the current 0.0.2 release.
+
+## Developing on Ubuntu 26.04
+
+Development on 26.04 works as of 2026-12-04, verified in the official
+`ubuntu:26.04` container (GCC 15.2, CMake 4.2.3, glibc 2.43, WebKitGTK 2.52.6,
+GTK 3.24.52):
+
+- Configure and release build with `-Werror`: clean, zero warnings.
+- `ctest` (as `./scripts/test.sh` runs it): 78/78 pass.
+- `anvil-core` and `anvil` report the expected version.
+
+Two rules matter for 26.04:
+
+1. **Develop on 26.04, but never build the release `.deb` there.** Binaries
+   built on 26.04 require glibc 2.43 and cannot run on 20.04/22.04/24.04.
+   Package builds must run in the container for the *oldest* supported release
+   (IMP-016).
+2. **`-Werror` moves with the compiler.** New GCC releases add diagnostics.
+   If a future toolchain breaks the build on a warning, `cmake
+   -DANVIL_WERROR=OFF` is the documented escape hatch; then fix the warning
+   rather than shipping with it.
+
+Three portability fixes were needed to build on 26.04: an ambiguous
+`std::optional<Json>` conversion (GCC 15), an unchecked `write()` in a test, and
+a test that assumed `/usr/bin/true` is a regular file (26.04 ships it as a
+symlink to `gnutrue`).
 
 ## 1. Recommended: install the build dependencies
 

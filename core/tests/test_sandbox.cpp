@@ -69,7 +69,11 @@ TEST(Sandbox, BuildsIsolatedArgv) {
     EXPECT_TRUE(contains(command.argv, "ALL"));
     EXPECT_TRUE(contains(command.argv, "--ro-bind"));
     EXPECT_TRUE(contains(command.argv, "--bind"));
-    EXPECT_TRUE(contains(command.argv, "/usr/bin/true"));
+    // Ubuntu 26.04 ships /usr/bin/true as a symlink to gnutrue, and the
+    // sandbox resolves the real program before building argv.
+    std::error_code true_ec;
+    const std::string real_true = std::filesystem::canonical("/usr/bin/true", true_ec).string();
+    EXPECT_TRUE(contains(command.argv, true_ec ? "/usr/bin/true" : real_true));
     EXPECT_TRUE(contains(command.argv, "--"));
     EXPECT_GE(command.inherited_fd, 0);
     EXPECT_TRUE(std::any_of(command.env.begin(), command.env.end(), [](const std::string& entry) {
