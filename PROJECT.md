@@ -877,8 +877,8 @@ Theme: **“Work in the editor, not around it.”**
    - Rename-symbol UI for the already-implemented `lsp/rename`, applying a
      `WorkspaceEdit` atomically with a preview.
    - Project-wide reference search grouped by file.
-3. **Agent: not in 0.0.3.** The owner deprioritized it ("похер на агента")
-   in favour of a fully working Git client. IMP-003 and IMP-013 stay specified
+3. **Agent: not in 0.0.3.** The owner deprioritized it in favour of a fully
+   working Git client. IMP-003 and IMP-013 stay specified
    but unscheduled until the owner gives them a slot. When scheduled:
    - Transport: `codewhale exec --output-format stream-json` behind a provider
      interface, so other agents can be added later; MCP is a follow-up.
