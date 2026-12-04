@@ -30,6 +30,7 @@ constexpr const char* kEditorLineHeight = "editor.lineHeight";
 constexpr const char* kUiLanguage = "ui.language";
 constexpr const char* kIncludePaths = "lsp.includePaths";
 constexpr const char* kQueryDriver = "lsp.queryDriver";
+constexpr const char* kCompileCommandsPath = "lsp.compileCommandsPath";
 
 bool is_known_key(const std::string& key) {
     return key == kFontSize || key == kTabSize || key == kWordWrap || key == kMinimap ||
@@ -38,7 +39,7 @@ bool is_known_key(const std::string& key) {
            key == kUiTheme || key == kUiFontFamily || key == kUiFontSize ||
            key == kEditorFontFamily || key == kEditorFontLigatures ||
            key == kEditorLineHeight || key == kUiLanguage || key == kIncludePaths ||
-           key == kQueryDriver;
+           key == kQueryDriver || key == kCompileCommandsPath;
 }
 
 int bounded_int(const Json& value, int fallback, int min_value, int max_value) {
@@ -127,6 +128,7 @@ void Settings::reset_defaults() {
         {kUiLanguage, "auto"},
         {kIncludePaths, Json::array()},
         {kQueryDriver, ""},
+        {kCompileCommandsPath, ""},
     };
 }
 
@@ -277,6 +279,17 @@ void Settings::validate_assignment(const std::string& key, const Json& value) co
             throw ApiError(ErrorCode::InvalidParams,
                            "Invalid lsp.queryDriver: " + reason);
         }
+    } else if (key == kCompileCommandsPath) {
+        if (!value.is_string()) {
+            throw ApiError(ErrorCode::InvalidParams,
+                           "lsp.compileCommandsPath must be a string");
+        }
+        const std::string path = value.get<std::string>();
+        std::string reason;
+        if (!path.empty() && !environment::is_valid_include_path(path, &reason)) {
+            throw ApiError(ErrorCode::InvalidParams,
+                           "Invalid lsp.compileCommandsPath: " + reason);
+        }
     }
 }
 
@@ -401,6 +414,11 @@ std::vector<std::string> Settings::include_paths() const {
 std::string Settings::query_driver() const {
     std::lock_guard lock(mutex_);
     return string_or(values_.value(kQueryDriver, Json("")), "");
+}
+
+std::string Settings::compile_commands_path() const {
+    std::lock_guard lock(mutex_);
+    return string_or(values_.value(kCompileCommandsPath, Json("")), "");
 }
 
 std::filesystem::path Settings::file_path() const {

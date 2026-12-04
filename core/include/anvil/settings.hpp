@@ -44,6 +44,7 @@ public:
     [[nodiscard]] std::string ui_language() const;
     [[nodiscard]] std::vector<std::string> include_paths() const;
     [[nodiscard]] std::string query_driver() const;
+    [[nodiscard]] std::string compile_commands_path() const;
 
     [[nodiscard]] std::filesystem::path file_path() const;
 

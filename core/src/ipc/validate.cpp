@@ -446,6 +446,17 @@ SettingsSet parse_settings_set(const Json& params) {
                                "Invalid lsp.includePaths entry: " + reason);
             }
         }
+    } else if (out.key == "lsp.compileCommandsPath") {
+        if (!out.value.is_string()) {
+            throw ApiError(ErrorCode::InvalidParams,
+                           "lsp.compileCommandsPath must be a string");
+        }
+        const std::string path = out.value.get<std::string>();
+        std::string reason;
+        if (!path.empty() && !anvil::environment::is_valid_include_path(path, &reason)) {
+            throw ApiError(ErrorCode::InvalidParams,
+                           "Invalid lsp.compileCommandsPath: " + reason);
+        }
     } else if (out.key == "lsp.queryDriver") {
         if (!out.value.is_string()) {
             throw ApiError(ErrorCode::InvalidParams, "lsp.queryDriver must be a string");

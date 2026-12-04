@@ -185,6 +185,77 @@ TEST(Environment, ResolvesIncludeRootsFromDatabase) {
     EXPECT_TRUE(resolution.pending_include_roots.empty());
 }
 
+TEST(Environment, PassesThroughSingleWorkspaceDatabase) {
+    anvil::test::TempDir temp;
+    const auto project = temp.path() / "project";
+    const auto cache = temp.path() / "cache";
+    std::filesystem::create_directories(project / "build");
+    std::filesystem::create_directories(cache);
+    anvil::test::write_file(project / "main.cpp", "int main() {}\n");
+    anvil::test::write_file(
+        project / "build" / "compile_commands.json",
+        R"([{"directory":")" + project.string() + R"(","file":"main.cpp",
+            "arguments":["/usr/bin/c++","-c","main.cpp"]}])");
+
+    const auto resolution = env::resolve(project, cache, {});
+    // One database inside the workspace is handed to clangd unchanged.
+    EXPECT_EQ(resolution.compile_commands_dir,
+              std::filesystem::canonical(project / "build"));
+    EXPECT_EQ(resolution.entry_count, 1U);
+}
+
+TEST(Environment, MergesDatabaseFromOutsideTheWorkspace) {
+    anvil::test::TempDir temp;
+    const auto project = temp.path() / "project";
+    const auto external = temp.path() / "external-build";
+    const auto cache = temp.path() / "cache";
+    std::filesystem::create_directories(project / "src");
+    std::filesystem::create_directories(external);
+    std::filesystem::create_directories(cache);
+    anvil::test::write_file(project / "src" / "main.cpp", "int main() {}\n");
+    anvil::test::write_file(
+        external / "compile_commands.json",
+        R"([{"directory":")" + external.string() + R"(","file":")" +
+            (project / "src" / "main.cpp").string() +
+            R"(","arguments":["/usr/bin/c++","-Iinclude","-c","main.cpp"]}])");
+
+    // Without the setting: nothing is found inside the workspace.
+    const auto none = env::resolve(project, cache / "a", {});
+    EXPECT_TRUE(none.compile_commands_dir.empty());
+
+    // With an explicit path the database is merged into the mounted cache,
+    // never passed through from an unmounted directory.
+    const auto resolution =
+        env::resolve(project, cache / "b", {}, (external / "compile_commands.json").string());
+    EXPECT_EQ(resolution.compile_commands_dir, std::filesystem::canonical(cache / "b"));
+    EXPECT_EQ(resolution.entry_count, 1U);
+}
+
+TEST(Environment, UsesLargeCompileDatabases) {
+    anvil::test::TempDir temp;
+    const auto project = temp.path() / "project";
+    const auto cache = temp.path() / "cache";
+    std::filesystem::create_directories(project / "build");
+    std::filesystem::create_directories(cache);
+    anvil::test::write_file(project / "main.cpp", "int main() {}\n");
+
+    // Larger than the old 8 MiB cap: real colcon workspaces exceed it.
+    std::string database = "[";
+    for (int index = 0; index < 80000; ++index) {
+        if (index != 0) database += ",";
+        database += R"({"directory":")" + project.string() + R"(","file":")" +
+                    (project / ("file_" + std::to_string(index) + ".cpp")).string() +
+                    R"(","arguments":["/usr/bin/c++","-DPADDING_LONG_MACRO_NAME=1","-c","x.cpp"]})";
+    }
+    database += "]";
+    ASSERT_GT(database.size(), 9U * 1024U * 1024U);
+    anvil::test::write_file(project / "build" / "compile_commands.json", database);
+
+    const auto resolution = env::resolve(project, cache, {});
+    EXPECT_FALSE(resolution.compile_commands_dir.empty());
+    EXPECT_GT(resolution.entry_count, 1000U);
+}
+
 TEST(Environment, ValidatesPathsAndDrivers) {
     std::string reason;
     EXPECT_TRUE(env::is_valid_include_path("/opt/sdk/include", &reason));

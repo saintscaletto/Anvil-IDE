@@ -50,8 +50,12 @@ struct Resolution {
 //
 // output_dir must be a writable directory that is bind-mounted into the
 // sandbox; the merged database is written there so clangd can read it.
+// compile_commands_path optionally names a compile_commands.json file (or a
+// directory containing one) outside the workspace, for custom build layouts.
+// It is read as data, bounded, and never executed.
 Resolution resolve(const fs::path& workspace_root, const fs::path& output_dir,
-                   const std::vector<std::string>& configured_include_paths);
+                   const std::vector<std::string>& configured_include_paths,
+                   const std::string& compile_commands_path = {});
 
 // Classifies a directory referenced by project data.
 IncludePolicy classify_include_root(const fs::path& candidate, const fs::path& workspace,

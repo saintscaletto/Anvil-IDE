@@ -271,7 +271,8 @@ std::shared_ptr<Manager::State> Manager::ensure_started(const std::string& famil
         // one cache copy and derive the include roots and compiler drivers the
         // project actually uses. This is data transformation only.
         environment::Resolution resolution = environment::resolve(
-            root, cache / "compile_commands", settings_.include_paths());
+            root, cache / "compile_commands", settings_.include_paths(),
+            settings_.compile_commands_path());
 
         std::vector<std::string> arguments{"--background-index", "--log=error"};
         if (!resolution.compile_commands_dir.empty()) {
