@@ -1,3 +1,31 @@
+anvil (0.0.2-1) noble; urgency=medium
+
+  * Anvil IDE 0.0.2: personalization, dependency intelligence, and Git.
+  * Six themes (Dark, Light, High Contrast, Monokai, Dracula, Nord) plus
+    automatic system following, with matching Monaco themes and WCAG AA
+    contrast on UI text.
+  * English/Russian interface with live switching, system-locale detection,
+    typed dictionaries, pluralization, and localized dates.
+  * UI and editor font family, size, line height, and ligatures, with a
+    picker that renders every installed family in its own typeface.
+  * Automatic C/C++ dependency resolution: compile databases are merged and
+    safe include roots are mounted read-only in the language-server sandbox.
+    Databases up to 64 MiB are supported, and lsp.compileCommandsPath covers
+    build trees outside the workspace (fixes "file not found" for every
+    project include).
+  * Git panel: status, stage, unstage, commit, and unified diff. Hooks,
+    fsmonitor, external diff, textconv, signing, and clean/smudge filters are
+    disabled; process filters are refused.
+  * Version is single-sourced from core/include/anvil/version.hpp and guarded
+    by scripts/check-version.sh.
+  * 78 tests, including Git hook/filter neutralisation and compile-database
+    regressions. Benchmark comparison with VS Code 1.142 in
+    docs/benchmarks-vscode.md.
+  * Build, debug, terminal, plugins, and AI remain out of scope; the Codewhale
+    connector is deferred to 0.0.3.
+
+ -- Anvil IDE Authors <anvil@localhost>  Thu, 04 Dec 2026 15:00:00 +0000
+
 anvil (0.0.2~pre3-1) noble; urgency=medium
 
   * Fix C/C++ intelligence reports "file not found" for every project include.

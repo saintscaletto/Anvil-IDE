@@ -1,13 +1,13 @@
 #!/usr/bin/env bash
 # Build the Anvil Debian package, SBOM and a signed local APT repository.
 # The upstream version comes from core/include/anvil/version.hpp.
-# ANVIL_PRERELEASE=pre1 produces 0.0.2~pre1-1, which apt sorts before the
-# final 0.0.2-1; unset it (or pass an empty value) for a final release.
+# By default the package is final (0.0.2-1). Set ANVIL_PRERELEASE=pre4 to
+# produce 0.0.2~pre4-1, which apt sorts before the final package.
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 UPSTREAM="$("$ROOT/scripts/check-version.sh" --print)"
-PRE="${ANVIL_PRERELEASE:-pre3}"
+PRE="${ANVIL_PRERELEASE:-}"
 VERSION="${UPSTREAM}${PRE:+~${PRE}}-1"
 ARCH="amd64"
 DIST="$ROOT/dist"

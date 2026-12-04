@@ -18,9 +18,8 @@
       content.
     </p>
     <p>
-      This 0.0.2 pre-release is experimental. Build integration, debugging,
-      an integrated terminal, Git write operations, plugins, and AI are
-      scheduled for later phases.
+      This 0.0.2 release is experimental. Build integration, debugging, an
+      integrated terminal, plugins, and AI are scheduled for later phases.
     </p>
   </description>
   <launchable type="desktop-id">anvil.desktop</launchable>
@@ -34,9 +33,9 @@
   </categories>
   <icon type="stock">anvil</icon>
   <releases>
-    <release version="0.0.2" date="2026-11-16" type="development">
+    <release version="0.0.2" date="2026-12-04" type="stable">
       <description>
-        <p>Russian and English UI, three themes, and font selection.</p>
+        <p>Russian and English UI, six themes, font selection, automatic include resolution, and a Git panel.</p>
       </description>
     </release>
     <release version="0.0.1" date="2026-11-13">

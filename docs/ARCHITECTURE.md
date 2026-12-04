@@ -30,6 +30,7 @@ A standalone process with no GUI dependency. It owns:
   definition, references, signature help, rename, and formatting requests;
 - compile-database discovery/merge, include-root classification for the
   language-server sandbox, and compiler (`--query-driver`) detection;
+- Git status, diff, stage/unstage, and commit with a hardened argv spawn;
 - bubblewrap/seccomp sandbox construction and process supervision;
 - security logging and redaction;
 - JSON-RPC validation and dispatch.
@@ -47,7 +48,7 @@ script for reliable `file://` loading. It renders:
 - Monaco with Anvil Dark, Anvil Light, and Anvil High Contrast themes;
 - theme-scoped CSS tokens and validated UI/editor font preferences;
 - English/Russian localization with typed dictionaries and live switching;
-- problems/output/terminal/debug panels;
+- problems/output/terminal/debug panels and a Git panel (stage, unstage, commit, diff);
 - command palette, quick open, settings/about/security/run-configuration
   dialogs;
 - status bar with cursor, encoding, EOL, language, clangd, and sandbox state.
@@ -86,7 +87,7 @@ normalized system locale (for `ui.language: auto`). Events from the core are del
 | LSP requests | `lsp/hover`, `lsp/completion`, `lsp/definition`, `lsp/references`, `lsp/documentSymbols`, `lsp/signatureHelp`, `lsp/rename`, `lsp/format` |
 | LSP control | `lsp/restart`, `lsp/status` |
 | Security | `security/status` |
-| Git (read-only) | `git/branch` |
+| Git | `git/branch`, `git/status`, `git/diff`, `git/stage`, `git/unstage`, `git/commit` |
 | Cancellation | `request/cancel` notification |
 
 All request methods require `apiVersion: 1`. Every method has a typed

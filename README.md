@@ -1,10 +1,10 @@
 # Anvil IDE
 
-> **Status: 0.0.2 pre-release (experimental).** C and C++ editing with clangd
+> **Status: 0.0.2 (experimental).** C and C++ editing with clangd
 > intelligence, a native C++ core, a sandboxed language server, and a Monaco
-> UI inside WebKitGTK — now with English/Russian UI, three themes, and font
-> selection. Build/run, debugging, the integrated terminal, Git write
-> operations, plugins, and AI are **not** part of this release.
+> UI inside WebKitGTK — with English/Russian UI, six themes, font selection,
+> automatic include resolution, and a Git panel. Build/run, debugging, the
+> integrated terminal, plugins, and AI are **not** part of this release.
 
 ## Project handbook
 
@@ -46,13 +46,18 @@ Because good code isn't written — it's forged. Anvil is the surface you strike
   external-change detection with Reload/Overwrite.
 - Monaco editor with C++ syntax highlighting, minimap, bracket colorization,
   view-state restore, and per-file models.
-- Anvil Dark, Anvil Light, and Anvil High Contrast themes, plus automatic
-  system following; all UI text pairs meet WCAG AA.
+- Six themes plus automatic system following; all UI text pairs meet WCAG AA.
 - English and Russian interface with instant switching (`Automatic`, English,
   Русский), typed dictionaries, and pluralization. Diagnostics and logs stay in
   the language of the underlying tool.
 - UI and editor font family, size, line height, and ligature settings backed by
-  installed fontconfig families, with safe fallbacks.
+  installed fontconfig families, with safe fallbacks, plus a picker that renders
+  each family name in its own typeface.
+- Six themes: Anvil Dark, Light, High Contrast, Monokai, Dracula, and Nord,
+  plus automatic system following.
+- Git panel: branch and ahead/behind status, staged/changed lists, stage,
+  unstage, commit, and a unified diff viewer. Repository hooks and filters are
+  disabled.
 - Automatic dependency resolution: `compile_commands.json` files are merged and
   their include folders are mounted read-only in the language-server sandbox, so
   projects with dependencies in `/opt`, `/usr/local`, or `~/deps` work without
@@ -71,15 +76,12 @@ Everything else is an explicit roadmap empty state, not a fake implementation.
 
 ## Install (Ubuntu 24.04)
 
-A ready pre-release package is built into `dist/`:
+A ready package is built into `dist/`:
 
 ```bash
-sudo apt install ./dist/anvil_0.0.2~pre3-1_amd64.deb
+sudo apt install ./dist/anvil_0.0.2-1_amd64.deb
 anvil /path/to/your/project
 ```
-
-`~pre1` is a Debian pre-release version: it installs normally now and is
-upgraded automatically when the final `0.0.2-1` package appears.
 
 Recommended packages (installed automatically as Recommends by apt):
 `bubblewrap`, `clangd-18`, `gdb` or `lldb`, `git`, `cmake`, and `ninja-build`.
@@ -143,10 +145,10 @@ Read the full [threat model](docs/security/threat-model.md).
 ## Build and test
 
 ```bash
-./scripts/test.sh          # 55 core/security/integration tests
+./scripts/test.sh          # 78 core/security/integration tests
 ./scripts/build.sh release # release binaries + UI bundle
 ./scripts/build-deb.sh     # .deb, SBOM, signed local APT repo
-./scripts/verify-deb.sh dist/anvil_0.0.2~pre3-1_amd64.deb
+./scripts/verify-deb.sh dist/anvil_0.0.2-1_amd64.deb
 ```
 
 Test hooks:
@@ -157,19 +159,22 @@ ANVIL_CORE_PATH=$PWD/build/dev/core/anvil-core \
 build/dev/shell/anvil --smoke-test --dev
 ```
 
-Screenshots and benchmark notes are in [docs/benchmarks.md](docs/benchmarks.md);
+Screenshots and Anvil-only benchmarks are in [docs/benchmarks.md](docs/benchmarks.md);
+the VS Code comparison is in [docs/benchmarks-vscode.md](docs/benchmarks-vscode.md);
 UI evidence is in `docs/screenshots/`.
 
 ## Known limitations of 0.0.2
 
-- Start-up to the interactive welcome screen measured ~0.85 s in the reference
-  VM, above the 500 ms goal. WebKitGTK process startup and the Monaco bundle
-  dominate. A lazy Monaco bundle is planned.
-- Full-stack memory with clangd exceeds the 300 MiB goal; clangd's background
-  index is the largest contributor.
+- Start-up to interactive measured 869 ms in the reference comparison, above
+  the 500 ms goal and slower than VS Code's 400 ms to first window. WebKitGTK
+  process startup and the 3.6 MB Monaco bundle dominate. A lazy bundle and a
+  custom URI scheme are planned for 0.0.3.
+- Idle PSS with a project was 280 MiB, below the 300 MiB target and 3.6× lighter
+  than VS Code (1014 MiB). Adding clangd for a full C++ session raises it and
+  still needs tuning.
 - No build/run, debugger, terminal, Git staging/commit, plugin, or AI support
   yet. Those panels state their phase instead of pretending to work. The
-  Codewhale connector (IMP-003) is not part of this pre-release.
+  Codewhale connector (IMP-003) is deferred to 0.0.3.
 - Native GTK file dialogs follow the system locale, not the in-app language
   setting.
 - A dependency folder outside `/usr/local`, `/opt`, and `$HOME` needs one click

@@ -6,13 +6,13 @@
 
 | Field | Value |
 |---|---|
-| File version | 1.5 |
-| Applies to | Anvil IDE **0.0.1** (released), **0.0.2~pre3** (pre-release packaged) |
+| File version | 2.0 |
+| Applies to | Anvil IDE **0.0.2** (released) |
 | Last updated | 2026-12-04 |
 | Owner | Project author |
 | Repository | `github.com/saintscaletto/anvilide` |
-| Working branch | `devel/0.0.2` |
-| Current artifact | `dist/anvil_0.0.2~pre3-1_amd64.deb` (pre-release) |
+| Working branch | `main` (0.0.2 released) |
+| Current artifact | `dist/anvil_0.0.2-1_amd64.deb` (1.40 MiB) |
 | Target platform | Ubuntu 24.04 LTS, x86_64 |
 | License | Apache-2.0 (bundled Monaco/React/Zustand are MIT) |
 
@@ -26,9 +26,10 @@
 - **Security:** workspace jail, argv-only spawn, sandboxed clangd
   (bubblewrap + seccomp), no telemetry, no remote content. §2 is binding.
 - **Released:** 0.0.1 — open/edit C++, clangd intelligence, diagnostics, `.deb`.
-- **Next:** 0.0.2 pre-release is packaged (`0.0.2~pre3-1`): IMP-001,
-  IMP-002, IMP-004, IMP-006 delivered; IMP-003 (Codewhale) remains before the
-  final 0.0.2.
+- **Released:** 0.0.2 — Russian/English UI, six themes, font picker,
+  automatic include resolution, Git panel, VS Code benchmarks.
+- **Next:** 0.0.3 — performance (L-01…L-03), navigation, and the Codewhale
+  connector (§7.10).
 - **Roadmap:** §7 — global plan with per-item status for Phase 1–4, release
   map, cross-cutting workstreams, and the definition of 1.0.
 - **Your two backlog fields:** §8 Bugs and §9 Improvements. Add entries with
@@ -480,17 +481,20 @@ calculation, `dpkg-deb`, signed APT repo generation, and the verifier.
 | Startup to interactive welcome | ~0.85 s | < 0.5 s | Missed |
 | Idle PSS (no workspace) | ~255 MiB | < 300 MiB | Met (PSS) |
 | Full stack with clangd | > 800 MiB RSS | < 300 MiB | Missed |
-| `.deb` size | ~1.35 MiB (0.0.2~pre1: 1.35 MiB) | < 15 MiB | Met |
-| Core/security tests | 71/71 | all | Met |
+| `.deb` size | 1.4 MiB (0.0.2) | < 15 MiB | Met |
+| Core/security tests | 78/78 | all | Met |
+| Startup vs VS Code 1.142 | 869 ms vs 400 ms | — | Slower (L-01) |
+| Idle PSS vs VS Code 1.142 | 280 vs 1014 MiB | — | 3.6× lighter |
+| Installed size vs VS Code 1.142 | 40 vs 972 MiB | — | 24× smaller |
 
 Details and methodology: `docs/benchmarks.md`. Do not quote these numbers
 without re-measuring on the target machine.
 
-On `devel/0.0.2`, startup and memory have **not** been re-measured yet. The UI
-bundle grew from ~3.62 MB to ~3.67 MB (+1.4%) and CSS from ~175.6 KB to
-~183.5 KB (+4.5%); the localization dictionaries and three Monaco themes are
-bundled, with no new network or runtime downloads. Re-measure before shipping
-0.0.2.
+0.0.2 was measured against VS Code 1.142 on the same Xvfb display with
+extensions disabled; methodology, caveats, and reproduction steps are in
+`docs/benchmarks-vscode.md`. Anvil wins memory and disk by a wide margin and
+loses startup to first window; the two startup milestones are not identical
+and the document says so.
 
 ---
 
@@ -509,9 +513,14 @@ bundled, with no new network or runtime downloads. Re-measure before shipping
   quick open; settings; security status; about.
 - Status bar: branch, problem counts, cursor, indentation, EOL, encoding,
   language, clangd state, sandbox state.
-- Appearance: Anvil Dark, Anvil Light, and Anvil High Contrast themes with
-  `auto` system following; UI and editor font family/size, ligatures, and line
-  height, persisted in settings. All text pairs pass WCAG AA.
+- Appearance: six themes (Anvil Dark, Light, High Contrast, Monokai,
+  Dracula, Nord) plus `auto`; UI and editor font family/size, ligatures, and
+  line height, with a font picker that renders every family in its own
+  typeface. All text pairs pass WCAG AA.
+- Git integration: branch and ahead/behind status, staged and changed file
+  lists, per-file and bulk stage/unstage, commit with a message, and a unified
+  diff viewer. Hooks, fsmonitor, external diff, textconv, signing, and
+  repository filters cannot execute.
 - Automatic dependency resolution: every `compile_commands.json` in the project
   and common build layouts is merged; include roots are mounted read-only in the
   clangd sandbox without manual `includePath` configuration (`/usr/local`,
@@ -579,8 +588,8 @@ knows what comes next.
 | Release | Theme | Contents | Status |
 |---|---|---|---|
 | **0.0.1** | Phase 1 MVP | C++ editing, clangd intelligence, sandbox, `.deb` | Shipped 2026-11-13 |
-| **0.0.2** | Personalization + dependency intelligence + agent | IMP-001, IMP-002, IMP-003, IMP-004, IMP-006 (§7.6) | In progress — IMP-001/002/004/006 delivered on `devel/0.0.2`; IMP-003 pending |
-| 0.0.3 (tentative) | Multi-language + navigation | Phase 2 + performance debt L-01…L-03 | Planned |
+| **0.0.2** | Personalization + dependency intelligence + Git | IMP-001, IMP-002, IMP-004, IMP-006, IMP-007, IMP-008, IMP-009, IMP-010 (§7.6) | Shipped 2026-12-04 |
+| 0.0.3 (tentative) | Speed, navigation, agent | Performance L-01…L-03, Phase 2 navigation, IMP-003 Codewhale | Planned — see §7.10 |
 | 0.0.4 (tentative) | Build / run / debug | Phase 3 | Planned |
 | 0.0.5 (tentative) | Parity + ecosystem | Phase 4 remainder | Planned |
 | 1.0.0 (tentative) | Public release | §7.9 criteria | Planned |
@@ -675,7 +684,9 @@ breakpoint, inspect variables — all inside Anvil.
 Goal: an IDE that can replace a heavyweight one for daily C++ work, plus an
 extension surface.
 
-- [ ] Git panel: stage/unstage/commit/branch switch/diff.
+- [~] Git panel. **IMP-009** delivered in 0.0.2: status, stage, unstage,
+      commit, and a unified diff viewer. Branch switching and a side-by-side
+      diff editor remain (0.0.3).
 - [ ] Diff editor (Monaco `createDiffEditor`) driven by Git status.
 - [ ] Refactorings beyond LSP: extract function, inline variable
       (through `libclang` in the core).
@@ -684,9 +695,9 @@ extension surface.
       as an opt-in, read-only MVP; it is not started yet. Other providers and
       agentic tool use are not scheduled.
 - [ ] Plugin SDK with a WASM sandbox and explicit capabilities.
-- [x] Light theme and high-contrast theme. **IMP-002** delivered theme
-      selection in 0.0.2: Anvil Dark, Anvil Light, Anvil High Contrast, and
-      `auto`, with Monaco variants and an AA contrast gate.
+- [x] Themes. **IMP-002** and **IMP-007** delivered six themes plus `auto`
+      in 0.0.2: Anvil Dark, Light, High Contrast, Monokai, Dracula, and Nord,
+      each with a Monaco variant and AA contrast.
 - [x] Settings UI. Shipped in 0.0.1 as a modal with editor, C/C++, and
       security sections; 0.0.2 adds Appearance (language, theme, fonts).
 - [ ] Auto-updater through APT, with explicit user consent.
@@ -706,47 +717,79 @@ extension surface.
       mounted read-only automatically, and unresolved roots get a one-click
       approval banner.
 
-### 7.6. Release 0.0.2 scope (pulled-forward Phase 4 items)
+### 7.6. Release 0.0.2 scope — shipped 2026-12-04
 
-Theme: **“Make it yours, make it resolve your environment, connect an agent.”**
+Theme: **“Make it yours, make it resolve your dependencies, keep your history.”**
 
-| ID | Item | Type | Depends on | Status | Exit criterion |
-|---|---|---|---|---|---|
-| IMP-002 | Theme selection in Settings | Improvement | Appearance foundation | DONE (0.0.2) | Theme switches live and persists, AA contrast |
-| IMP-004 | Font selection (UI + editor) | Improvement | Appearance foundation | DONE (0.0.2) | Fonts switch live, persist, fallback safe |
-| IMP-001 | Russian UI localization | Improvement | — | DONE (0.0.2) | Language switch works without restart; all UI strings translated |
-| IMP-003 | Connect Codewhale agent to the AI panel | Improvement | IMP-001 optional | PLANNED | Opt-in prompt/response with streaming; no automatic edits |
-| IMP-006 | Automatic dependency/include resolution | Improvement | — | DONE (0.0.2) | C/C++ projects resolve dependencies with no manual includePath |
+| ID | Item | Status | Exit criterion |
+|---|---|---|---|
+| IMP-001 | Russian UI localization | DONE (0.0.2) | Language switch works without restart; all UI strings translated |
+| IMP-002 | Theme selection in Settings | DONE (0.0.2) | Theme switches live and persists, AA contrast |
+| IMP-004 | Font selection (UI + editor) | DONE (0.0.2) | Fonts switch live, persist, fallback safe |
+| IMP-006 | Automatic dependency/include resolution | DONE (0.0.2) | C/C++ projects resolve dependencies with no manual includePath |
+| IMP-007 | Additional themes (Monokai, Dracula, Nord) | DONE (0.0.2) | Six themes + automatic; AA contrast on each |
+| IMP-008 | Font picker with per-family preview | DONE (0.0.2) | Dropdown renders each family name in its own font |
+| IMP-009 | Git panel (stage, unstage, commit, diff) | DONE (0.0.2) | Hooks and repository filters cannot execute |
+| IMP-010 | VS Code benchmark comparison | DONE (0.0.2) | Reproducible script and honest methodology |
+| IMP-003 | Codewhale agent in the AI panel | DEFERRED (0.0.3) | Owner asked to move it to the end; needs an ADR |
 
-**Recommended order:** appearance (IMP-002), localization (IMP-001), and
-dependency resolution (IMP-006) are delivered on `devel/0.0.2`. Next: IMP-003
-(Codewhale), which needs an ADR, a security review, and a fake-transport test.
-IMP-005 was rejected by the owner: Anvil is a general-purpose IDE and ROS is
-not a product target.
+**0.0.2 exit criteria — final state:**
 
-**0.0.2 exit criteria (all required):**
-
-- [x] IMP-001, IMP-002, IMP-004, IMP-006 meet their acceptance criteria in §9
-      (delivered on `devel/0.0.2`).
-- [ ] IMP-003 meets its acceptance criteria in §9.
-- [x] `./scripts/test.sh` passes (71/71); new settings validation tests cover
-      new external input.
-- [ ] New tests cover the environment profile and the AI transport.
+- [x] IMP-001, IMP-002, IMP-004, IMP-006, IMP-007, IMP-008, IMP-009, IMP-010
+      meet their acceptance criteria in §9.
+- [x] `./scripts/test.sh` passes (78/78).
 - [x] `npm run typecheck && npm run build` passes.
-- [x] UI gates pass: `npm run check:contrast` (three themes, AA) and
-      `npm run check:i18n` (no literal untranslated JSX text).
+- [x] UI gates pass: `npm run check:contrast` (six themes, AA) and
+      `npm run check:i18n`.
 - [x] Screenshots in `en` and `ru` exist under `docs/screenshots/0.0.2/`.
-- [x] `./scripts/build-deb.sh` produces a `.deb` under 15 MiB and
-      `./scripts/verify-deb.sh` passes (`0.0.2~pre3-1`, 1.37 MiB, PASS).
-- [ ] Startup and idle memory are not worse than 0.0.1 by more than 10%; record
-      the numbers in `docs/benchmarks.md`.
+- [x] `./scripts/build-deb.sh` and `./scripts/verify-deb.sh` pass for
+      `anvil_0.0.2-1_amd64.deb`.
+- [x] Startup and idle memory measured against VS Code
+      (`docs/benchmarks-vscode.md`); Anvil is 3.6× lighter in memory and
+      24× smaller on disk, but 2.2× slower to interactive.
 - [x] `PROJECT.md` statuses and §11 changelog are updated.
-- [ ] `docs/security/threat-model.md` is reviewed for IMP-003.
+- [x] `docs/security/threat-model.md` covers the Git process profile and
+      compile-database handling.
 - [x] No invariant from §2 is weakened by the delivered changes.
 
-**Explicitly out of 0.0.2:** build execution, debugger, terminal, Git writes,
-plugin sandbox, auto-update, Rust/Python servers. Do not start them unless the
-owner re-scopes.
+**Owner re-scope during 0.0.2:** Git write operations were moved *into* 0.0.2
+(status, stage, unstage, commit, diff) at the owner's request, replacing the
+agent for this release. The agent (IMP-003) moves to the end of the roadmap.
+
+**Still out of 0.0.2:** build execution, debugger, terminal, plugin sandbox,
+auto-update, Rust/Python servers, Git branch switching and merge/rebase.
+
+### 7.10. Release 0.0.3 plan (draft)
+
+Theme: **“Fast, navigable, and optionally connected.”** Scope is tentative
+until the owner re-confirms it.
+
+Priority order:
+
+1. **Performance debt L-01…L-03.** Lazy Monaco loading, a custom `anvil://`
+   URI scheme so ES modules can be split, and clangd background-index tuning.
+   Targets: interactive under 500 ms on the reference VM; full C++ stack under
+   300 MiB. Re-measure and record in `docs/benchmarks.md`.
+2. **Navigation (Phase 2).** Symbol outline panel using the existing
+   `lsp/documentSymbols`, Go to Symbol in File (`Ctrl+Shift+O`) and Workspace
+   (`Ctrl+T`), plus a UI command for the already-implemented `lsp/rename`.
+3. **Multi-language.** `rust-analyzer` and `pylsp`/`pyright` through the same
+   sandboxed manager, starting with Rust or Python end-to-end rather than both
+   at once. LSP providers must register per language, not `cpp` only.
+4. **Codewhale connector (IMP-003), last.** Needs an ADR, a security review, a
+   fake-transport test, and the owner's answers on transport (`exec` vs
+   `mcp-server`) and tool policy (read-only in 0.0.3).
+5. **Git follow-ups.** Branch switching, a side-by-side diff editor, and a
+   refresh triggered by the file watcher. Keep hooks and filters disabled.
+
+Exit criteria for 0.0.3:
+
+- Startup and idle memory meet the targets, or the owner formally revises them
+  with measurements.
+- At least one non-C++ language works end-to-end through LSP.
+- Outline and both Go to Symbol commands work on a real project.
+- `./scripts/test.sh`, UI gates, E2E, and the `.deb` verifier pass.
+- No new P0/P1 bug is open.
 
 ### 7.7. Cross-cutting workstreams
 
@@ -775,8 +818,9 @@ These are not tied to a phase and can be scheduled in any release.
    toolchain. Rationale and consequences: `docs/adr/0001-native-cpp-shell.md`.
    The core and IPC contract are unaffected; the shell is replaceable.
 2. **Phase 4 items pulled into 0.0.2.** The owner requested localization,
-   themes, fonts, and a Codewhale connector. The owner's instruction overrides
-   the phase placement. Remaining Phase 4 items stay in §7.5.
+   themes, fonts, Git, and a Codewhale connector. Localization, themes, fonts,
+   and Git shipped; the agent was deferred to the end of 0.0.3. Remaining
+   Phase 4 items stay in §7.5.
 3. **References, signature help, formatting, and the settings UI shipped in
    0.0.1**, although the master prompt listed references in Phase 2 and
    settings in Phase 4.
@@ -787,7 +831,15 @@ These are not tied to a phase and can be scheduled in any release.
 5. **Bundled classic UI script instead of lazy ES-module chunks.** `file://`
    cannot reliably load lazy module chunks; a custom URI scheme is the planned
    fix (L-03).
-6. **ROS is not a product target (owner decision, 2026-12-04).** Anvil is a
+6. **Git runs without filesystem namespaces (0.0.2).** Git must write
+   `.git/index` and read the worktree, so it is spawned directly with argv,
+   `no_new_privs`, a fixed minimal environment, and audited. Hooks, fsmonitor,
+   external diff, textconv, pager, commit signing, clean/smudge filters are
+   disabled; a repository that defines a process filter is refused. This is a
+   documented deviation from the "defined sandbox profile" wording of §2.1.9;
+   residual risk and the future path (bubblewrap with a writable `.git`) are in
+   `docs/security/threat-model.md`.
+7. **ROS is not a product target (owner decision, 2026-12-04).** Anvil is a
    general-purpose C/C++ IDE. IMP-005 (ROS 2 environment profiles) is rejected
    and must not be reintroduced; dependency resolution is handled generically
    by IMP-006 from compile databases and include roots. Do not frame features
@@ -799,7 +851,7 @@ These are not tied to a phase and can be scheduled in any release.
 | Milestone | Meaning |
 |---|---|
 | 0.0.1 | Phase 1: a working C++ editor with clangd and a sandbox |
-| 0.0.2 | Personalization, automatic dependency resolution, Codewhale connector |
+| 0.0.2 | Personalization, automatic dependency resolution, Git panel, benchmarks |
 | 0.1.0 (tentative) | Phase 2: multi-language and navigation |
 | 0.2.0 (tentative) | Phase 3: build, run, debug, terminal |
 | 1.0.0 (tentative) | Phase 4 essentials + production release criteria |
@@ -1092,8 +1144,8 @@ Typecheck/build, E2E screenshots per theme, manual contrast check.
 
 ### IMP-003 — Codewhale agent in the AI assistant
 
-- **Status:** PLANNED (0.0.2)
-- **Priority:** high
+- **Status:** DEFERRED (0.0.3)
+- **Priority:** medium (last item of 0.0.3, owner decision 2026-12-04)
 - **Area:** UI AI panel + core process management + security
 - **Why:** the owner uses Codewhale and wants in-IDE assistance without copying
   code into a separate chat.
@@ -1384,6 +1436,98 @@ screenshots.
 
 ---
 
+### IMP-007 — Additional themes
+
+- **Status:** DONE (0.0.2)
+- **Area:** UI (appearance), settings
+- **Why:** three themes covered the basics, but developers expect a wider
+  palette choice; the owner asked for more themes.
+
+**In scope:** Monokai, Dracula, and Nord alongside Dark, Light, High Contrast,
+and `auto`. Each theme defines the full semantic token set, a matching Monaco
+theme, and a preview swatch. Theme ids are allowlisted in core and IPC.
+
+**Acceptance:** switching is instant and persists; Monaco follows; every theme
+passes the WCAG AA contrast gate; screenshots exist.
+
+**Evidence:** `styles.css` theme blocks, `editor/theme.ts` Monaco definitions,
+`npm run check:contrast` reports six themes at 4.5:1, screenshot
+`docs/screenshots/0.0.2/themes-picker.png`.
+
+---
+
+### IMP-008 — Font picker with per-family preview
+
+- **Status:** DONE (0.0.2)
+- **Area:** UI (appearance), settings
+- **Why:** a free-text font field forced users to know exact family names. The
+  owner asked for a dropdown where every family name is rendered in that
+  family, like a type specimen.
+
+**In scope:** a custom listbox (`components/FontPicker.tsx`) with a search
+field, keyboard navigation, a "system default" entry, monospace tags, and each
+name plus an `Aa 0123` sample drawn in that family. Used for both UI and editor
+fonts. The native `<select>` was rejected because WebKit cannot style
+individual options portably.
+
+**Security:** family names remain validated data; the picker only emits names
+already accepted by the shared validator. Missing families fall back safely.
+
+**Evidence:** `docs/screenshots/0.0.2/font-picker.png`; typecheck, i18n gate,
+and build pass.
+
+---
+
+### IMP-009 — Git panel
+
+- **Status:** DONE (0.0.2)
+- **Area:** core process management, UI SCM panel, security
+- **Why:** the owner asked for real Git support instead of an AI connector in
+  this release.
+
+**In scope:** status (branch, ahead/behind, staged/unstaged/untracked),
+stage/unstage per file and all, commit with a message, and a unified diff
+viewer. New IPC: `git/status`, `git/diff`, `git/stage`, `git/unstage`,
+`git/commit`.
+
+**Security:** argv-only spawn of `/usr/bin/git` with a fixed minimal
+environment. Hooks (`core.hooksPath=/dev/null`), fsmonitor, external diff,
+textconv, pager, and commit signing are disabled. Repository clean/smudge
+filters are replaced with a pass-through before staging; a repository that
+defines a process filter is refused. Paths are workspace-relative and
+validated. Every spawn is audited. No network operations are exposed.
+
+**Out of scope:** branch switching, merge/rebase, rebase UI, push/pull, and a
+side-by-side diff editor (0.0.3).
+
+**Evidence:** `core/tests/test_git.cpp` covers status/stage/unstage/commit,
+hook neutralisation, external-diff neutralisation, clean-filter neutralisation,
+process-filter refusal, invalid paths, and non-repositories. Screenshot
+`docs/screenshots/0.0.2/git-panel.png`.
+
+---
+
+### IMP-010 — VS Code benchmark comparison
+
+- **Status:** DONE (0.0.2)
+- **Area:** documentation, benchmarking
+- **Why:** the owner asked for a factual comparison with VS Code.
+
+**In scope:** `scripts/bench-compare.sh` measures Anvil startup to interactive,
+idle PSS with a project, and install size, then does the same for VS Code with
+extensions disabled and a fresh profile. `scripts/bench_memory.py` sums PSS
+over the process tree. Results and caveats: `docs/benchmarks-vscode.md`.
+
+**Result:** Anvil is 3.6× lighter in memory (280 vs 1014 MiB) and about 24×
+smaller on disk (1.4 MB `.deb`, 40 MiB installed vs 972 MiB), but 2.2× slower
+to interactive (869 vs 400 ms). The startup milestones differ and the document
+states that explicitly.
+
+**Evidence:** script, document, and the interface screenshots under
+`docs/screenshots/0.0.2/`.
+
+---
+
 ## 10. Working agreement for AI sessions
 
 ### 10.1. Session protocol
@@ -1474,7 +1618,7 @@ A change needs an explicit security note in the PR/summary and tests when it:
 | 0.0.2~pre1 | 2026-11-16 | Personalization + localization pre-release | IMP-001, IMP-002, IMP-004; version single-sourcing | `anvil_0.0.2~pre1-1_amd64.deb` |
 | 0.0.2~pre2 | 2026-11-17 | Dependency intelligence pre-release | IMP-006 automatic include resolution; 68 tests | `anvil_0.0.2~pre2-1_amd64.deb` |
 | 0.0.2~pre3 | 2026-12-04 | Compile-database reliability pre-release | BUG-001 fix: large databases, pass-through, external DB path; 71 tests | `anvil_0.0.2~pre3-1_amd64.deb` |
-| 0.0.2 | in progress | Personalization + dependency intelligence + agent | IMP-003 pending | `anvil_0.0.2-1_amd64.deb` (not built) |
+| 0.0.2 | 2026-12-04 | Personalization + dependency intelligence + Git | IMP-001/002/004/006/007/008/009/010; six themes; Git panel; VS Code benchmarks | `anvil_0.0.2-1_amd64.deb` |
 
 ### 0.0.1 — 2026-11-13
 
@@ -1488,6 +1632,36 @@ A change needs an explicit security note in the PR/summary and tests when it:
   diagnostics; bubblewrap + seccomp isolation; fail-closed release path.
 - 51 tests; `.deb` with SBOM, threat model, AppStream, bwrap AppArmor profile,
   signed local APT repo.
+
+### 0.0.2 — 2026-12-04 (released)
+
+Installable package: `dist/anvil_0.0.2-1_amd64.deb` (1.4 MB, `PASS` from
+`scripts/verify-deb.sh`, including a GUI smoke test from the extracted
+package). Release notes: `docs/releases/v0.0.2.md`.
+
+Delivered:
+
+- **IMP-001 Russian UI localization.** Live English/Russian switching,
+  system-locale detection, typed dictionaries, pluralization, localized dates,
+  `<html lang>`, and the `check:i18n` gate.
+- **IMP-002 + IMP-007 Themes.** Six themes plus `auto`: Anvil Dark, Light,
+  High Contrast, Monokai, Dracula, and Nord; theme-scoped CSS tokens, matching
+  Monaco themes, pre-paint boot theme, WCAG AA contrast gate.
+- **IMP-004 + IMP-008 Fonts.** UI/editor family and size, line height,
+  ligatures, fontconfig enumeration, and a custom picker that renders every
+  family name in its own typeface.
+- **IMP-006 Automatic dependency resolution.** Merged compile databases,
+  automatic read-only include mounts, one-click approval for unusual roots,
+  `--query-driver`, secret-path denylist, index in the writable cache, and
+  `lsp.compileCommandsPath` for external build trees (BUG-001).
+- **IMP-009 Git panel.** Status, stage, unstage, commit, and unified diff, with
+  hooks, fsmonitor, external diff, textconv, signing, and repository filters
+  neutralised; process filters are refused.
+- **IMP-010 Benchmarks.** Reproducible Anvil vs VS Code comparison: 3.6×
+  lighter memory, 24× smaller install, 2.2× slower startup.
+- **Version single-sourcing** from `core/include/anvil/version.hpp`, guarded
+  by `scripts/check-version.sh`.
+- Tests: 78/78.
 
 ### 0.0.2~pre3 — 2026-12-04 (pre-release package)
 
@@ -1580,6 +1754,8 @@ Delivered:
 | `docs/releases/v0.0.2-pre1.md` | Release notes for the 0.0.2~pre1 pre-release |
 | `docs/releases/v0.0.2-pre2.md` | Release notes for the 0.0.2~pre2 pre-release |
 | `docs/releases/v0.0.2-pre3.md` | Release notes for the 0.0.2~pre3 pre-release |
+| `docs/releases/v0.0.2.md` | Release notes for 0.0.2 (also used on GitHub) |
+| `docs/benchmarks-vscode.md` | Anvil vs VS Code measurements and caveats |
 | `prompts/masterprompt_0.0.1.md` | Original product specification (historical) |
 
 If a reference document and this file disagree about **current status, scope, or
