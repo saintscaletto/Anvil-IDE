@@ -27,6 +27,10 @@ function statusLetter(status: string): string {
   }
 }
 
+function statusClass(letter: string): string {
+  return letter === "!" ? "conflict" : letter.toLowerCase();
+}
+
 function ChangeRow({
   change,
   letter,
@@ -50,7 +54,7 @@ function ChangeRow({
   return (
     <div className="scm-row">
       <button type="button" className="scm-row-main" onClick={onOpen} title={change.path}>
-        <span className={`scm-status scm-status-${letter.toLowerCase()}`}>{letter}</span>
+        <span className={`scm-status scm-status-${statusClass(letter)}`}>{letter}</span>
         <span className="scm-path">
           <span className="scm-name">{basename(change.path)}</span>
           {directory ? <span className="scm-dir">{directory}</span> : null}

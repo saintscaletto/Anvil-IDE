@@ -9,6 +9,7 @@
 #include <cstdlib>
 #include <filesystem>
 #include <thread>
+#include <set>
 #include <utility>
 
 #include "anvil/error.hpp"
@@ -77,7 +78,10 @@ std::vector<std::string> git_environment() {
     return env;
 }
 
-GitResult run_git(const Workspace& workspace, const std::vector<std::string>& arguments) {
+using GitSettings = std::vector<std::pair<std::string, std::string>>;
+
+GitResult run_git(const Workspace& workspace, const std::vector<std::string>& arguments,
+                  const GitSettings& extra_settings = {}) {
     if (!workspace.is_open()) {
         throw ApiError(ErrorCode::WorkspaceNotOpen, "No workspace is open");
     }
@@ -102,6 +106,10 @@ GitResult run_git(const Workspace& workspace, const std::vector<std::string>& ar
         {"color.ui", "false"},
     };
     for (const auto& [key, value] : settings) {
+        argv.push_back("-c");
+        argv.push_back(key + "=" + value);
+    }
+    for (const auto& [key, value] : extra_settings) {
         argv.push_back("-c");
         argv.push_back(key + "=" + value);
     }
@@ -161,6 +169,50 @@ GitResult run_git(const Workspace& workspace, const std::vector<std::string>& ar
              {"timedOut", result.timed_out},
              {"workspace", root}});
     return result;
+}
+
+// Repository attributes can attach clean/smudge/process filters to files.
+// Those are commands from repository configuration, so staging would execute
+// project-controlled code. Enumerate configured drivers and replace them with
+// a pass-through so `git add` cannot start them.
+GitSettings filter_overrides(const Workspace& workspace, bool* has_process_filter) {
+    GitSettings overrides;
+    if (has_process_filter != nullptr) *has_process_filter = false;
+    const GitResult listed = run_git(workspace, {"config", "--list"});
+    if (listed.exit_code != 0) return overrides;
+
+    std::set<std::string> drivers;
+    std::size_t start = 0;
+    while (start < listed.output.size()) {
+        const std::size_t end = listed.output.find('\n', start);
+        const std::string line = listed.output.substr(
+            start, end == std::string::npos ? std::string::npos : end - start);
+        start = end == std::string::npos ? listed.output.size() : end + 1;
+        const std::size_t equals = line.find('=');
+        if (equals == std::string::npos) continue;
+        const std::string key = strings::trim(line.substr(0, equals));
+        if (!strings::starts_with(key, "filter.")) continue;
+        const std::size_t last_dot = key.rfind('.');
+        if (last_dot == std::string::npos || last_dot <= 7) continue;
+        const std::string suffix = key.substr(last_dot + 1);
+        if (suffix != "clean" && suffix != "smudge" && suffix != "process") continue;
+        const std::string driver = key.substr(7, last_dot - 7);
+        if (driver.empty() || driver.size() > 128) continue;
+        if (driver.find('\0') != std::string::npos ||
+            driver.find('\n') != std::string::npos) {
+            continue;
+        }
+        if (suffix == "process" && !strings::trim(line.substr(equals + 1)).empty()) {
+            if (has_process_filter != nullptr) *has_process_filter = true;
+        }
+        drivers.insert(driver);
+    }
+    for (const auto& driver : drivers) {
+        overrides.emplace_back("filter." + driver + ".clean", "cat");
+        overrides.emplace_back("filter." + driver + ".smudge", "cat");
+        overrides.emplace_back("filter." + driver + ".required", "false");
+    }
+    return overrides;
 }
 
 void require_success(const GitResult& result, const char* action) {
@@ -306,7 +358,14 @@ void git_stage(const Workspace& workspace, const std::vector<std::string>& paths
     }
     std::vector<std::string> arguments{"add", "--"};
     for (const auto& path : paths) arguments.push_back(validate_git_path(path));
-    require_success(run_git(workspace, arguments), "add");
+    bool has_process_filter = false;
+    const GitSettings overrides = filter_overrides(workspace, &has_process_filter);
+    if (has_process_filter) {
+        throw ApiError(ErrorCode::PermissionDenied,
+                       "This repository defines a process filter; staging is blocked "
+                       "because it would execute repository-configured commands");
+    }
+    require_success(run_git(workspace, arguments, overrides), "add");
 }
 
 void git_unstage(const Workspace& workspace, const std::vector<std::string>& paths) {

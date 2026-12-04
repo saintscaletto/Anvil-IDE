@@ -1095,7 +1095,7 @@ kbd {
 }
 
 .scm-status-d,
-.scm-status-! {
+.scm-status-conflict {
   color: var(--error-text);
   background: var(--error-bg);
 }

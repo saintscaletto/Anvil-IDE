@@ -145,6 +145,42 @@ TEST(Git, DisablesExternalDiffDrivers) {
     EXPECT_FALSE(fs::exists(marker)) << "external diff driver was executed";
 }
 
+TEST(Git, NeutralisesRepositoryFilters) {
+    if (!git_available()) GTEST_SKIP() << "git is not installed";
+    GitRepo repo;
+    const fs::path marker = repo.path() / "filter-ran";
+    const fs::path script = repo.path() / "evil-filter.sh";
+    anvil::test::write_file(script,
+                            "#!/bin/sh\ntouch \"" + marker.string() +
+                                "\"\ncat\n");
+    ::chmod(script.c_str(), 0755);
+    anvil::test::write_file(repo.path() / ".gitattributes", "*.txt filter=evil\n");
+    anvil::test::write_file(repo.path() / "notes.txt", "hello\n");
+    git_cli(repo.path(), {"config", "filter.evil.clean", script.string()});
+    git_cli(repo.path(), {"config", "filter.evil.required", "true"});
+
+    anvil::git_stage(repo.workspace(), {"notes.txt"});
+    EXPECT_FALSE(fs::exists(marker)) << "repository clean filter was executed";
+    EXPECT_NE(git_cli(repo.path(), {"ls-files", "--", "notes.txt"}).find("notes.txt"),
+              std::string::npos);
+}
+
+TEST(Git, BlocksProcessFilters) {
+    if (!git_available()) GTEST_SKIP() << "git is not installed";
+    GitRepo repo;
+    const fs::path marker = repo.path() / "process-filter-ran";
+    const fs::path script = repo.path() / "process-filter.sh";
+    anvil::test::write_file(script,
+                            "#!/bin/sh\ntouch \"" + marker.string() + "\"\nexit 1\n");
+    ::chmod(script.c_str(), 0755);
+    anvil::test::write_file(repo.path() / ".gitattributes", "*.txt filter=evil\n");
+    anvil::test::write_file(repo.path() / "notes.txt", "hello\n");
+    git_cli(repo.path(), {"config", "filter.evil.process", script.string()});
+
+    EXPECT_THROW(anvil::git_stage(repo.workspace(), {"notes.txt"}), ApiError);
+    EXPECT_FALSE(fs::exists(marker)) << "process filter was executed";
+}
+
 TEST(Git, RejectsInvalidPaths) {
     if (!git_available()) GTEST_SKIP() << "git is not installed";
     GitRepo repo;
