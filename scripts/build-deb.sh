@@ -1,39 +1,77 @@
 #!/usr/bin/env bash
-# Build the Anvil Debian package, SBOM and a signed local APT repository.
-# The upstream version comes from core/include/anvil/version.hpp.
-# By default the package is final (0.0.2-1). Set ANVIL_PRERELEASE=pre4 to
-# produce 0.0.2~pre4-1, which apt sorts before the final package.
+# Build one Anvil Debian package for the Ubuntu release this userland is.
+#
+# Every supported release gets its own package, assembled inside that release,
+# so dpkg-shlibdeps records the dependency names that release really uses
+# (libgtk-3-0 on 20.04/22.04, libgtk-3-0t64 on 24.04+, libspdlog1 vs
+# libspdlog1.12-fmt9) and no binary needs a newer glibc than the target has.
+# `scripts/build-distro-matrix.sh` drives this once per release.
+#
+# Artifacts (per release, so four builds never overwrite each other):
+#   dist/<codename>/anvil_<version>_amd64.deb
+#   dist/<codename>/sbom.json
+#   dist/<codename>/apt/            signed local APT repository for that suite
+#   dist/<codename>/SHA256SUMS
+#
+# Set ANVIL_PRERELEASE=pre4 to produce 0.0.3~pre4-1, which apt sorts before
+# the final package.
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+# shellcheck source=scripts/lib/distro.sh
+. "$ROOT/scripts/lib/distro.sh"
+
 UPSTREAM="$("$ROOT/scripts/check-version.sh" --print)"
 PRE="${ANVIL_PRERELEASE:-}"
 VERSION="${UPSTREAM}${PRE:+~${PRE}}-1"
 ARCH="amd64"
-DIST="$ROOT/dist"
-STAGE="$ROOT/build/deb/root"
+
+SUITE="${ANVIL_SUITE:-}"
+if [ -z "$SUITE" ]; then
+    SUITE="$(anvil_resolve_suite)"
+fi
+if ! anvil_matrix_is_supported "$SUITE"; then
+    echo "error: unsupported suite '$SUITE'" >&2
+    exit 1
+fi
+
+# The package must be assembled in the userland it targets. Building a focal
+# package on 26.04 would record 26.04 dependencies and a 2.43 glibc floor.
+HOST_SUITE="$(anvil_host_codename || true)"
+if [ -n "$HOST_SUITE" ] && [ "$HOST_SUITE" != "$SUITE" ]; then
+    echo "error: ANVIL_SUITE=$SUITE but this userland is $HOST_SUITE." >&2
+    echo "Packages are built inside their target release; use scripts/build-distro-matrix.sh." >&2
+    exit 1
+fi
+
+DIST="$ROOT/dist/$SUITE"
+BUILD="${ANVIL_BUILD_DIR:-$ROOT/build/release}"
+STAGE="$ROOT/build/deb/$SUITE/root"
 DEB="$DIST/anvil_${VERSION}_${ARCH}.deb"
 REPO="$DIST/apt"
-GNUPG="$DIST/gnupg"
+GNUPG="$ROOT/dist/gnupg"
 
 mkdir -p "$DIST"
 
-echo "== version =="
+echo "== target =="
+anvil_release_label "$SUITE"
 echo "package version: $VERSION (upstream $UPSTREAM)"
+echo "webkit api: $(anvil_webkit_api "$SUITE")"
+echo "glibc floor: $(anvil_glibc_floor "$SUITE")"
 
 echo "== tests =="
-"$ROOT/scripts/test.sh"
+ANVIL_SUITE="$SUITE" "$ROOT/scripts/test.sh"
 
 echo "== release build =="
-"$ROOT/scripts/build.sh" release
+ANVIL_SUITE="$SUITE" ANVIL_BUILD_DIR="$BUILD" "$ROOT/scripts/build.sh" release
 
 echo "== stage =="
-"$ROOT/scripts/stage-deb.sh" "$STAGE"
+ANVIL_SUITE="$SUITE" ANVIL_BUILD_DIR="$BUILD" "$ROOT/scripts/stage-deb.sh" "$STAGE"
 "$ROOT/scripts/gen-sbom.py" "$STAGE" "$DIST/sbom.json"
 install -Dm644 "$DIST/sbom.json" "$STAGE/usr/share/doc/anvil/sbom.json"
 
 echo "== dependencies =="
-DEPWORK="$ROOT/build/deb/depwork"
+DEPWORK="$ROOT/build/deb/$SUITE/depwork"
 rm -rf "$DEPWORK"
 mkdir -p "$DEPWORK/debian"
 cat > "$DEPWORK/debian/control" <<'CONTROL'
@@ -50,8 +88,11 @@ DEPS="$(cd "$DEPWORK" && dpkg-shlibdeps -O \
     "$STAGE/usr/lib/anvil/anvil-core" 2>/dev/null |
     sed -n 's/^shlibs:Depends=//p')"
 if [ -z "$DEPS" ]; then
-    echo "warning: dpkg-shlibdeps produced no output; using the verified fallback set" >&2
-    DEPS="libc6, libstdc++6, libgcc-s1, libgtk-3-0t64, libwebkit2gtk-4.1-0, libjavascriptcoregtk-4.1-0, libglib2.0-0t64, libspdlog1.12-fmt9, libfmt9"
+    # A missing dependency list is a packaging bug, not something to paper
+    # over: apt would install a package whose libraries are not guaranteed.
+    echo "error: dpkg-shlibdeps produced no dependency list for $(anvil_release_label "$SUITE")." >&2
+    echo "Install dpkg-dev in the build userland; refusing to guess dependency names." >&2
+    exit 1
 fi
 INSTALLED_SIZE="$(du -sk "$STAGE/usr" | awk '{print $1}')"
 
@@ -77,16 +118,19 @@ Description: Fast, lightweight C++ IDE with a native core
  WebKitGTK view. Language servers run in a bubblewrap sandbox with
  seccomp, without network access and with a read-only workspace.
  .
- This 0.0.2 pre-release is experimental. Build, debug, terminal, Git write
- operations, plugins, and AI are scheduled for later phases.
+ This package is built for $(anvil_release_label "$SUITE") and depends on
+ that release's library names. Build, debug, terminal, plugins, and AI are
+ scheduled for later phases.
 CONTROL
 
 install -m755 "$ROOT/packaging/debian/postinst" "$STAGE/DEBIAN/postinst"
 install -m755 "$ROOT/packaging/debian/prerm" "$STAGE/DEBIAN/prerm"
 install -m755 "$ROOT/packaging/debian/postrm" "$STAGE/DEBIAN/postrm"
-cat > "$STAGE/DEBIAN/conffiles" <<'CONFFILES'
-/etc/apparmor.d/anvil-bwrap
-CONFFILES
+
+# The AppArmor profile is a conffile only where it is installed.
+if [ -f "$STAGE/etc/apparmor.d/anvil-bwrap" ]; then
+    printf '/etc/apparmor.d/anvil-bwrap\n' > "$STAGE/DEBIAN/conffiles"
+fi
 
 # Ensure metadata files were not accidentally made executable.
 chmod 0644 "$STAGE/usr/share/applications/anvil.desktop" \
@@ -99,25 +143,28 @@ dpkg-deb --build --root-owner-group "$STAGE" "$DEB"
 echo "== package =="
 dpkg-deb --info "$DEB"
 ls -lh "$DEB"
-sha256sum "$DEB" | tee "$DIST/SHA256SUMS"
 
-echo "== apt repository =="
-rm -rf "$REPO/dists" "$REPO/pool"
-mkdir -p "$REPO/pool/main/a/anvil" "$REPO/dists/noble/main/binary-amd64"
+echo "== glibc floor =="
+"$ROOT/scripts/check-glibc-symbols.sh" "$SUITE" \
+    "$STAGE/usr/bin/anvil" "$STAGE/usr/lib/anvil/anvil-core"
+
+echo "== apt repository ($SUITE) =="
+rm -rf "$REPO/pool" "$REPO/dists"
+mkdir -p "$REPO/pool/main/a/anvil" "$REPO/dists/$SUITE/main/binary-amd64"
 cp "$DEB" "$REPO/pool/main/a/anvil/"
 (
     cd "$REPO"
     dpkg-scanpackages --multiversion pool/main/a/anvil \
-        > dists/noble/main/binary-amd64/Packages
-    gzip -9 -kf dists/noble/main/binary-amd64/Packages
+        > "dists/$SUITE/main/binary-amd64/Packages"
+    gzip -9 -kf "dists/$SUITE/main/binary-amd64/Packages"
     apt-ftparchive \
         -o APT::FTPArchive::Release::Origin="Anvil" \
         -o APT::FTPArchive::Release::Label="Anvil IDE" \
-        -o APT::FTPArchive::Release::Suite="noble" \
-        -o APT::FTPArchive::Release::Codename="noble" \
+        -o APT::FTPArchive::Release::Suite="$SUITE" \
+        -o APT::FTPArchive::Release::Codename="$SUITE" \
         -o APT::FTPArchive::Release::Architectures="amd64" \
         -o APT::FTPArchive::Release::Components="main" \
-        release dists/noble > dists/noble/Release
+        release "dists/$SUITE" > "dists/$SUITE/Release"
 )
 
 mkdir -p "$GNUPG"
@@ -129,34 +176,38 @@ if ! GNUPGHOME="$GNUPG" gpg --batch --list-secret-keys --with-colons 2>/dev/null
 fi
 
 GNUPGHOME="$GNUPG" gpg --batch --yes --armor --detach-sign \
-    -o "$REPO/dists/noble/Release.gpg" "$REPO/dists/noble/Release"
+    -o "$REPO/dists/$SUITE/Release.gpg" "$REPO/dists/$SUITE/Release"
 GNUPGHOME="$GNUPG" gpg --batch --yes --clearsign \
-    -o "$REPO/dists/noble/InRelease" "$REPO/dists/noble/Release"
-GNUPGHOME="$GNUPG" gpg --armor --export \
-    "Anvil Test Signing Key" > "$DIST/anvil-test-key.asc"
-GNUPGHOME="$GNUPG" gpg --export > "$DIST/anvil-test-key.gpg"
+    -o "$REPO/dists/$SUITE/InRelease" "$REPO/dists/$SUITE/Release"
+if [ ! -f "$ROOT/dist/anvil-test-key.asc" ]; then
+    GNUPGHOME="$GNUPG" gpg --armor --export \
+        "Anvil Test Signing Key" > "$ROOT/dist/anvil-test-key.asc"
+    GNUPGHOME="$GNUPG" gpg --export > "$ROOT/dist/anvil-test-key.gpg"
+fi
 
 GNUPGHOME="$GNUPG" gpg --batch --verify \
-    "$REPO/dists/noble/Release.gpg" "$REPO/dists/noble/Release"
-GNUPGHOME="$GNUPG" gpg --batch --verify "$REPO/dists/noble/InRelease"
-gpgv --keyring "$DIST/anvil-test-key.gpg" \
-    "$REPO/dists/noble/Release.gpg" "$REPO/dists/noble/Release"
+    "$REPO/dists/$SUITE/Release.gpg" "$REPO/dists/$SUITE/Release"
+GNUPGHOME="$GNUPG" gpg --batch --verify "$REPO/dists/$SUITE/InRelease"
+gpgv --keyring "$ROOT/dist/anvil-test-key.gpg" \
+    "$REPO/dists/$SUITE/Release.gpg" "$REPO/dists/$SUITE/Release"
+
+(cd "$DIST" && sha256sum "anvil_${VERSION}_${ARCH}.deb" > SHA256SUMS)
 
 echo "== verify =="
-"$ROOT/scripts/verify-deb.sh" "$DEB"
+ANVIL_SUITE="$SUITE" "$ROOT/scripts/verify-deb.sh" "$DEB"
 
 cat <<SUMMARY
 
-Built:
+Built for $(anvil_release_label "$SUITE"):
   $DEB
   $DIST/sbom.json
   $REPO
-  $DIST/anvil-test-key.asc
+  $DIST/SHA256SUMS
 
 The repository signing key is a demonstration key and must not be used for
 public distribution. Debian signs repository metadata; individual .deb files
 are verified through the Release/Packages hashes.
 
-Install on Ubuntu 24.04:
-  sudo apt install ./dist/anvil_${VERSION}_${ARCH}.deb
+Install on $(anvil_release_label "$SUITE"):
+  sudo apt install ./dist/$SUITE/anvil_${VERSION}_${ARCH}.deb
 SUMMARY

@@ -1,0 +1,157 @@
+#!/usr/bin/env bash
+# Build an Ubuntu release userland without root, for machines and CI jobs that
+# have no container runtime.
+#
+# The rootfs is assembled from that release's own packages: apt resolves the
+# build dependency closure against the release's indexes, the .debs are
+# unpacked, and dpkg registers them inside a bubblewrap user namespace where
+# uid 0 maps to the calling user. Maintainer scripts therefore run with the
+# right paths, and dpkg-shlibdeps later sees the real library set of the
+# release instead of the host's.
+#
+# Sourced by scripts/build-distro-matrix.sh; not meant to be run directly.
+#
+# shellcheck shell=bash
+
+ANVIL_ROOTFS_MIRROR="${ANVIL_APT_MIRROR:-http://archive.ubuntu.com/ubuntu}"
+
+# Packages needed to configure, build, test, package, verify and smoke-test
+# Anvil for one release. Keep this list aligned with packaging/debian/control.
+anvil_rootfs_packages() {
+    local suite="$1"
+    local webkit
+    webkit="$(anvil_webkit_api "$suite")"
+    local compiler_pkgs=()
+    if [ "$suite" = focal ]; then
+        compiler_pkgs=(g++-10 gcc-10)
+    else
+        compiler_pkgs=(g++ gcc)
+    fi
+    cat <<EOF
+base-files base-passwd bash dash coreutils sed grep findutils tar gzip diffutils
+perl libc-bin dpkg apt libpam-runtime
+libc6 libgcc1 libstdc++6
+${compiler_pkgs[*]} binutils make cmake ninja-build pkg-config dpkg-dev
+libwebkit2gtk-${webkit}-dev libjavascriptcoregtk-${webkit}-dev libgtk-3-dev
+libfontconfig1-dev nlohmann-json3-dev libspdlog-dev libgtest-dev
+xvfb xauth fonts-dejavu-core bubblewrap libgl1-mesa-dri
+shared-mime-info desktop-file-utils appstream gnupg xz-utils ca-certificates
+EOF
+}
+
+_rootfs_apt() {
+    local work="$1"
+    shift
+    apt-get -c "$work/apt.conf" "$@"
+}
+
+# anvil_rootfs_prepare <suite> <rootfs-dir> <work-dir>
+anvil_rootfs_prepare() {
+    local suite="$1" root="$2" work="$3"
+    local version
+    version="$(anvil_release_version "$suite")"
+
+    if [ -f "$root/.anvil-rootfs-$suite" ]; then
+        echo "rootfs: reusing $root ($(anvil_release_label "$suite"))" >&2
+        return 0
+    fi
+
+    echo "rootfs: building $(anvil_release_label "$suite") in $root" >&2
+    rm -rf "$root" "$work"
+    mkdir -p "$work"/{lists,archives,state,etc,debs} "$root"/{var/lib/dpkg,var/log,tmp}
+
+    : > "$work/status"
+    cat > "$work/sources.list" <<EOF
+deb $ANVIL_ROOTFS_MIRROR $suite main universe
+deb $ANVIL_ROOTFS_MIRROR $suite-updates main universe
+deb $ANVIL_ROOTFS_MIRROR $suite-security main universe
+EOF
+    cat > "$work/apt.conf" <<EOF
+Dir::Etc::sourcelist "$work/sources.list";
+Dir::Etc::sourceparts "/dev/null";
+Dir::State "$work/state";
+Dir::State::Lists "$work/lists";
+Dir::State::status "$work/status";
+Dir::Cache "$work/cache";
+Dir::Cache::archives "$work/archives";
+APT::Get::List-Cleanup "0";
+APT::Architecture "amd64";
+APT::Architectures { "amd64"; };
+Acquire::Languages "none";
+EOF
+
+    _rootfs_apt "$work" update -qq
+    # shellcheck disable=SC2046
+    _rootfs_apt "$work" -y --download-only install $(anvil_rootfs_packages "$suite") >/dev/null
+    : > "$root/var/lib/dpkg/status"
+    cp "$work"/archives/*.deb "$work/debs/"
+
+    # Stage 1: extract file payloads so the rootfs can run dpkg at all.
+    local deb
+    for deb in "$work"/debs/*.deb; do
+        dpkg-deb -x "$deb" "$root"
+    done
+
+    # Ubuntu is a merged-/usr system; recreate that layout before dpkg records
+    # file lists, otherwise /usr/bin/true and friends are missing.
+    mkdir -p "$root/usr/bin" "$root/usr/sbin" "$root/usr/lib" "$root/usr/lib64"
+    local dir
+    for dir in bin sbin lib lib64; do
+        if [ -d "$root/$dir" ] && [ ! -L "$root/$dir" ]; then
+            cp -a "$root/$dir/." "$root/usr/$dir/"
+            rm -rf "$root/$dir"
+            ln -s "usr/$dir" "$root/$dir"
+        fi
+    done
+
+    # Stage 2: register the packages inside a user namespace. Pre-dependency
+    # ordering is not resolvable for a first unpack, so --force-depends is
+    # used and followed by configure passes; a build rootfs does not need
+    # services (systemd, dbus) to start, and those failures are expected.
+    bwrap --bind "$root" / --dev /dev --proc /proc --tmpfs /tmp \
+        --bind "$work/debs" /debs --unshare-all --uid 0 --gid 0 \
+        --setenv PATH /usr/sbin:/usr/bin:/sbin:/bin \
+        --setenv DEBIAN_FRONTEND noninteractive \
+        /bin/bash -c '
+            dpkg --unpack --force-depends /debs/*.deb >/debs/dpkg.log 2>&1 || true
+            dpkg --configure --force-depends -a >>/debs/dpkg-conf.log 2>&1 || true
+            dpkg --configure --force-depends -a >>/debs/dpkg-conf.log 2>&1 || true
+            mkdir -p /opt /usr/local/include
+            ldconfig
+        '
+
+    # Make the rootfs self-describing so apt can simulate an install there.
+    mkdir -p "$root/etc/apt" "$root/var/lib/apt/lists"
+    cp "$work/sources.list" "$root/etc/apt/sources.list"
+    cp "$work"/lists/*Packages "$root/var/lib/apt/lists/" 2>/dev/null || true
+    {
+        printf 'Dir::Etc::sourcelist "/etc/apt/sources.list";\n'
+        printf 'Dir::Etc::sourceparts "/dev/null";\n'
+        printf 'Dir::State::Lists "/var/lib/apt/lists";\n'
+        printf 'APT::Architecture "amd64";\n'
+        printf 'Acquire::Languages "none";\n'
+    } > "$root/etc/apt/apt.conf.d/99anvil-rootfs"
+
+    touch "$root/.anvil-rootfs-$suite"
+    echo "rootfs: ready at $root ($(du -sh "$root" | cut -f1))" >&2
+}
+
+# anvil_rootfs_run <rootfs-dir> <repo-dir> [--extra-mount host:guest]... -- <command...>
+anvil_rootfs_run() {
+    local root="$1" repo="$2"
+    shift 2
+    local mounts=()
+    while [ "$1" != "--" ]; do
+        mounts+=(--bind "$1" "$2")
+        shift 2
+    done
+    shift
+    bwrap --bind "$root" / --dev /dev --proc /proc --tmpfs /tmp \
+        --ro-bind "$repo" /src "${mounts[@]}" \
+        --unshare-all --uid 0 --gid 0 \
+        --setenv PATH /usr/sbin:/usr/bin:/sbin:/bin \
+        --setenv HOME /root \
+        --setenv LC_ALL C.UTF-8 \
+        --setenv DEBIAN_FRONTEND noninteractive \
+        --chdir /src "$@"
+}

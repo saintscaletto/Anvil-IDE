@@ -2,15 +2,24 @@
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+# shellcheck source=scripts/lib/distro.sh
+. "$ROOT/scripts/lib/distro.sh"
+
 DEB="${1:?usage: verify-deb.sh <package.deb>}"
 EXTRACT="$(mktemp -d /tmp/anvil-deb-XXXXXX)"
 trap 'rm -rf "$EXTRACT"' EXIT
+
+SUITE="${ANVIL_SUITE:-}"
+if [ -z "$SUITE" ]; then
+    SUITE="$(anvil_resolve_suite)"
+fi
 
 pass() { printf '  [ok] %s\n' "$1"; }
 warn() { printf '  [warn] %s\n' "$1"; }
 fail() { printf '  [FAIL] %s\n' "$1" >&2; exit 1; }
 
 echo "Verifying $DEB"
+echo "Target: $(anvil_release_label "$SUITE")"
 [ -f "$DEB" ] || fail "package missing"
 
 SIZE="$(stat -c%s "$DEB")"
@@ -40,12 +49,16 @@ dpkg-deb -x "$DEB" "$EXTRACT"
 [ -f "$EXTRACT/usr/share/icons/hicolor/256x256/apps/anvil.png" ] || fail "icon missing"
 [ -f "$EXTRACT/usr/share/doc/anvil/sbom.json" ] || fail "SBOM missing"
 [ -f "$EXTRACT/usr/share/doc/anvil/threat-model.md" ] || fail "threat model missing"
-[ -f "$EXTRACT/etc/apparmor.d/anvil-bwrap" ] || fail "bwrap AppArmor profile missing"
-grep -q 'userns,' "$EXTRACT/etc/apparmor.d/anvil-bwrap" || fail "AppArmor profile does not permit userns"
-if command -v apparmor_parser >/dev/null 2>&1; then
-    apparmor_parser -Q -T "$EXTRACT/etc/apparmor.d/anvil-bwrap" || fail "AppArmor profile syntax is invalid"
+if anvil_needs_userns_apparmor "$SUITE"; then
+    [ -f "$EXTRACT/etc/apparmor.d/anvil-bwrap" ] || fail "bwrap AppArmor profile missing"
+    grep -q 'userns,' "$EXTRACT/etc/apparmor.d/anvil-bwrap" || fail "AppArmor profile does not permit userns"
+    if command -v apparmor_parser >/dev/null 2>&1; then
+        apparmor_parser -Q -T "$EXTRACT/etc/apparmor.d/anvil-bwrap" || fail "AppArmor profile syntax is invalid"
+    fi
+elif [ -e "$EXTRACT/etc/apparmor.d/anvil-bwrap" ]; then
+    fail "bwrap AppArmor profile shipped on a release that does not need it"
 fi
-pass "package layout (including validated bwrap AppArmor profile)"
+pass "package layout (AppArmor profile $(anvil_needs_userns_apparmor "$SUITE" && echo included || echo not needed))"
 
 if dpkg-deb -c "$DEB" | grep -Eq '\.sysroot|/build/|/tmp/|anvil-test-key|/gnupg/'; then
     fail "package contains build/development artifacts"
@@ -110,13 +123,34 @@ for binary in "$EXTRACT/usr/bin/anvil" "$EXTRACT/usr/lib/anvil/anvil-core"; do
 done
 pass "no RPATH and all shared libraries resolve"
 
-if [ -d "$ROOT/dist/apt/dists/noble" ]; then
+"$ROOT/scripts/check-glibc-symbols.sh" "$SUITE" \
+    "$EXTRACT/usr/bin/anvil" "$EXTRACT/usr/lib/anvil/anvil-core" >/dev/null ||
+    fail "binary requires a glibc newer than $(anvil_release_label "$SUITE")"
+pass "glibc symbol floor within $(anvil_glibc_floor "$SUITE")"
+
+DEPENDS="$(dpkg-deb -f "$DEB" Depends)"
+if anvil_needs_userns_apparmor "$SUITE"; then
+    echo "$DEPENDS" | grep -Eq 'libgtk-3-0t64' || warn "libgtk-3-0t64 not in Depends on $(anvil_release_label "$SUITE")"
+else
+    echo "$DEPENDS" | grep -Eq 'libgtk-3-0([^t]|$)' || warn "libgtk-3-0 not in Depends on $(anvil_release_label "$SUITE")"
+fi
+case "$SUITE" in
+    focal|jammy)
+        if echo "$DEPENDS" | grep -q 't64'; then
+            fail "time64 dependency names cannot resolve on $(anvil_release_label "$SUITE")"
+        fi
+        ;;
+esac
+pass "dependency names match the target release"
+
+APT_DIST="$ROOT/dist/$SUITE/apt/dists/$SUITE"
+if [ -d "$APT_DIST" ]; then
     gpgv --keyring "$ROOT/dist/anvil-test-key.gpg" \
-        "$ROOT/dist/apt/dists/noble/Release.gpg" \
-        "$ROOT/dist/apt/dists/noble/Release" >/dev/null 2>&1 || fail "APT Release signature invalid"
+        "$APT_DIST/Release.gpg" \
+        "$APT_DIST/Release" >/dev/null 2>&1 || fail "APT Release signature invalid"
     HASH="$(sha256sum "$DEB" | awk '{print $1}')"
-    grep -q "$HASH" "$ROOT/dist/apt/dists/noble/main/binary-amd64/Packages" || fail "APT Packages hash mismatch"
-    pass "APT repository signature and package hash"
+    grep -q "$HASH" "$APT_DIST/main/binary-amd64/Packages" || fail "APT Packages hash mismatch"
+    pass "APT repository signature and package hash ($SUITE)"
 fi
 
 if command -v lintian >/dev/null 2>&1; then

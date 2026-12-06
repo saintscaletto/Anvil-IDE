@@ -1,9 +1,22 @@
 #!/usr/bin/env bash
+# Stage the installable tree for one Ubuntu release.
+#
+# Usage: stage-deb.sh <target-root>
+# Environment: ANVIL_SUITE (codename) selects the release the package is for;
+#              ANVIL_BUILD_DIR points at the build tree that was produced there.
 set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+# shellcheck source=scripts/lib/distro.sh
+. "$ROOT/scripts/lib/distro.sh"
+
 TARGET="${1:?usage: stage-deb.sh <target-root>}"
-BUILD="$ROOT/build/release"
+BUILD="${ANVIL_BUILD_DIR:-$ROOT/build/release}"
 UI="$ROOT/apps/desktop/dist"
+
+SUITE="${ANVIL_SUITE:-}"
+if [ -z "$SUITE" ]; then
+    SUITE="$(anvil_resolve_suite)"
+fi
 
 if [ ! -x "$BUILD/shell/anvil" ] || [ ! -x "$BUILD/core/anvil-core" ]; then
     echo "error: release binaries are missing; run scripts/build.sh release" >&2
@@ -23,8 +36,7 @@ install -d "$TARGET/usr/bin" \
            "$TARGET/usr/share/icons/hicolor/256x256/apps" \
            "$TARGET/usr/share/icons/hicolor/512x512/apps" \
            "$TARGET/usr/share/icons/hicolor/scalable/apps" \
-           "$TARGET/usr/share/doc/anvil/adr" \
-           "$TARGET/etc/apparmor.d"
+           "$TARGET/usr/share/doc/anvil/adr"
 
 install -Dm755 "$BUILD/shell/anvil" "$TARGET/usr/bin/anvil"
 install -Dm755 "$BUILD/core/anvil-core" "$TARGET/usr/lib/anvil/anvil-core"
@@ -38,7 +50,17 @@ install -Dm644 "$ROOT/assets/anvil-512.png" "$TARGET/usr/share/icons/hicolor/512
 install -Dm644 "$ROOT/assets/anvil.svg" "$TARGET/usr/share/icons/hicolor/scalable/apps/anvil.svg"
 install -Dm644 "$ROOT/packaging/debian/anvil.desktop" "$TARGET/usr/share/applications/anvil.desktop"
 install -Dm644 "$ROOT/packaging/debian/anvil.metainfo.xml" "$TARGET/usr/share/metainfo/dev.anvil.Anvil.metainfo.xml"
-install -Dm644 "$ROOT/packaging/debian/anvil-bwrap.apparmor" "$TARGET/etc/apparmor.d/anvil-bwrap"
+
+# The bwrap AppArmor profile only matters where unprivileged user namespaces
+# are restricted (Ubuntu 23.10+). Shipping it on 20.04/22.04 would install a
+# conffile that no kernel policy loads, so it is staged conditionally.
+if anvil_needs_userns_apparmor "$SUITE"; then
+    install -d "$TARGET/etc/apparmor.d"
+    install -Dm644 "$ROOT/packaging/debian/anvil-bwrap.apparmor" "$TARGET/etc/apparmor.d/anvil-bwrap"
+    echo "apparmor: bwrap userns profile included ($(anvil_release_label "$SUITE"))"
+else
+    echo "apparmor: bwrap userns profile not needed on $(anvil_release_label "$SUITE")"
+fi
 
 install -Dm644 "$ROOT/packaging/debian/copyright" "$TARGET/usr/share/doc/anvil/copyright"
 install -Dm644 "$ROOT/LICENSE" "$TARGET/usr/share/doc/anvil/LICENSE"
@@ -56,4 +78,4 @@ if [ -f "$ROOT/dist/sbom.json" ]; then
     install -Dm644 "$ROOT/dist/sbom.json" "$TARGET/usr/share/doc/anvil/sbom.json"
 fi
 
-echo "staged package tree at $TARGET"
+echo "staged $(anvil_release_label "$SUITE") package tree at $TARGET"

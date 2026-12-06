@@ -1,9 +1,48 @@
 #!/usr/bin/env bash
+# Build Anvil for the Ubuntu release this userland belongs to.
+#
+# The native binaries are linked against the target release's libc and
+# WebKitGTK, so this script must run inside that release: an Ubuntu 24.04 host
+# produces a 24.04 binary, and `scripts/build-distro-matrix.sh` is what runs it
+# once per release. The UI bundle is platform-independent JavaScript and is
+# built once with `ANVIL_SKIP_UI=1` skipping it for subsequent releases.
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+# shellcheck source=scripts/lib/distro.sh
+. "$ROOT/scripts/lib/distro.sh"
+
 MODE="${1:-release}"
-BUILD_DIR="$ROOT/build/$MODE"
+BUILD_DIR="${ANVIL_BUILD_DIR:-$ROOT/build/$MODE}"
+
+SUITE="${ANVIL_SUITE:-}"
+if [ -z "$SUITE" ]; then
+    if ! SUITE="$(anvil_host_codename)"; then
+        echo "error: this is not a supported Ubuntu release." >&2
+        echo "Build inside one of: ${ANVIL_MATRIX_CODENAMES[*]}, or run scripts/build-distro-matrix.sh." >&2
+        exit 1
+    fi
+fi
+if ! anvil_matrix_is_supported "$SUITE"; then
+    echo "error: ANVIL_SUITE=$SUITE is not in the supported matrix (${ANVIL_MATRIX_CODENAMES[*]})" >&2
+    exit 1
+fi
+
+WEBKIT="$(anvil_webkit_api "$SUITE")"
+case "$SUITE" in
+    focal)
+        # Ubuntu 20.04 ships no C++20 compiler by default and its libstdc++ is
+        # older than what the language needs, so the package carries the
+        # runtime statically instead of demanding a newer libstdc++6.
+        : "${CC:=gcc-10}"
+        : "${CXX:=g++-10}"
+        STATIC_LIBSTDCXX=ON
+        ;;
+    *)
+        STATIC_LIBSTDCXX=OFF
+        ;;
+esac
+export CC CXX
 
 if [ -f "$ROOT/.sysroot/env.sh" ]; then
     # shellcheck disable=SC1091
@@ -13,8 +52,8 @@ elif [ -d "$ROOT/.sysroot/root/usr/lib/x86_64-linux-gnu/pkgconfig" ]; then
     export LD_LIBRARY_PATH="$ROOT/.sysroot/root/usr/lib/x86_64-linux-gnu:${LD_LIBRARY_PATH:-}"
 fi
 
-if ! pkg-config --exists webkit2gtk-4.1; then
-    echo "error: webkit2gtk-4.1 development files are missing." >&2
+if ! pkg-config --exists "webkit2gtk-$WEBKIT"; then
+    echo "error: webkit2gtk-$WEBKIT development files are missing on $(anvil_release_label "$SUITE")." >&2
     echo "Install packaging/debian/control Build-Depends, or run scripts/setup-sysroot.sh." >&2
     exit 1
 fi
@@ -31,19 +70,26 @@ else
     LTO=ON
 fi
 
+echo "== target: $(anvil_release_label "$SUITE"), WebKitGTK $WEBKIT, compiler $CXX =="
+
 cmake -S "$ROOT" -B "$BUILD_DIR" -G Ninja \
     -DCMAKE_BUILD_TYPE="$CMAKE_BUILD_TYPE" \
     -DANVIL_BUILD_SHELL=ON \
     -DANVIL_BUILD_TESTS="$TESTS" \
     -DANVIL_DEV_MODE="$DEV_MODE" \
-    -DANVIL_LTO="$LTO"
+    -DANVIL_LTO="$LTO" \
+    -DANVIL_WEBKIT="$WEBKIT" \
+    -DANVIL_STATIC_LIBSTDCXX="$STATIC_LIBSTDCXX"
 cmake --build "$BUILD_DIR" -j "$(nproc)"
 
-if [ ! -d "$ROOT/apps/desktop/node_modules" ]; then
-    (cd "$ROOT/apps/desktop" && npm ci --no-audit --no-fund)
+if [ "${ANVIL_SKIP_UI:-0}" != "1" ]; then
+    if [ ! -d "$ROOT/apps/desktop/node_modules" ]; then
+        (cd "$ROOT/apps/desktop" && npm ci --no-audit --no-fund)
+    fi
+    (cd "$ROOT/apps/desktop" && npm run build)
 fi
-(cd "$ROOT/apps/desktop" && npm run build)
 
+echo "suite: $SUITE"
 echo "core:  $BUILD_DIR/core/anvil-core"
 echo "shell: $BUILD_DIR/shell/anvil"
 echo "ui:    $ROOT/apps/desktop/dist"

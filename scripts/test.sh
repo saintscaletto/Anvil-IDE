@@ -1,7 +1,26 @@
 #!/usr/bin/env bash
+# Run the C++ test suite in this userland.
+#
+# The suite is compiler- and library-version sensitive: CI runs it once per
+# supported Ubuntu release, and scripts/build-distro-matrix.sh runs it inside
+# each release rootfs. On 20.04 that means g++-10, because the default GCC 9
+# has no C++20 threading primitives.
 set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-BUILD_DIR="$ROOT/build/tests"
+# shellcheck source=scripts/lib/distro.sh
+. "$ROOT/scripts/lib/distro.sh"
+
+BUILD_DIR="${ANVIL_TEST_BUILD_DIR:-$ROOT/build/tests}"
+
+SUITE="${ANVIL_SUITE:-}"
+if [ -z "$SUITE" ]; then
+    SUITE="$(anvil_host_codename || true)"
+fi
+if [ "$SUITE" = "focal" ]; then
+    : "${CC:=gcc-10}"
+    : "${CXX:=g++-10}"
+    export CC CXX
+fi
 
 "$ROOT/scripts/check-version.sh"
 cmake -S "$ROOT" -B "$BUILD_DIR" -G Ninja \
