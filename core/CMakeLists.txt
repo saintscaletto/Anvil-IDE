@@ -1,5 +1,9 @@
-find_package(nlohmann_json 3.11 REQUIRED)
-find_package(spdlog 1.12 REQUIRED)
+# The version floors below are the oldest those packages ship in the
+# supported matrix: Ubuntu 20.04 has nlohmann_json 3.7.3, spdlog 1.5.0 and
+# GTest 1.10. The API used by this tree (json::contains/value/at, rotating and
+# stderr sinks, spdlog::flush_every) exists in all of them.
+find_package(nlohmann_json 3.7 REQUIRED)
+find_package(spdlog 1.5 REQUIRED)
 find_package(Threads REQUIRED)
 
 add_library(anvil_core_lib STATIC

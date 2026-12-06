@@ -1,4 +1,4 @@
-cmake_minimum_required(VERSION 3.20)
+cmake_minimum_required(VERSION 3.16)
 
 # core/include/anvil/version.hpp is the single source of truth for the
 # version. CMake, the shell, the Debian metadata and the SBOM all derive from
@@ -26,6 +26,16 @@ option(ANVIL_BUILD_TESTS "Build the test suite" ON)
 option(ANVIL_DEV_MODE "Allow explicit unsafe development fallbacks" OFF)
 option(ANVIL_WERROR "Treat warnings as errors" ON)
 option(ANVIL_LTO "Enable link-time optimisation in release builds" ON)
+option(ANVIL_STATIC_LIBSTDCXX "Link libstdc++ and libgcc statically" OFF)
+
+# _FORTIFY_SOURCE=3 needs a compiler and a libc that understand it
+# (GCC 12+, glibc 2.35+). Older toolchains still get level 2, which is what
+# their headers implement anyway; silently claiming level 3 would be wrong.
+set(ANVIL_FORTIFY_LEVEL 2)
+if(CMAKE_CXX_COMPILER_ID STREQUAL "GNU" AND
+   CMAKE_CXX_COMPILER_VERSION VERSION_GREATER_EQUAL 12)
+    set(ANVIL_FORTIFY_LEVEL 3)
+endif()
 
 if(NOT CMAKE_BUILD_TYPE)
     set(CMAKE_BUILD_TYPE Release CACHE STRING "Build type" FORCE)
@@ -35,7 +45,7 @@ add_library(anvil_hardening INTERFACE)
 target_compile_options(anvil_hardening INTERFACE
     -Wall -Wextra -Wpedantic -Wshadow -Wnon-virtual-dtor
     -fstack-protector-strong
-    $<$<CONFIG:Release,RelWithDebInfo>:-D_FORTIFY_SOURCE=3>
+    $<$<OR:$<CONFIG:Release>,$<CONFIG:RelWithDebInfo>>:-D_FORTIFY_SOURCE=${ANVIL_FORTIFY_LEVEL}>
 )
 if(ANVIL_WERROR)
     target_compile_options(anvil_hardening INTERFACE -Werror)
@@ -47,6 +57,10 @@ target_link_options(anvil_hardening INTERFACE
     -Wl,-z,now
     -Wl,-z,noexecstack
 )
+
+if(ANVIL_STATIC_LIBSTDCXX)
+    target_link_options(anvil_hardening INTERFACE -static-libstdc++ -static-libgcc)
+endif()
 
 if(ANVIL_DEV_MODE)
     add_compile_definitions(ANVIL_DEV_MODE=1)

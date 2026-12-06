@@ -299,9 +299,16 @@ void send_js_event(ShellApp* app, const std::string& method, Json params) {
 
 void evaluate_js(ShellApp* app, const std::string& script) {
     if (app->web_view == nullptr) return;
+#if defined(ANVIL_WEBKIT_HAS_EVALUATE_JAVASCRIPT)
     webkit_web_view_evaluate_javascript(app->web_view, script.c_str(),
                                         static_cast<gssize>(script.size()), nullptr, nullptr,
                                         nullptr, nullptr, nullptr);
+#else
+    // WebKitGTK before 2.40 (Ubuntu 20.04 and 22.04) has no
+    // webkit_web_view_evaluate_javascript(); the run_javascript entry point
+    // executes in the main world with the same semantics this bridge needs.
+    webkit_web_view_run_javascript(app->web_view, script.c_str(), nullptr, nullptr, nullptr);
+#endif
 }
 
 void flush_js_queue(ShellApp* app) {

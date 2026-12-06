@@ -1,5 +1,13 @@
-find_package(GTest 1.14 REQUIRED)
+# CMake 3.16 (Ubuntu 20.04) only knows the legacy GTest::GTest / GTest::Main
+# imported names; GTest::gtest_main appears in CMake 3.20. Resolve whichever
+# the running CMake provides so one tree configures everywhere.
+find_package(GTest REQUIRED)
 include(GoogleTest)
+if(TARGET GTest::gtest_main)
+    set(ANVIL_GTEST_MAIN GTest::gtest_main)
+else()
+    set(ANVIL_GTEST_MAIN GTest::Main)
+endif()
 
 add_executable(anvil_fake_lsp fake_lsp_server.cpp)
 target_link_libraries(anvil_fake_lsp PRIVATE anvil_core_lib)
@@ -23,7 +31,7 @@ add_executable(anvil_core_tests
     test_workspace.cpp
     test_watcher.cpp
 )
-target_link_libraries(anvil_core_tests PRIVATE anvil_core_lib GTest::gtest_main)
+target_link_libraries(anvil_core_tests PRIVATE anvil_core_lib ${ANVIL_GTEST_MAIN})
 target_compile_definitions(anvil_core_tests PRIVATE
     ANVIL_FAKE_LSP_PATH="$<TARGET_FILE:anvil_fake_lsp>"
     ANVIL_CORE_PATH="$<TARGET_FILE:anvil-core>"

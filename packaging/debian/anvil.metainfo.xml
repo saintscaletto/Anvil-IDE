@@ -18,7 +18,7 @@
       content.
     </p>
     <p>
-      This 0.0.2 release is experimental. Build integration, debugging, an
+      This 0.0.3 release is experimental. Build integration, debugging, an
       integrated terminal, plugins, and AI are scheduled for later phases.
     </p>
   </description>
@@ -33,6 +33,11 @@
   </categories>
   <icon type="stock">anvil</icon>
   <releases>
+    <release version="0.0.3" date="2026-12-06" type="stable">
+      <description>
+        <p>One package per Ubuntu LTS release: 20.04, 22.04, 24.04, and 26.04, built from the oldest supported release.</p>
+      </description>
+    </release>
     <release version="0.0.2" date="2026-12-04" type="stable">
       <description>
         <p>Russian and English UI, six themes, font selection, automatic include resolution, and a Git panel.</p>

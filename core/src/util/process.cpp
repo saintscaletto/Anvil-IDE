@@ -27,6 +27,30 @@ void close_fd(int& fd) {
     }
 }
 
+// close_range(2) exists in glibc 2.34+ headers and on Linux 5.9+. Ubuntu
+// 20.04 ships glibc 2.31 and commonly runs the 5.4 kernel, so the syscall
+// number is spelled out and an ENOSYS result falls back to closing each
+// descriptor. Number 436 is the x86_64 and generic (aarch64) assignment.
+#if defined(__linux__) && defined(__x86_64__) && !defined(SYS_close_range)
+#define ANVIL_SYS_CLOSE_RANGE 436
+#elif defined(__linux__) && defined(__aarch64__) && !defined(SYS_close_range)
+#define ANVIL_SYS_CLOSE_RANGE 436
+#endif
+
+void close_descriptors_from(unsigned int first) {
+#if defined(ANVIL_SYS_CLOSE_RANGE)
+    if (::syscall(ANVIL_SYS_CLOSE_RANGE, first, ~0U, 0U) == 0) return;
+#endif
+#if defined(SYS_close_range)
+    if (::syscall(SYS_close_range, first, ~0U, 0U) == 0) return;
+#endif
+    const long limit = ::sysconf(_SC_OPEN_MAX);
+    const long last = limit > 0 ? limit : 1024;
+    for (long fd = static_cast<long>(first); fd < last; ++fd) {
+        ::close(static_cast<int>(fd));
+    }
+}
+
 std::vector<char*> to_argv(const std::vector<std::string>& values) {
     std::vector<char*> result;
     result.reserve(values.size() + 1);
@@ -179,9 +203,9 @@ std::optional<ChildProcess> ChildProcess::spawn(const SpawnRequest& request,
         // Close every descriptor except the standard three and the optional
         // inherited fd at 3.
         if (request.inherited_fd >= 0) {
-            ::syscall(SYS_close_range, 4U, ~0U, 0U);
+            close_descriptors_from(4U);
         } else {
-            ::syscall(SYS_close_range, 3U, ~0U, 0U);
+            close_descriptors_from(3U);
         }
 
         if (!request.cwd.empty() && ::chdir(request.cwd.c_str()) != 0) _exit(127);
