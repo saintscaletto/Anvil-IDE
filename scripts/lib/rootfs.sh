@@ -15,6 +15,27 @@
 
 ANVIL_ROOTFS_MIRROR="${ANVIL_APT_MIRROR:-http://archive.ubuntu.com/ubuntu}"
 
+# Validate the mirror before it reaches a sources.list line: a space or a
+# newline would append a second, unvalidated repository entry.
+anvil_rootfs_validate_mirror() {
+    # Reject whitespace first: grep matches per line, so a value with an
+    # embedded newline would be accepted on its first line alone and inject a
+    # second sources.list entry.
+    case "$ANVIL_ROOTFS_MIRROR" in
+        *[[:space:]]*|'')
+            printf 'error: ANVIL_APT_MIRROR must be a single http(s) URL without whitespace\n' >&2
+            return 1
+            ;;
+    esac
+    if ! printf '%s' "$ANVIL_ROOTFS_MIRROR" |
+        grep -Eq '^https?://[A-Za-z0-9._~:/@%+-]+$'; then
+        printf 'error: ANVIL_APT_MIRROR is not a plain http(s) URL: %s\n' \
+            "$ANVIL_ROOTFS_MIRROR" >&2
+        return 1
+    fi
+    return 0
+}
+
 # Packages needed to configure, build, test, package, verify and smoke-test
 # Anvil for one release. Keep this list aligned with packaging/debian/control.
 anvil_rootfs_packages() {
@@ -36,7 +57,7 @@ libwebkit2gtk-${webkit}-dev libjavascriptcoregtk-${webkit}-dev libgtk-3-dev
 libfontconfig1-dev nlohmann-json3-dev libspdlog-dev libgtest-dev
 xvfb xauth fonts-dejavu-core bubblewrap libgl1-mesa-dri
 shared-mime-info desktop-file-utils appstream python3 gnupg gpgv xz-utils
-ca-certificates git
+ca-certificates git apparmor
 EOF
 }
 
@@ -50,6 +71,7 @@ _rootfs_apt() {
 anvil_rootfs_prepare() {
     local suite="$1" root="$2" work="$3"
     local version
+    anvil_rootfs_validate_mirror || return 1
     version="$(anvil_release_version "$suite")"
 
     if [ -f "$root/.anvil-rootfs-$suite" ]; then
@@ -166,14 +188,20 @@ anvil_rootfs_run() {
         shift 2
     done
     shift
-    # The repository is bound read-write: build trees and dist/ live inside it
-    # and are gitignored, exactly as in the container driver.
+    # The repository is read-only inside the sandbox. Only the two directories
+    # a build actually writes to are mounted read-write, so a compromised or
+    # buggy step inside the namespace cannot rewrite sources, .git, or the
+    # signing key under dist/gnupg through the /src bind.
+    mkdir -p "$repo/build" "$repo/dist"
     # --clearenv matters: the caller's LANGUAGE/LC_*/LANG leak into the
     # namespace and make apt, dpkg and gettext print translated output, which
     # any script that parses their text (apt-cache policy, for one) then
     # silently fails to understand.
     bwrap --bind "$root" / --dev /dev --proc /proc --tmpfs /tmp \
-        --bind "$repo" /src "${mounts[@]}" \
+        --ro-bind "$repo" /src \
+        --bind "$repo/build" /src/build \
+        --bind "$repo/dist" /src/dist \
+        "${mounts[@]}" \
         --unshare-all --uid 0 --gid 0 --clearenv \
         --setenv PATH /usr/sbin:/usr/bin:/sbin:/bin \
         --setenv HOME /root \

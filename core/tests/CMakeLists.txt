@@ -20,6 +20,7 @@ add_executable(anvil_core_tests
     test_line_reader.cpp
     test_lsp_client.cpp
     test_lsp_transport.cpp
+    test_process.cpp
     test_recent.cpp
     test_redact.cpp
     test_sandbox.cpp

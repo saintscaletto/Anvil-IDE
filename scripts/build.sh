@@ -78,8 +78,31 @@ fi
 echo "== target: $(anvil_release_label "$SUITE"), WebKitGTK $WEBKIT, compiler $COMPILER_LABEL =="
 
 # ANVIL_EXTRA_CMAKE_ARGS carries caller-specific switches (the tar.gz fallback
-# compiles spdlog in). It is word-split on purpose: it holds -D flags only.
-# shellcheck disable=SC2086
+# compiles spdlog in). It is word-split on purpose, so every token is validated
+# before it reaches cmake: only -D flags are accepted, and flags that could
+# silently remove hardening are refused.
+EXTRA_CMAKE_ARGS=()
+if [ -n "${ANVIL_EXTRA_CMAKE_ARGS:-}" ]; then
+    for token in $ANVIL_EXTRA_CMAKE_ARGS; do
+        case "$token" in
+            -D*) ;;
+            *)
+                echo "error: ANVIL_EXTRA_CMAKE_ARGS may only contain -D flags, got '$token'" >&2
+                exit 1
+                ;;
+        esac
+        case "$token" in
+            -DCMAKE_C_FLAGS*|-DCMAKE_CXX_FLAGS*|-DCMAKE_EXE_LINKER_FLAGS*|\
+            -DCMAKE_SHARED_LINKER_FLAGS*|-DCMAKE_BUILD_TYPE*|-DANVIL_WERROR=OFF)
+                echo "error: ANVIL_EXTRA_CMAKE_ARGS must not override '$token';" >&2
+                echo "hardening and warning policy are not caller-tunable." >&2
+                exit 1
+                ;;
+        esac
+        EXTRA_CMAKE_ARGS+=("$token")
+    done
+fi
+
 cmake -S "$ROOT" -B "$BUILD_DIR" -G Ninja \
     -DCMAKE_BUILD_TYPE="$CMAKE_BUILD_TYPE" \
     -DANVIL_BUILD_SHELL=ON \
@@ -88,7 +111,7 @@ cmake -S "$ROOT" -B "$BUILD_DIR" -G Ninja \
     -DANVIL_LTO="$LTO" \
     -DANVIL_WEBKIT="$WEBKIT" \
     -DANVIL_STATIC_LIBSTDCXX="$STATIC_LIBSTDCXX" \
-    ${ANVIL_EXTRA_CMAKE_ARGS:-}
+    "${EXTRA_CMAKE_ARGS[@]}"
 cmake --build "$BUILD_DIR" -j "$(nproc)"
 
 if [ "${ANVIL_SKIP_UI:-0}" != "1" ]; then

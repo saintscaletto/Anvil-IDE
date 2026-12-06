@@ -698,17 +698,6 @@ void handle_shell_message(ShellApp* app, const Json& message) {
     const Json id = message.value("id", Json());
     const Json params = message.value("params", Json::object());
 
-    // The first message from the page proves the bundle has run and installed
-    // window.__anvilReceive, so anything queued can be delivered now. Gating on
-    // this rather than on WEBKIT_LOAD_FINISHED avoids two failures: events
-    // flushed before the module has executed (blank window on older WebKitGTK)
-    // and a deadlock if delivery waited for shell/ready, which the UI only
-    // sends after it has heard from the core.
-    if (!app->js_ready) {
-        app->js_ready = true;
-        flush_js_queue(app);
-    }
-
     if (method == "shell/ready" && type == "notification") {
         handle_ready(app, params);
         return;
@@ -777,6 +766,19 @@ void handle_shell_message(ShellApp* app, const Json& message) {
 }
 
 void forward_to_core(ShellApp* app, const Json& message) {
+    // Every message from the page passes through here, and the first one proves
+    // the bundle has run and installed window.__anvilReceive. Releasing the
+    // queue at this single choke point avoids two failures: flushing on
+    // WEBKIT_LOAD_FINISHED, which can precede the module and leaves a blank
+    // window on older WebKitGTK; and waiting for shell/ready, which the UI only
+    // sends after it has heard from the core. The first message is normally a
+    // core request (system/info), not a shell/* one, so the trigger cannot live
+    // in handle_shell_message.
+    if (!app->js_ready) {
+        app->js_ready = true;
+        flush_js_queue(app);
+    }
+
     const std::string type = message.value("type", "");
     const std::string method = message.value("method", "");
     const Json params = message.value("params", Json::object());

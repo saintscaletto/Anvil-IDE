@@ -22,6 +22,7 @@
 #   ANVIL_JOBS          reserved; builds run sequentially today
 #   ANVIL_APT_MIRROR    mirror for the rootfs driver
 #   ANVIL_SKIP_SMOKE=1  skip the install/GUI smoke test (not recommended)
+#   ANVIL_SKIP_E2E=1    skip the shell workspace-allowlist test (not recommended)
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -149,6 +150,10 @@ container_build() {
             if [ \"\${ANVIL_SKIP_SMOKE:-0}\" != 1 ]; then
                 scripts/smoke-deb.sh dist/$suite/anvil_*.deb --suite $suite 2>&1 | tee -a build/matrix/logs/$suite.log
             fi
+            if [ \"\${ANVIL_SKIP_E2E:-0}\" != 1 ]; then
+                export ANVIL_DEV_BUILD_DIR=/src/build/matrix/$suite/dev
+                scripts/test-e2e.sh 2>&1 | tee -a build/matrix/logs/$suite.log
+            fi
         "
 }
 
@@ -172,6 +177,10 @@ rootfs_build() {
         scripts/build-deb.sh 2>&1 | tee build/matrix/logs/$suite.log
         if [ \"\${ANVIL_SKIP_SMOKE:-0}\" != 1 ]; then
             scripts/smoke-deb.sh dist/$suite/anvil_*.deb --suite $suite 2>&1 | tee -a build/matrix/logs/$suite.log
+        fi
+        if [ \"\${ANVIL_SKIP_E2E:-0}\" != 1 ]; then
+            export ANVIL_DEV_BUILD_DIR=/src/build/matrix/$suite/dev
+            scripts/test-e2e.sh 2>&1 | tee -a build/matrix/logs/$suite.log
         fi
     "
 }

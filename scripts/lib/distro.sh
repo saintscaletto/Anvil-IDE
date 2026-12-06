@@ -83,15 +83,35 @@ anvil_needs_userns_apparmor() {
 
 # The release this machine is, resolved through /etc/os-release. Returns 1 and
 # prints nothing on anything outside the supported matrix.
+# Reads /etc/os-release by parsing key=value lines instead of sourcing it.
+# Sourcing would execute whatever the file contains under this process's
+# identity; the file is root-owned system data, but a build script has no
+# reason to interpret it as shell code.
+anvil_os_release_value() {
+    local key="$1" file="${2:-/etc/os-release}" line value
+    [ -r "$file" ] || return 1
+    while IFS= read -r line; do
+        case "$line" in
+            "$key="*) value="${line#*=}" ;;
+            *) continue ;;
+        esac
+        value="${value%$'\r'}"
+        case "$value" in
+            \"*\") value="${value#\"}"; value="${value%\"}" ;;
+            \'*\') value="${value#\'}"; value="${value%\'}" ;;
+        esac
+        printf '%s\n' "$value"
+        return 0
+    done < "$file"
+    return 1
+}
+
 anvil_host_codename() {
-    local id="" version="" codename=""
-    if [ -r /etc/os-release ]; then
-        # shellcheck disable=SC1091
-        . /etc/os-release
-        id="${ID:-}"
-        version="${VERSION_ID:-}"
-        codename="${UBUNTU_CODENAME:-${VERSION_CODENAME:-}}"
-    fi
+    local id version codename
+    id="$(anvil_os_release_value ID || true)"
+    version="$(anvil_os_release_value VERSION_ID || true)"
+    codename="$(anvil_os_release_value UBUNTU_CODENAME || true)"
+    [ -n "$codename" ] || codename="$(anvil_os_release_value VERSION_CODENAME || true)"
     [ "$id" = "ubuntu" ] || return 1
     if [ -n "$codename" ] && anvil_matrix_is_supported "$codename"; then
         printf '%s\n' "$codename"

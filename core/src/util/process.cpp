@@ -3,6 +3,7 @@
 #include <fcntl.h>
 #include <signal.h>
 #include <sys/prctl.h>
+#include <sys/resource.h>
 #include <sys/stat.h>
 #include <sys/syscall.h>
 #include <sys/wait.h>
@@ -37,6 +38,9 @@ void close_fd(int& fd) {
 #define ANVIL_SYS_CLOSE_RANGE 436
 #endif
 
+// Close every descriptor >= first. Called in the forked child before execve,
+// so only async-signal-safe calls are used: syscall(2), open(2), close(2) and
+// stack memory. No allocation, no stdio, no getrlimit-derived guesswork.
 void close_descriptors_from(unsigned int first) {
 #if defined(ANVIL_SYS_CLOSE_RANGE)
     if (::syscall(ANVIL_SYS_CLOSE_RANGE, first, ~0U, 0U) == 0) return;
@@ -44,8 +48,64 @@ void close_descriptors_from(unsigned int first) {
 #if defined(SYS_close_range)
     if (::syscall(SYS_close_range, first, ~0U, 0U) == 0) return;
 #endif
-    const long limit = ::sysconf(_SC_OPEN_MAX);
-    const long last = limit > 0 ? limit : 1024;
+
+    // Kernel without close_range (< 5.9, e.g. Ubuntu 20.04's 5.4 GA kernel).
+    // Enumerate /proc/self/fd with getdents64 and close the numbers found. An
+    // earlier version walked 0..RLIMIT_NOFILE, which either leaks descriptors
+    // above the cap or performs a million syscalls when the limit is raised;
+    // enumeration is bounded by the descriptors that actually exist.
+#if defined(__linux__) && defined(SYS_getdents64)
+    // Closing a descriptor changes /proc/self/fd while it is being read, which
+    // can make the next read skip an entry. Repeat the sweep until one pass
+    // finds nothing left to close; each pass is bounded by the descriptors
+    // that actually exist.
+    for (;;) {
+        const int dirfd = ::open("/proc/self/fd", O_RDONLY | O_DIRECTORY | O_CLOEXEC);
+        if (dirfd < 0) break;
+        bool closed_any = false;
+        alignas(8) char buffer[8192];
+        for (;;) {
+            const long bytes = ::syscall(SYS_getdents64, dirfd,
+                                         static_cast<void*>(buffer), sizeof(buffer));
+            if (bytes <= 0) break;
+            long offset = 0;
+            while (offset < bytes) {
+                // struct linux_dirent64: u64 d_ino; s64 d_off; u16 d_reclen;
+                // u8 d_type; char d_name[]; field offsets are 0/8/16/18/19.
+                const auto* entry =
+                    reinterpret_cast<const unsigned char*>(buffer) + offset;
+                unsigned short record_length = 0;
+                __builtin_memcpy(&record_length, entry + 16, sizeof(record_length));
+                if (record_length < 19 || offset + record_length > bytes) break;
+                const char* name = reinterpret_cast<const char*>(entry + 19);
+                long value = 0;
+                bool numeric = *name != '\0';
+                for (const char* p = name; *p != '\0'; ++p) {
+                    if (*p < '0' || *p > '9') { numeric = false; break; }
+                    value = value * 10 + (*p - '0');
+                    if (value > (1 << 20)) { numeric = false; break; }
+                }
+                if (numeric && value >= static_cast<long>(first) &&
+                    static_cast<int>(value) != dirfd) {
+                    ::close(static_cast<int>(value));
+                    closed_any = true;
+                }
+                offset += record_length;
+            }
+        }
+        ::close(dirfd);
+        if (!closed_any) return;
+    }
+#endif
+
+    // No /proc: walk the limit. Correctness (no leaked descriptor) wins over
+    // speed on this last-resort path.
+    struct rlimit limit {};
+    long last = 1024;
+    if (::getrlimit(RLIMIT_NOFILE, &limit) == 0 && limit.rlim_cur != RLIM_INFINITY &&
+        limit.rlim_cur > 0) {
+        last = static_cast<long>(limit.rlim_cur);
+    }
     for (long fd = static_cast<long>(first); fd < last; ++fd) {
         ::close(static_cast<int>(fd));
     }

@@ -15,8 +15,34 @@ if [ -z "$SUITE" ]; then
 fi
 
 pass() { printf '  [ok] %s\n' "$1"; }
-warn() { printf '  [warn] %s\n' "$1"; }
+# A note is informational and never fails. A warning means a check could not
+# run because a tool is missing; ANVIL_STRICT_VERIFY=1 turns that into a
+# failure, which is what CI uses so a release gate cannot silently skip work.
+note() { printf '  [note] %s\n' "$1"; }
+warn() {
+    if [ "${ANVIL_STRICT_VERIFY:-0}" = "1" ]; then
+        printf '  [FAIL] %s (strict mode: required tool missing)\n' "$1" >&2
+        exit 1
+    fi
+    printf '  [warn] %s\n' "$1"
+}
 fail() { printf '  [FAIL] %s\n' "$1" >&2; exit 1; }
+
+# A gate must fail closed: if the tool it needs is absent, the check did not
+# happen and that is an error, not a pass. `if tool | grep -q ...` is not used
+# anywhere in this file for that reason: with pipefail inside an `if`, a missing
+# producer makes the condition false and the gate silently blesses the package.
+require_tool() {
+    command -v "$1" >/dev/null 2>&1 || fail "required tool '$1' is missing; cannot verify"
+}
+
+# Capture a command's output, treating a non-zero exit as a verification
+# failure rather than an empty result.
+capture() {
+    local output
+    output="$("$@")" || fail "command failed while verifying: $*"
+    printf '%s' "$output"
+}
 
 echo "Verifying $DEB"
 echo "Target: $(anvil_release_label "$SUITE")"
@@ -53,22 +79,80 @@ if anvil_needs_userns_apparmor "$SUITE"; then
     [ -f "$EXTRACT/etc/apparmor.d/anvil-bwrap" ] || fail "bwrap AppArmor profile missing"
     grep -q 'userns,' "$EXTRACT/etc/apparmor.d/anvil-bwrap" || fail "AppArmor profile does not permit userns"
     if command -v apparmor_parser >/dev/null 2>&1; then
-        apparmor_parser -Q -T "$EXTRACT/etc/apparmor.d/anvil-bwrap" || fail "AppArmor profile syntax is invalid"
+        apparmor_parser -Q -T "$EXTRACT/etc/apparmor.d/anvil-bwrap" ||
+            fail "AppArmor profile syntax is invalid"
+    else
+        # The profile ships on this release, so its syntax has to be verified.
+        warn "apparmor_parser is missing; the shipped profile was not parsed"
     fi
 elif [ -e "$EXTRACT/etc/apparmor.d/anvil-bwrap" ]; then
     fail "bwrap AppArmor profile shipped on a release that does not need it"
 fi
 pass "package layout (AppArmor profile $(anvil_needs_userns_apparmor "$SUITE" && echo included || echo not needed))"
 
-if dpkg-deb -c "$DEB" | grep -Eq '\.sysroot|/build/|/tmp/|anvil-test-key|/gnupg/'; then
+LISTING="$(dpkg-deb -c "$DEB")" || fail "cannot list package contents"
+if printf '%s\n' "$LISTING" | grep -Eq '\.sysroot|/build/|/tmp/|anvil-test-key|/gnupg/'; then
     fail "package contains build/development artifacts"
 fi
 pass "no build artifacts or signing keys in package"
 
-if grep -Rqs 'rm -rf.*\.config/anvil' "$EXTRACT"/usr/share/doc 2>/dev/null; then
-    fail "documentation suggests deleting user config"
+# Contents that escalate privilege or reach outside the package root. A
+# desktop IDE ships executables and data; it has no reason to carry a setuid
+# binary, a device node, or a symlink pointing at /etc or $HOME.
+SUID="$(printf '%s\n' "$LISTING" |
+    awk 'substr($1,4,1) ~ /[sS]/ || substr($1,7,1) ~ /[sS]/ {print $1, $6}')"
+if [ -n "$SUID" ]; then
+    printf '%s\n' "$SUID" >&2
+    fail "package contains setuid or setgid files"
 fi
-pass "package scripts do not delete user data"
+DEVICES="$(printf '%s\n' "$LISTING" | awk 'substr($1,1,1) ~ /^[bcp]$/ {print $1, $6}')"
+if [ -n "$DEVICES" ]; then
+    printf '%s\n' "$DEVICES" >&2
+    fail "package contains device or FIFO nodes"
+fi
+# Only regular files: symlinks are always lrwxrwxrwx and their mode is not
+# used, and directory modes are not a package-content risk.
+WRITABLE="$(printf '%s\n' "$LISTING" |
+    awk 'substr($1,1,1) == "-" && substr($1,9,1) == "w" && substr($1,10,1) ~ /[xtT]/ {print $1, $6}')"
+if [ -n "$WRITABLE" ]; then
+    printf '%s\n' "$WRITABLE" >&2
+    fail "package contains world-writable files"
+fi
+pass "no setuid/setgid files, device nodes, or world-writable files"
+
+ESCAPES=""
+while IFS= read -r link; do
+    [ -n "$link" ] || continue
+    target="$(readlink "$link")"
+    case "$target" in
+        /*) ESCAPES="$ESCAPES\n    absolute link: $link -> $target"; continue ;;
+    esac
+    resolved="$(realpath -m "$(dirname "$link")/$target")"
+    case "$resolved" in
+        "$EXTRACT"/*) ;;
+        *) ESCAPES="$ESCAPES\n    escaping link: $link -> $target" ;;
+    esac
+done < <(find "$EXTRACT" -type l 2>/dev/null)
+if [ -n "$ESCAPES" ]; then
+    printf '  symlinks outside the package root:%b\n' "$ESCAPES" >&2
+    fail "package contains symlinks that escape its root"
+fi
+pass "no symlinks escape the package root"
+
+# `dpkg-deb -x` extracts only the data member; the maintainer scripts live in
+# the control member and were previously never read, so the old check asserted
+# something it had not looked at.
+CONTROL="$(mktemp -d /tmp/anvil-deb-control-XXXXXX)"
+trap 'rm -rf "$EXTRACT" "$CONTROL"' EXIT
+dpkg-deb -e "$DEB" "$CONTROL" || fail "cannot extract the package control member"
+for script in postinst prerm postrm; do
+    [ -f "$CONTROL/$script" ] || fail "maintainer script $script is missing"
+done
+if grep -REs 'rm +-[a-zA-Z]*[rR][a-zA-Z]* +.*(\.config/anvil|/home/)' "$CONTROL" >/dev/null; then
+    grep -REs 'rm +-[a-zA-Z]*[rR][a-zA-Z]* +.*(\.config/anvil|/home/)' "$CONTROL" >&2
+    fail "a maintainer script deletes user data"
+fi
+pass "maintainer scripts present and do not delete user data"
 
 "$EXTRACT/usr/bin/anvil" --version | grep -q "^anvil ${UPSTREAM}$" || fail "shell version failed"
 "$EXTRACT/usr/lib/anvil/anvil-core" --version | grep -q "^anvil-core ${UPSTREAM} " || fail "core version failed"
@@ -76,7 +160,7 @@ pass "version commands"
 
 SELF_TEST_CONFIG="$(mktemp -d /tmp/anvil-selftest-XXXXXX)"
 SELF_TEST_CACHE="$(mktemp -d /tmp/anvil-selftest-cache-XXXXXX)"
-trap 'rm -rf "$EXTRACT" "$SELF_TEST_CONFIG" "$SELF_TEST_CACHE"' EXIT
+trap 'rm -rf "$EXTRACT" "$CONTROL" "$SELF_TEST_CONFIG" "$SELF_TEST_CACHE"' EXIT
 ANVIL_CONFIG_DIR="$SELF_TEST_CONFIG" ANVIL_CACHE_DIR="$SELF_TEST_CACHE" \
     "$EXTRACT/usr/lib/anvil/anvil-core" --self-test 2>/dev/null |
     python3 -c 'import json,sys; data=json.load(sys.stdin); assert data["ok"] is True, data; assert data["checks"]["pathTraversalRejected"] is True'
@@ -91,7 +175,7 @@ if [ -n "${DISPLAY:-}" ] && [ "${ANVIL_SKIP_GUI_SMOKE:-0}" != "1" ]; then
     echo "$SMOKE_OUT" | grep -q 'SMOKE_OK' || fail "GUI smoke test failed: $SMOKE_OUT"
     pass "GUI smoke test (WebKit + React + core bridge)"
 else
-    warn "GUI smoke test skipped (no DISPLAY or ANVIL_SKIP_GUI_SMOKE=1)"
+    note "GUI smoke test skipped here (no DISPLAY or ANVIL_SKIP_GUI_SMOKE=1); smoke-deb.sh runs it under Xvfb"
 fi
 
 if command -v desktop-file-validate >/dev/null 2>&1; then
@@ -112,7 +196,7 @@ if command -v appstreamcli >/dev/null 2>&1; then
                 fail "AppStream metadata validation failed"
             fi
             grep -E '^[WE]:' /tmp/anvil-appstream.log >&2 || true
-            warn "AppStream validates with warnings (no packaging errors)"
+            note "AppStream validates with warnings (no packaging errors)"
         }
     grep -q '^E:' /tmp/anvil-appstream.log && {
         cat /tmp/anvil-appstream.log >&2
@@ -123,12 +207,16 @@ else
     warn "appstreamcli not installed"
 fi
 
+require_tool readelf
+require_tool ldd
+require_tool objdump
 for binary in "$EXTRACT/usr/bin/anvil" "$EXTRACT/usr/lib/anvil/anvil-core"; do
     if readelf -d "$binary" | grep -Eq '(RPATH|RUNPATH)'; then
         fail "unexpected RPATH/RUNPATH in $binary"
     fi
-    if ldd "$binary" 2>/dev/null | grep -q 'not found'; then
-        ldd "$binary" | grep 'not found' >&2
+    MISSING="$(ldd "$binary" 2>&1 | grep 'not found' || true)"
+    if [ -n "$MISSING" ]; then
+        printf '%s\n' "$MISSING" >&2
         fail "missing shared library for $binary"
     fi
 done
@@ -141,9 +229,11 @@ pass "glibc symbol floor within $(anvil_glibc_floor "$SUITE")"
 
 DEPENDS="$(dpkg-deb -f "$DEB" Depends)"
 if anvil_needs_userns_apparmor "$SUITE"; then
-    echo "$DEPENDS" | grep -Eq 'libgtk-3-0t64' || warn "libgtk-3-0t64 not in Depends on $(anvil_release_label "$SUITE")"
+    echo "$DEPENDS" | grep -Eq 'libgtk-3-0t64' ||
+        fail "libgtk-3-0t64 is not in Depends on $(anvil_release_label "$SUITE")"
 else
-    echo "$DEPENDS" | grep -Eq 'libgtk-3-0([^t]|$)' || warn "libgtk-3-0 not in Depends on $(anvil_release_label "$SUITE")"
+    echo "$DEPENDS" | grep -Eq 'libgtk-3-0([^t]|$)' ||
+        fail "libgtk-3-0 is not in Depends on $(anvil_release_label "$SUITE")"
 fi
 case "$SUITE" in
     focal|jammy)
@@ -165,9 +255,9 @@ if [ -d "$APT_DIST" ]; then
 fi
 
 if command -v lintian >/dev/null 2>&1; then
-    lintian "$DEB" || warn "lintian reported findings"
+    lintian "$DEB" || note "lintian reported findings (see output above)"
 else
-    warn "lintian is not installed; structural checks above were used instead"
+    note "lintian is not installed; structural checks above were used instead"
 fi
 
 echo "PASS: $DEB"

@@ -54,8 +54,18 @@ if [ ! -x "$BUILD/shell/anvil" ] || [ ! -x "$BUILD/core/anvil-core" ]; then
 fi
 
 # A fallback that still needs libspdlog would fail on Debian 12, whose soname
-# is libspdlog.so.1.10. Assert the dependency is gone instead of trusting it.
-if objdump -p "$BUILD/shell/anvil" "$BUILD/core/anvil-core" | grep -q 'libspdlog'; then
+# is libspdlog.so.1.10. Assert the dependency is gone instead of trusting it;
+# the tool is required, so a missing objdump fails the build instead of
+# silently skipping the check.
+command -v objdump >/dev/null 2>&1 || {
+    echo "error: objdump is required to verify the fallback's dependencies" >&2
+    exit 1
+}
+NEEDED="$(objdump -p "$BUILD/shell/anvil" "$BUILD/core/anvil-core")" || {
+    echo "error: objdump could not read the fallback binaries" >&2
+    exit 1
+}
+if printf '%s\n' "$NEEDED" | grep -q 'libspdlog'; then
     echo "error: fallback binaries still require libspdlog; set ANVIL_SPDLOG_HEADER_ONLY=ON" >&2
     exit 1
 fi
@@ -106,7 +116,11 @@ tar --sort=name --owner=0 --group=0 --numeric-owner \
     --mtime="@${SOURCE_DATE_EPOCH:-1765000000}" \
     -C "$(dirname "$STAGE")" -czf "$TARBALL" "$(basename "$STAGE")"
 
-sha256sum "$TARBALL" | sed "s|$ROOT/||" >> "$DIST/SHA256SUMS.tarball"
+# One checksum file per release directory, regenerated from whatever artifacts
+# exist. Appending would keep hashes of previous builds, and a stale hash file
+# is worse than none: it invites a user to "verify" against the wrong value.
+rm -f "$DIST/SHA256SUMS.tarball"
+"$ROOT/scripts/write-checksums.sh" "$DIST"
 echo "tarball: $TARBALL ($(du -h "$TARBALL" | cut -f1))"
 
 # The archive itself must run: unpack it somewhere else and check the binaries.

@@ -468,7 +468,7 @@ documented in `docs/BUILD.md` §4. It is compiled out of release builds.
 ### 5.4. Tests and checks
 
 ```bash
-./scripts/test.sh              # version check + 78 core/security/integration tests
+./scripts/test.sh              # version check + 79 core/security/integration tests
 ./scripts/prepare-fixtures.sh  # generate the fixture's compile_commands.json
 ./scripts/test-e2e.sh          # shell workspace-allowlist + bridge smoke
 cd apps/desktop && npm run typecheck && npm run build
@@ -504,7 +504,7 @@ in, and it refuses to guess dependencies if `dpkg-shlibdeps` returns nothing.
 | Idle PSS (no workspace) | ~255 MiB | < 300 MiB | Met (PSS) |
 | Full stack with clangd | > 800 MiB RSS | < 300 MiB | Missed |
 | `.deb` size | 1.4 MiB (0.0.2) | < 15 MiB | Met |
-| Core/security tests | 78/78 | all | Met |
+| Core/security tests | 79/79 | all | Met |
 | Startup vs VS Code 1.142 | 869 ms vs 400 ms | — | Slower (L-01) |
 | Idle PSS vs VS Code 1.142 | 280 vs 1014 MiB | — | 3.6× lighter |
 | Installed size vs VS Code 1.142 | 40 vs 972 MiB | — | 24× smaller |
@@ -762,7 +762,7 @@ Theme: **“Make it yours, make it resolve your dependencies, keep your history.
 
 - [x] IMP-001, IMP-002, IMP-004, IMP-006, IMP-007, IMP-008, IMP-009, IMP-010
       meet their acceptance criteria in §9.
-- [x] `./scripts/test.sh` passes (78/78).
+- [x] `./scripts/test.sh` passes (79/79).
 - [x] `npm run typecheck && npm run build` passes.
 - [x] UI gates pass: `npm run check:contrast` (six themes, AA) and
       `npm run check:i18n`.
@@ -1092,6 +1092,41 @@ database through untouched, merges multiple databases, falls back to the
 largest readable original, and adds `lsp.compileCommandsPath` for build
 directories outside the workspace. Regression tests cover oversized
 databases, pass-through, external merges, and missing databases.
+
+### BUG-003 — the AppArmor profile is not validated on 24.04/26.04
+
+- Status: NEW
+- Severity: P3
+- Area: packaging
+- Found in: 0.0.3
+- Environment: Ubuntu 24.04 / 26.04 packages
+
+**Steps to reproduce**
+1. Build the noble or resolute package in a userland without `apparmor_parser`.
+2. `scripts/verify-deb.sh` passes and the package ships
+   `/etc/apparmor.d/anvil-bwrap`.
+
+**Expected**
+The profile's syntax is validated whenever the package ships it.
+
+**Actual**
+`verify-deb.sh` validates the profile only when `apparmor_parser` happens to be
+installed; otherwise it checks the file's presence and the `userns,` rule but
+not that the profile parses. The 0.0.3 rootfs used for the matrix does not
+install `apparmor`, so the parse check did not run for noble and resolute.
+
+**Evidence**
+- `command -v apparmor_parser` is absent in `build/matrix/noble/rootfs`.
+- The profile content is unchanged from 0.0.2, which was validated on 24.04
+  with `apparmor_parser -Q -T`.
+
+**Notes**
+Low risk: the profile text is small and unchanged, and loading it is
+best-effort in `postinst` (`|| true`). Fix by adding `apparmor` to the matrix
+rootfs package list (and to the CI install list) so the parse check runs, and
+by making its absence fatal under `ANVIL_STRICT_VERIFY=1`.
+
+---
 
 ### BUG-002 — the fallback build never reports ready on Debian 12's WebKitGTK
 
@@ -1999,7 +2034,7 @@ configured? Proposed: only use what exists, plus the libsecret fallback.
 **Verification**
 - Ubuntu 20.04 rootfs (CMake 3.16.3, GCC 10.5.0, WebKitGTK 2.38.6,
   nlohmann_json 3.7.3, spdlog 1.5.0, GTest 1.10.0): configure, release build
-  with `-Werror`, 78/78 tests, `.deb`, install, `--version`, `--self-test`,
+  with `-Werror`, 79/79 tests, `.deb`, install, `--version`, `--self-test`,
   GUI smoke, remove — all pass.
 - The focal package resolves to `libc6 (>= 2.17)`, `libgtk-3-0`,
   `libspdlog1 (>= 1.5.0)`, `libwebkit2gtk-4.0-37`,
@@ -2014,14 +2049,31 @@ configured? Proposed: only use what exists, plus the libsecret fallback.
   carry no `libspdlog` dependency. The GUI was not verified on Debian 12; the
   environment used for the check cannot start WebKit's web process inside a
   nested user namespace.
+- The shell workspace-allowlist test (`scripts/test-e2e.sh`) runs inside the
+  matrix on every release: `/etc` is rejected with -32002 and the CLI workspace
+  is accepted. It starts its own Xvfb and refuses to pass silently when it
+  cannot run.
 
 **Resolution of the open question:** all four releases are hard requirements.
 20.04 is reported separately only where a WebKit 4.0 capability is genuinely
 missing; it is not best-effort.
 
-**Verification (original wording)**
-`scripts/build-distro-matrix.sh` output plus the per-release smoke logs; recorded
-in `docs/BUILD.md` with the exact image tags used.
+**Verification (per-release evidence)**
+1. `anvil_0.0.3-1_amd64.deb` installs and starts on 20.04, 22.04, 24.04 and
+   26.04, verified by a scripted smoke test per release — the full matrix run
+   built, installed, ran, self-tested, GUI-smoke-tested and removed each
+   package.
+2. `anvil --version`, `anvil-core --self-test` and the GUI handshake pass on
+   all four.
+3. Every dependency resolves: checked against each release's own apt indexes,
+   and the `.deb` names were produced by `dpkg-shlibdeps` inside that release.
+4. No `GLIBC_*` symbol newer than the target release: `check-glibc-symbols.sh`
+   runs inside `build-deb.sh`, inside `verify-deb.sh`, and on the unpacked
+   tarball.
+5. The `tar.gz` runs on Debian 12.15 (`--version`, `--self-test`); its GUI is
+   not verified there (BUG-002).
+6. `PROJECT.md`, `README.md`, `docs/BUILD.md` and `docs/releases/v0.0.3.md`
+   document the matrix.
 
 **Open question for the owner (non-blocking):** should 20.04 be best-effort
 (it is ESM-only since April 2025, and its WebKitGTK 4.0 is older) while 22.04
@@ -2168,7 +2220,19 @@ Delivered:
   WebKitGTK.
 - **Portable fallback.** The `tar.gz` compiles spdlog in, so it does not depend
   on a distro's `libspdlog` soname; verified on Debian 12.15.
-- Tests: 78/78 on every supported release.
+- **Hardening audit (2026-12-06).** The spawn helper enumerates
+  `/proc/self/fd` instead of guessing a descriptor range, with a regression test
+  that was proven to fail when the close is disabled. `verify-deb.sh` now
+  rejects setuid/setgid files, device nodes, world-writable files, symlinks that
+  escape the package root, and maintainer scripts that delete user data; it
+  requires `readelf`/`ldd`/`objdump` instead of passing when they are absent,
+  and `ANVIL_STRICT_VERIFY=1` (used by CI) makes every skipped capability fatal.
+  The rootfs driver mounts the repository read-only, with only `build/` and
+  `dist/` writable. `os-release` is parsed rather than sourced; the apt mirror
+  and the prerelease suffix are validated before they reach a file name or a
+  `sources.list` line; `ANVIL_EXTRA_CMAKE_ARGS` accepts only `-D` flags and
+  refuses hardening overrides.
+- Tests: 79/79 on every supported release.
 - Known issue: BUG-002 — the `tar.gz` GUI does not reach the ready handshake on
   Debian 12's WebKitGTK 2.50; the command line and core work there.
 

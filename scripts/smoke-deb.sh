@@ -28,10 +28,17 @@ DEB="${1:?usage: smoke-deb.sh <package.deb> [--suite <codename>] [--no-install]}
 shift || true
 SUITE="${ANVIL_SUITE:-}"
 DO_INSTALL=1
+# Installing needs uid 0. Inside the matrix runner that is a mapped root in a
+# user namespace; on a developer's machine it is not. Rather than failing in
+# dpkg, fall back to testing the extracted tree and say so.
+if [ "$(id -u)" != "0" ]; then
+    DO_INSTALL=0
+fi
 while [ "$#" -gt 0 ]; do
     case "$1" in
         --suite) SUITE="${2:?--suite needs a codename}"; shift 2 ;;
         --no-install) DO_INSTALL=0; shift ;;
+        --install) DO_INSTALL=1; shift ;;
         *) echo "error: unknown argument $1" >&2; exit 1 ;;
     esac
 done

@@ -23,6 +23,14 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 
 UPSTREAM="$("$ROOT/scripts/check-version.sh" --print)"
 PRE="${ANVIL_PRERELEASE:-}"
+# The prerelease suffix becomes part of the Debian version, the artifact file
+# name and the control file. Debian allows [A-Za-z0-9.+~]; anything else (a
+# slash, a space, a newline) would either corrupt metadata or escape the path.
+if [ -n "$PRE" ] && ! printf '%s' "$PRE" | grep -Eq '^[A-Za-z0-9][A-Za-z0-9.+~]*$'; then
+    echo "error: ANVIL_PRERELEASE='$PRE' is not a valid Debian version suffix" >&2
+    echo "Allowed: letters, digits, '.', '+', '~'; it must not start with punctuation." >&2
+    exit 1
+fi
 VERSION="${UPSTREAM}${PRE:+~${PRE}}-1"
 ARCH="amd64"
 
@@ -41,6 +49,15 @@ HOST_SUITE="$(anvil_host_codename || true)"
 if [ -n "$HOST_SUITE" ] && [ "$HOST_SUITE" != "$SUITE" ]; then
     echo "error: ANVIL_SUITE=$SUITE but this userland is $HOST_SUITE." >&2
     echo "Packages are built inside their target release; use scripts/build-distro-matrix.sh." >&2
+    exit 1
+fi
+
+# The demo key must never sign a published repository. If the caller asks for
+# a publishable build, refuse unless a real key is configured explicitly.
+if [ "${ANVIL_PUBLISH:-0}" = "1" ]; then
+    echo "error: ANVIL_PUBLISH=1 is not supported by this script." >&2
+    echo "It generates a demonstration signing key; a public release needs a" >&2
+    echo "production key, a separate signing step, and an owner decision." >&2
     exit 1
 fi
 
@@ -191,13 +208,17 @@ GNUPGHOME="$GNUPG" gpg --batch --verify "$REPO/dists/$SUITE/InRelease"
 gpgv --keyring "$ROOT/dist/anvil-test-key.gpg" \
     "$REPO/dists/$SUITE/Release.gpg" "$REPO/dists/$SUITE/Release"
 
-(cd "$DIST" && sha256sum "anvil_${VERSION}_${ARCH}.deb" > SHA256SUMS)
+"$ROOT/scripts/write-checksums.sh" "$DIST"
 
 echo "== verify =="
 # verify-deb is the structural gate (metadata, layout, glibc, dependencies,
 # signing). The GUI is exercised by smoke-deb.sh under its own Xvfb, so this
 # stage must not depend on the caller's DISPLAY.
-ANVIL_SUITE="$SUITE" ANVIL_SKIP_GUI_SMOKE=1 "$ROOT/scripts/verify-deb.sh" "$DEB"
+# Strict by default for a release: a capability that could not be checked is a
+# failure, not a note in a log nobody reads. GUI smoke is excluded because
+# smoke-deb.sh runs it separately under its own Xvfb.
+ANVIL_SUITE="$SUITE" ANVIL_SKIP_GUI_SMOKE=1 ANVIL_STRICT_VERIFY="${ANVIL_STRICT_VERIFY:-1}" \
+    "$ROOT/scripts/verify-deb.sh" "$DEB"
 
 cat <<SUMMARY
 

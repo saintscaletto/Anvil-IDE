@@ -9,7 +9,7 @@
 | Ubuntu 24.04 LTS (noble), x86_64 | `dist/noble/anvil_0.0.3-1_amd64.deb` | 4.1 | 2.39 |
 | Ubuntu 26.04 LTS (resolute), x86_64 | `dist/resolute/anvil_0.0.3-1_amd64.deb` | 4.1 | 2.43 |
 | Debian 12+, Fedora, Arch via the `tar.gz` | `dist/focal/anvil-0.0.3-focal-x86_64.tar.gz` | 4.0 | 2.31 |
-| Verification scope for the `tar.gz` | binaries + `--self-test` on Debian 12; GUI on Ubuntu only | | |
+| Verification scope for the `tar.gz` | binaries + `--self-test` on Debian 12; GUI on Ubuntu only (BUG-002) | | |
 | Other architectures, Windows, macOS | not planned | | |
 
 One source tree produces all four packages. Each is configured, compiled,
@@ -157,7 +157,7 @@ available in a release `.deb`.
 ./scripts/test.sh
 ```
 
-This configures `build/tests` with GoogleTest and runs 78 tests, including:
+This configures `build/tests` with GoogleTest and runs 79 tests, including:
 
 - every IPC validator and JSON-RPC framing;
 - path traversal and symlink escapes;
@@ -209,6 +209,23 @@ which is true inside containers and build namespaces — the self-test must
 report `sandboxAvailable: false` *with a reason*. The smoke test fails if the
 sandbox is unavailable and unexplained, so "works because the sandbox was
 skipped" cannot pass as success.
+
+### Package content gate
+
+`scripts/verify-deb.sh` refuses a package that contains any of:
+
+- setuid or setgid files;
+- device or FIFO nodes;
+- world-writable regular files;
+- symlinks whose target is absolute or resolves outside the package root;
+- maintainer scripts that delete user data (the control member is extracted
+  and read; the data member does not contain them).
+
+Missing verification tools are fatal, not a silent pass: `readelf`, `ldd` and
+`objdump` are required. `ANVIL_STRICT_VERIFY=1` additionally turns any skipped
+capability into a failure and is what CI should use. Informational results
+(AppStream warnings, an absent `lintian`, a skipped GUI step) are printed as
+`[note]`, so a warning always means something was not verified.
 
 `WEBKIT_DISABLE_SANDBOX_THIS_IS_DANGEROUS=1` is set for the GUI step only,
 because WebKit's own bubblewrap sandbox cannot nest inside a container. It is a

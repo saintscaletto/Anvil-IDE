@@ -85,7 +85,7 @@ jobs:
             libwebkit2gtk-${{ matrix.codename == 'focal' && '4.0' || '4.1' }}-dev \
             libgtk-3-dev libfontconfig1-dev \
             bubblewrap desktop-file-utils appstream xvfb xauth \
-            python3 gnupg fonts-dejavu-core libgl1-mesa-dri
+            python3 gnupg fonts-dejavu-core libgl1-mesa-dri apparmor
           if [ "${{ matrix.codename }}" = focal ]; then
             apt-get install -y -qq --no-install-recommends g++-10 gcc-10
           fi
@@ -105,6 +105,7 @@ jobs:
         env:
           ANVIL_SUITE: ${{ matrix.codename }}
           ANVIL_SKIP_UI: '1'
+          ANVIL_STRICT_VERIFY: '1'
         run: |
           if [ "${{ matrix.codename }}" = focal ]; then
             export CC=gcc-10 CXX=g++-10
@@ -115,6 +116,20 @@ jobs:
         env:
           ANVIL_SUITE: ${{ matrix.codename }}
         run: ./scripts/smoke-deb.sh dist/${{ matrix.codename }}/anvil_*.deb --suite ${{ matrix.codename }}
+
+      # The shell workspace allowlist is a security test: /etc must be rejected
+      # as a workspace and the CLI workspace accepted. It used to be skipped in
+      # CI (it exited 0 without a DISPLAY), so the evidence could vanish without
+      # anyone noticing. The script now starts its own Xvfb.
+      - name: Shell workspace-allowlist E2E
+        env:
+          ANVIL_SUITE: ${{ matrix.codename }}
+          ANVIL_DEV_BUILD_DIR: ${{ github.workspace }}/build/matrix/${{ matrix.codename }}/dev
+        run: |
+          if [ "${{ matrix.codename }}" = focal ]; then
+            export CC=gcc-10 CXX=g++-10
+          fi
+          ./scripts/test-e2e.sh
 
       - name: Build the tar.gz fallback
         if: matrix.codename == 'focal'

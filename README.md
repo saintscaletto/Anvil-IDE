@@ -263,7 +263,7 @@ including the definition of 1.0, is [`PROJECT.md`](PROJECT.md).
 
 ```bash
 ./scripts/build-distro-matrix.sh   # every .deb, each in its own release
-./scripts/test.sh                  # 78 core/security/integration tests
+./scripts/test.sh                  # 79 core/security/integration tests
 ./scripts/build.sh release         # release binaries + UI bundle
 ./scripts/build-deb.sh             # this release's .deb, SBOM, signed APT repo
 ./scripts/smoke-deb.sh dist/focal/anvil_0.0.3-1_amd64.deb --suite focal
