@@ -1,8 +1,9 @@
 #include <gtk/gtk.h>
 #include <webkit2/webkit2.h>
-#include <jsc/jsc.h>
+#include <JavaScriptCore/JavaScript.h>
 
 #include <cairo.h>
+#include <dlfcn.h>
 #include <fontconfig/fontconfig.h>
 
 #include <nlohmann/json.hpp>
@@ -824,22 +825,58 @@ void forward_to_core(ShellApp* app, const Json& message) {
     enqueue_core_line(app, request.dump());
 }
 
+// Serialize the page's postMessage argument to JSON.
+//
+// The JSCValue helpers (webkit_javascript_result_get_js_value, jsc_value_to_json)
+// arrived in WebKitGTK 2.22. Astra Linux 2.12 ships 2.18, where they do not
+// exist at all: the shell would fail to load with undefined symbols, so a
+// package built for the current API cannot run there. The JavaScriptCore C API
+// below exists in every version from 2.18 to 2.52 and is therefore the single
+// code path.
+//
+// The two WebKit entry points are resolved with dlsym rather than called
+// directly: they are marked deprecated in newer headers, and a direct call
+// would fail the -Werror build. A missing symbol here also means the message
+// cannot be read, so the function returns empty and the caller drops it.
+std::string javascript_result_json(WebKitJavascriptResult* result) {
+    using GetContext = JSGlobalContextRef (*)(WebKitJavascriptResult*);
+    using GetValue = JSValueRef (*)(WebKitJavascriptResult*);
+    static const auto get_context = reinterpret_cast<GetContext>(
+        dlsym(RTLD_DEFAULT, "webkit_javascript_result_get_global_context"));
+    static const auto get_value = reinterpret_cast<GetValue>(
+        dlsym(RTLD_DEFAULT, "webkit_javascript_result_get_value"));
+    if (get_context == nullptr || get_value == nullptr) return {};
+
+    JSGlobalContextRef context = get_context(result);
+    JSValueRef value = get_value(result);
+    if (context == nullptr || value == nullptr) return {};
+    if (!JSValueIsObject(context, value)) return {};
+
+    JSValueRef exception = nullptr;
+    JSStringRef json = JSValueCreateJSONString(context, value, 0, &exception);
+    if (json == nullptr) return {};
+
+    const std::size_t capacity = JSStringGetMaximumUTF8CStringSize(json);
+    std::string text(capacity, '\0');
+    const std::size_t written = JSStringGetUTF8CString(json, text.data(), capacity);
+    JSStringRelease(json);
+    if (written == 0) return {};
+    // JSStringGetUTF8CString includes the terminating NUL in its count.
+    text.resize(written - 1);
+    return text;
+}
+
 void on_script_message(WebKitUserContentManager* manager, WebKitJavascriptResult* result,
                        gpointer user_data) {
     (void)manager;
     auto* app = static_cast<ShellApp*>(user_data);
-    JSCValue* value = webkit_javascript_result_get_js_value(result);
-    if (value == nullptr || !jsc_value_is_object(value)) return;
-    gchar* json_text = jsc_value_to_json(value, 0);
-    if (json_text == nullptr) return;
-    const gsize length = std::strlen(json_text);
-    if (length > kMaxJsMessageBytes) {
+    const std::string json_text = javascript_result_json(result);
+    if (json_text.empty()) return;
+    if (json_text.size() > kMaxJsMessageBytes) {
         g_printerr("anvil: oversized UI message ignored\n");
-        g_free(json_text);
         return;
     }
     const Json message = Json::parse(json_text, nullptr, false);
-    g_free(json_text);
     if (message.is_discarded() || !message.is_object()) {
         send_js_event(app, "core:protocolError", Json{{"message", "invalid UI message"}});
         return;
@@ -921,6 +958,13 @@ void on_web_process_terminated(WebKitWebView* view, WebKitWebProcessTerminationR
     send_js_event(app, "ui:processTerminated", Json{{"reason", text}});
 }
 
+// WebKitGTK 2.18 emits web-process-crashed with the old two-argument
+// signature. Calling the three-argument handler for it would shift user_data
+// into the reason parameter, so the adapter supplies the reason itself.
+void on_web_process_crashed(WebKitWebView* view, gpointer user_data) {
+    on_web_process_terminated(view, WEBKIT_WEB_PROCESS_CRASHED, user_data);
+}
+
 gboolean on_delete_event(GtkWidget* widget, GdkEvent* event, gpointer user_data) {
     (void)widget;
     (void)event;
@@ -993,7 +1037,13 @@ void on_activate(GtkApplication* application, gpointer user_data) {
     WebKitSettings* settings = webkit_settings_new();
     webkit_settings_set_enable_javascript(settings, TRUE);
     webkit_settings_set_enable_webgl(settings, FALSE);
-    webkit_settings_set_enable_media(settings, FALSE);
+    // webkit_settings_set_enable_media() does not exist in WebKitGTK 2.18
+    // (Astra). Media is disabled by default there, so skipping the call keeps
+    // the same policy instead of breaking startup.
+    using SetBoolean = void (*)(WebKitSettings*, gboolean);
+    static const auto set_enable_media = reinterpret_cast<SetBoolean>(
+        dlsym(RTLD_DEFAULT, "webkit_settings_set_enable_media"));
+    if (set_enable_media != nullptr) set_enable_media(settings, FALSE);
     webkit_settings_set_enable_webaudio(settings, FALSE);
     webkit_settings_set_enable_page_cache(settings, FALSE);
     webkit_settings_set_enable_html5_local_storage(settings, FALSE);
@@ -1012,8 +1062,17 @@ void on_activate(GtkApplication* application, gpointer user_data) {
     g_signal_connect(app->web_view, "context-menu", G_CALLBACK(on_context_menu), app);
     g_signal_connect(webkit_web_view_get_context(app->web_view), "download-started",
                      G_CALLBACK(on_download_started), app);
-    g_signal_connect(app->web_view, "web-process-terminated",
-                     G_CALLBACK(on_web_process_terminated), app);
+    // The signal was renamed in WebKitGTK 2.20: 2.18 (Astra) only has
+    // web-process-crashed. Connecting a name the engine does not know raises a
+    // GLib warning and silently leaves the web process unsupervised, so the
+    // name is looked up instead of assumed.
+    if (g_signal_lookup("web-process-terminated", WEBKIT_TYPE_WEB_VIEW) != 0) {
+        g_signal_connect(app->web_view, "web-process-terminated",
+                         G_CALLBACK(on_web_process_terminated), app);
+    } else {
+        g_signal_connect(app->web_view, "web-process-crashed",
+                         G_CALLBACK(on_web_process_crashed), app);
+    }
     g_signal_connect(app->window, "delete-event", G_CALLBACK(on_delete_event), app);
     g_signal_connect(app->window, "destroy", G_CALLBACK(on_window_destroy), app);
     gtk_container_add(GTK_CONTAINER(app->window), GTK_WIDGET(app->web_view));

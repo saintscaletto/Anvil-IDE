@@ -11,6 +11,16 @@
 # source of truth; scripts/build-distro-matrix.sh and CI read it from here.
 ANVIL_MATRIX_CODENAMES=(focal jammy noble resolute)
 
+# Targets that receive an Anvil package but cannot build one natively.
+#
+# Astra Linux 2.12 (Orel) is Debian 9-based: glibc 2.24, GCC 6.3 (no C++20,
+# no std::jthread), WebKitGTK 2.18. The tree cannot be compiled there, so the
+# Astra package is assembled from binaries built on Ubuntu 20.04 — whose glibc
+# floor (2.17) and library sonames are older than Astra's — and its dependency
+# names are generated inside an Astra userland. This is a supported packaging
+# target, not a build target.
+ANVIL_REPACK_CODENAMES=(astra)
+
 anvil_matrix_is_supported() {
     local candidate="$1" name
     for name in "${ANVIL_MATRIX_CODENAMES[@]}"; do
@@ -27,8 +37,23 @@ anvil_codename_of() {
         jammy|22.04|22.04.*)     printf 'jammy\n' ;;
         noble|24.04|24.04.*)     printf 'noble\n' ;;
         resolute|26.04|26.04.*)  printf 'resolute\n' ;;
+        astra|2.12|2.12.*|orel)  printf 'astra\n' ;;
         *) return 1 ;;
     esac
+}
+
+# True for targets that are packaged but not compiled on their own distro.
+anvil_is_repack_target() {
+    local candidate="$1" name
+    for name in "${ANVIL_REPACK_CODENAMES[@]}"; do
+        [ "$name" = "$candidate" ] && return 0
+    done
+    return 1
+}
+
+# Every target that produces an artifact, native builds first.
+anvil_all_targets() {
+    printf '%s\n' "${ANVIL_MATRIX_CODENAMES[@]}" "${ANVIL_REPACK_CODENAMES[@]}"
 }
 
 anvil_release_version() {
@@ -37,6 +62,7 @@ anvil_release_version() {
         jammy)    printf '22.04\n' ;;
         noble)    printf '24.04\n' ;;
         resolute) printf '26.04\n' ;;
+        astra)    printf '2.12\n' ;;
         *) return 1 ;;
     esac
 }
@@ -49,6 +75,7 @@ anvil_glibc_floor() {
         jammy)    printf '2.35\n' ;;
         noble)    printf '2.39\n' ;;
         resolute) printf '2.43\n' ;;
+        astra)    printf '2.24\n' ;;
         *) return 1 ;;
     esac
 }
@@ -56,7 +83,7 @@ anvil_glibc_floor() {
 # Ubuntu 20.04 ships webkit2gtk-4.0; every later release ships 4.1.
 anvil_webkit_api() {
     case "$1" in
-        focal) printf '4.0\n' ;;
+        focal|astra) printf '4.0\n' ;;
         jammy|noble|resolute) printf '4.1\n' ;;
         *) return 1 ;;
     esac
@@ -77,7 +104,33 @@ anvil_default_compiler() {
 anvil_needs_userns_apparmor() {
     case "$1" in
         noble|resolute) return 0 ;;
+        # Astra enforces its own mandatory access control (Parsec) and does not
+        # use the Ubuntu unprivileged-userns restriction this profile lifts.
         *) return 1 ;;
+    esac
+}
+
+# Where the release's package indexes live, and the suite name inside them.
+anvil_apt_url() {
+    case "$1" in
+        astra) printf 'https://dl.astralinux.ru/astra/stable/2.12_x86-64/repository\n' ;;
+        *)     printf 'http://archive.ubuntu.com/ubuntu\n' ;;
+    esac
+}
+
+anvil_apt_suite() {
+    case "$1" in
+        astra) printf 'orel\n' ;;
+        *)     printf '%s\n' "$1" ;;
+    esac
+}
+
+# The Debian revision suffix, so an Astra package never collides with an
+# Ubuntu one and sorts above the plain -1.
+anvil_package_revision() {
+    case "$1" in
+        astra) printf '1astra1\n' ;;
+        *)     printf '1\n' ;;
     esac
 }
 
@@ -147,5 +200,8 @@ anvil_resolve_suite() {
 # Human-readable label used in reports and messages.
 anvil_release_label() {
     local codename="$1"
-    printf 'Ubuntu %s (%s)\n' "$(anvil_release_version "$codename")" "$codename"
+    case "$codename" in
+        astra) printf 'Astra Linux %s (Orel)\n' "$(anvil_release_version "$codename")" ;;
+        *)     printf 'Ubuntu %s (%s)\n' "$(anvil_release_version "$codename")" "$codename" ;;
+    esac
 }

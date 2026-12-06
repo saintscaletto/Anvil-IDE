@@ -1093,6 +1093,70 @@ largest readable original, and adds `lsp.compileCommandsPath` for build
 directories outside the workspace. Regression tests cover oversized
 databases, pass-through, external merges, and missing databases.
 
+### BUG-004 — the Shell/UI cannot run on Astra Linux 2.12's WebKitGTK 2.18
+
+- Status: NEW (blocked on the platform)
+- Severity: P1 for the Astra target, no impact on the four Ubuntu releases
+- Area: shell, ui, packaging
+- Found in: 0.0.3
+- Environment: Astra Linux 2.12 (Orel), public repository
+  `dl.astralinux.ru/astra/stable/2.12_x86-64/repository`, WebKitGTK 2.18.6,
+  glibc 2.24, GCC 6.3
+
+**Steps to reproduce**
+1. `scripts/build-astra.sh`
+2. The script probes the target engine with
+   `scripts/check-webview-floor.sh` and refuses to package.
+
+**Expected**
+The editor runs, or the platform is declared unsupported with evidence.
+
+**Actual**
+Two independent blockers were measured, not assumed:
+
+1. **Build impossibility.** The public Astra 2.12 userland has GCC 6.3 and no
+   `std::jthread`; the C++20 core cannot be compiled there. The package is
+   therefore a repack of binaries built on Ubuntu 20.04.
+2. **Engine floor.** `tests/e2e/webview-floor/` run inside an assembled Astra
+   userland reports 7 of 12 checks failing, including the three constructs
+   Monaco uses in its own regular expressions — Unicode property escapes
+   (`\p{L}`), named capture groups (`(?<tag>)`) and the dotAll flag — plus
+   lookbehind. These are syntax, not library functions, so they cannot be
+   polyfilled, and one of them makes JavaScriptCore reject the whole bundle.
+
+**Evidence**
+- `scripts/check-webview-floor.sh --suite astra` output:
+  `[FAIL] regex: unicode property escape \p{L}`,
+  `[FAIL] regex: named capture group`,
+  `[FAIL] regex: dotAll flag`, `[FAIL] regex: lookbehind`.
+- The native stack does work: `anvil --version`, `anvil-core --version` and
+  `anvil-core --self-test` pass inside the Astra userland, and the probe page
+  reports its results **through the product's own bridge**, which proves the
+  shell, the bridge and the core start on glibc 2.24 with WebKitGTK 2.18.
+- `ldd -r` reports zero unresolved symbols for both binaries.
+
+**Work done to get this far (kept, because it removes real portability debt)**
+- The WebView bridge now serializes messages through the JavaScriptCore C API
+  (`JSValueCreateJSONString`) instead of the JSCValue helpers that appeared in
+  WebKitGTK 2.22. The entry points are resolved with `dlsym`, so the `-Werror`
+  build stays clean and the binary runs on 2.18 through 2.52.
+- `webkit_settings_set_enable_media` is called only when present (2.18 lacks it).
+- `web-process-terminated` falls back to `web-process-crashed` (renamed in 2.20),
+  with an adapter for the old two-argument signature.
+- The UI bundle is built for ES2017 instead of ES2020, and `src/lib/compat.ts`
+  installs the ES2019–ES2021 library functions the bundle uses.
+- The portable build compiles spdlog in and supplies `pthread_cond_clockwait`,
+  so the binaries require glibc 2.17 rather than 2.30.
+
+**Options for the owner**
+1. Target an Astra release that ships WebKitGTK ≥ 2.40 — none is public in
+   `dl.astralinux.ru/astra/stable` as of this build.
+2. A reduced Astra UI without Monaco (a product decision and a second UI
+   surface to maintain).
+3. Astra as a `anvil-core`-only package (no IDE window).
+
+---
+
 ### BUG-003 — the AppArmor profile is not validated on 24.04/26.04
 
 - Status: NEW
@@ -2220,6 +2284,14 @@ Delivered:
   WebKitGTK.
 - **Portable fallback.** The `tar.gz` compiles spdlog in, so it does not depend
   on a distro's `libspdlog` soname; verified on Debian 12.15.
+- **Astra Linux is a measured non-target (BUG-004).** The public 2.12 (Orel)
+  userland has GCC 6.3 and WebKitGTK 2.18; the tree cannot be built there, and
+  the engine cannot parse Monaco's own regular expressions. The native shell and
+  core were made to run there anyway (JSC C API bridge, version-guarded
+  settings, crash-signal fallback, glibc 2.17 floor), and
+  `scripts/build-astra.sh` refuses to emit a package that would open a blank
+  window. The probe that decides this is
+  `scripts/check-webview-floor.sh` against real target userland.
 - **Hardening audit (2026-12-06).** The spawn helper enumerates
   `/proc/self/fd` instead of guessing a descriptor range, with a regression test
   that was proven to fail when the close is disabled. `verify-deb.sh` now

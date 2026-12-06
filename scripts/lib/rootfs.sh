@@ -40,6 +40,22 @@ anvil_rootfs_validate_mirror() {
 # Anvil for one release. Keep this list aligned with packaging/debian/control.
 anvil_rootfs_packages() {
     local suite="$1"
+    if anvil_is_repack_target "$suite"; then
+        # No compiler: this userland only assembles and verifies a package from
+        # binaries built elsewhere. binutils provides readelf/objdump/ldd inputs,
+        # dpkg-dev provides dpkg-shlibdeps for this release's dependency names.
+        cat <<'EOF'
+base-files base-passwd bash dash coreutils sed grep findutils tar gzip diffutils
+perl libc-bin dpkg apt libpam-runtime
+libc6 libgcc1 libstdc++6
+binutils dpkg-dev python3-minimal
+libwebkit2gtk-4.0-37 libjavascriptcoregtk-4.0-18 libgtk-3-0
+fontconfig libglib2.0-0 libcairo2 libpango-1.0-0
+xvfb xauth fonts-dejavu-core libgl1-mesa-dri desktop-file-utils
+gnupg gpgv ca-certificates xz-utils
+EOF
+        return 0
+    fi
     local webkit
     webkit="$(anvil_webkit_api "$suite")"
     local compiler_pkgs=()
@@ -59,6 +75,32 @@ xvfb xauth fonts-dejavu-core bubblewrap libgl1-mesa-dri
 shared-mime-info desktop-file-utils appstream python3 gnupg gpgv xz-utils
 ca-certificates git apparmor
 EOF
+}
+
+# Write the apt sources for a target release.
+#
+# Ubuntu repositories are signature-verified by the build host's keyring. The
+# Astra mirror is not: Astra's archive key is not distributed with the image or
+# with a public keyring package, so its index cannot be authenticated here. That
+# is accepted for a throw-away build rootfs (it only ever exists to run
+# dpkg-shlibdeps and a smoke test) and is marked explicitly with [trusted=yes]
+# rather than silently disabling verification for everything.
+anvil_rootfs_write_sources() {
+    local work="$1" suite="$2"
+    local url apt_suite
+    url="$(anvil_apt_url "$suite")"
+    apt_suite="$(anvil_apt_suite "$suite")"
+    if anvil_is_repack_target "$suite"; then
+        cat > "$work/sources.list" <<EOF
+deb [trusted=yes] $url $apt_suite main contrib non-free
+EOF
+    else
+        cat > "$work/sources.list" <<EOF
+deb $url $apt_suite main universe
+deb $url $apt_suite-updates main universe
+deb $url $apt_suite-security main universe
+EOF
+    fi
 }
 
 _rootfs_apt() {
@@ -99,11 +141,7 @@ anvil_rootfs_prepare() {
     done
 
     : > "$work/status"
-    cat > "$work/sources.list" <<EOF
-deb $ANVIL_ROOTFS_MIRROR $suite main universe
-deb $ANVIL_ROOTFS_MIRROR $suite-updates main universe
-deb $ANVIL_ROOTFS_MIRROR $suite-security main universe
-EOF
+    anvil_rootfs_write_sources "$work" "$suite"
     cat > "$work/apt.conf" <<EOF
 Dir::Etc::sourcelist "$work/sources.list";
 Dir::Etc::sourceparts "/dev/null";

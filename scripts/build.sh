@@ -111,6 +111,7 @@ cmake -S "$ROOT" -B "$BUILD_DIR" -G Ninja \
     -DANVIL_LTO="$LTO" \
     -DANVIL_WEBKIT="$WEBKIT" \
     -DANVIL_STATIC_LIBSTDCXX="$STATIC_LIBSTDCXX" \
+    -DANVIL_PORTABLE_COMPAT="${ANVIL_PORTABLE_COMPAT:-OFF}" \
     "${EXTRA_CMAKE_ARGS[@]}"
 cmake --build "$BUILD_DIR" -j "$(nproc)"
 

@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Anvil WebView floor probe</title></head>
+<body>
+<pre id="log">probing…</pre>
+<script>
+// Reports which JavaScript features the engine running this page supports.
+//
+// The UI bundle is Monaco + React compiled to ES2017. Monaco additionally
+// contains regular expressions with Unicode property escapes, named capture
+// groups and the dotAll flag, and none of those can be transpiled: a single
+// unsupported one makes the engine reject the whole script, so the window
+// stays blank. Rather than guess a minimum WebKitGTK version, the release
+// scripts run this page in the target userland and read the results.
+//
+// The page reports through the product's own bridge (shell/log), because
+// console forwarding has been observed to drop early lines during shutdown.
+const checks = [
+  ["regex: unicode property escape \\p{L}", () => new RegExp("\\p{L}", "u")],
+  ["regex: named capture group", () => new RegExp("(?<tag>a)")],
+  ["regex: lookbehind", () => new RegExp("(?<=a)b")],
+  ["regex: dotAll flag", () => new RegExp("a.b", "s")],
+  ["regex: unicode escape \\u{41}", () => new RegExp("\\u{41}", "u")],
+  ["syntax: optional chaining", () => (0, eval)("({}).x?.y")],
+  ["syntax: nullish coalescing", () => (0, eval)("null ?? 1")],
+  ["syntax: class fields", () => (0, eval)("class A { x = 1 }; new A().x")],
+  ["api: ResizeObserver", () => typeof ResizeObserver === "function"],
+  ["api: Array.prototype.at", () => typeof [].at === "function"],
+  ["api: Object.fromEntries", () => typeof Object.fromEntries === "function"],
+  ["api: structuredClone", () => typeof structuredClone === "function"],
+];
+
+const results = [];
+for (const [name, fn] of checks) {
+  try {
+    fn();
+    results.push("PASS|" + name);
+  } catch (error) {
+    results.push("FAIL|" + name + "|" + error.name + ": " + error.message);
+  }
+}
+
+function send(message) {
+  window.webkit.messageHandlers.anvil.postMessage(message);
+}
+window.__anvilReceive = () => {};
+for (const result of results) {
+  send({
+    type: "notification",
+    method: "shell/log",
+    params: { line: "WEBVIEW-FLOOR " + result },
+    apiVersion: 1,
+  });
+}
+send({ type: "notification", method: "shell/ready", params: { ok: true }, apiVersion: 1 });
+document.getElementById("log").textContent = results.join("\n");
+</script>
+</body>
+</html>

@@ -13,7 +13,7 @@ pkg_check_modules(WEBKIT2 REQUIRED IMPORTED_TARGET webkit2gtk-${ANVIL_WEBKIT})
 pkg_check_modules(FONTCONFIG REQUIRED IMPORTED_TARGET fontconfig)
 
 add_executable(anvil src/main.cpp)
-target_link_libraries(anvil PRIVATE PkgConfig::WEBKIT2 PkgConfig::FONTCONFIG anvil_hardening)
+target_link_libraries(anvil PRIVATE PkgConfig::WEBKIT2 PkgConfig::FONTCONFIG ${CMAKE_DL_LIBS} anvil_hardening)
 target_compile_definitions(anvil PRIVATE ANVIL_VERSION="${PROJECT_VERSION}")
 target_compile_definitions(anvil PRIVATE ANVIL_WEBKIT_API="${ANVIL_WEBKIT}")
 

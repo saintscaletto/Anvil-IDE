@@ -13,6 +13,11 @@ find_package(PkgConfig REQUIRED)
 # header-only: the same API, compiled into the binary, no runtime dependency.
 option(ANVIL_SPDLOG_HEADER_ONLY "Compile spdlog into the binaries" OFF)
 
+# The portable build runs on glibc older than the build userland's. libstdc++
+# then references pthread_cond_clockwait (glibc 2.30), which Astra 2.12 does not
+# export, so the shim supplies it. Normal packages keep the system symbol.
+option(ANVIL_PORTABLE_COMPAT "Provide symbols newer than the oldest target glibc" OFF)
+
 add_library(anvil_core_lib STATIC
     src/environment.cpp
     src/git.cpp
@@ -37,6 +42,10 @@ add_library(anvil_core_lib STATIC
     src/workspace/watcher.cpp
     src/workspace/workspace.cpp
 )
+if(ANVIL_PORTABLE_COMPAT)
+    target_sources(anvil_core_lib PRIVATE src/util/glibc_compat.c)
+endif()
+
 target_include_directories(anvil_core_lib PUBLIC include)
 if(ANVIL_SPDLOG_HEADER_ONLY)
     # Only the headers are taken from the package: linking -lspdlog here would

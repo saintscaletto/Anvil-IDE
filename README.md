@@ -154,6 +154,12 @@ Arch provide. It is a fallback, not a supported matrix: the command line and
 `anvil-core --self-test` are verified on Debian 12; the GUI is verified on the
 four Ubuntu releases only.
 
+**Astra Linux is not supported yet.** Astra 2.12 (Orel) ships WebKitGTK 2.18,
+whose JavaScriptCore cannot parse regular expressions that Monaco contains, so
+the editor cannot start there. The native shell and core do run on Astra, and
+`scripts/build-astra.sh` measures that and refuses to produce a package that
+would open a blank window. Details and options: BUG-004 in `PROJECT.md`.
+
 apt pulls in the recommended runtime: `bubblewrap`, `clangd-18`, `gdb` or
 `lldb`, `git`, `cmake`, `ninja-build`.
 

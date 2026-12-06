@@ -15,7 +15,12 @@ export default defineConfig({
   plugins: [react(), classicBuild],
   base: "./",
   build: {
-    target: "es2020",
+    // es2017, not es2020: Astra Linux (2.12/Orel) ships WebKitGTK 2.18, whose
+    // JavaScriptCore predates optional chaining and nullish coalescing. A
+    // single unsupported token makes the engine reject the whole bundle, so the
+    // target is set by the oldest supported engine. esbuild downlevels ?. and
+    // ?? here; library functions are handled in src/lib/compat.ts.
+    target: "es2017",
     outDir: "dist",
     assetsDir: "assets",
     assetsInlineLimit: 0,

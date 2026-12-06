@@ -232,6 +232,53 @@ because WebKit's own bubblewrap sandbox cannot nest inside a container. It is a
 test-environment variable, not a product setting, and nothing in the package
 sets it.
 
+## Astra Linux 2.12 (Orel)
+
+Astra is a **repack target**, not a build target. Its public userland
+(`dl.astralinux.ru/astra/stable/2.12_x86-64/repository`, codename `orel`) is
+Debian 9-based:
+
+| Component | Version there |
+|---|---|
+| glibc | 2.24 |
+| GCC | 6.3 (no C++20, no `std::jthread`) |
+| WebKitGTK | 2.18.6 (2017) |
+| spdlog | 1.3.1, header-only (no shared soname) |
+| nlohmann-json | not packaged |
+
+The tree cannot be compiled there, so `scripts/build-astra.sh` assembles the
+package from binaries built on Ubuntu 20.04 (`build/repack/focal`: spdlog
+compiled in, `pthread_cond_clockwait` supplied, glibc floor 2.17) and takes the
+dependency names from `dpkg-shlibdeps` inside an Astra userland.
+
+Before packaging it runs `scripts/check-webview-floor.sh`, which boots the
+built shell in the Astra userland and asks the engine itself which constructs it
+supports. **Today that probe fails**, so no package is produced:
+
+```
+[FAIL] regex: unicode property escape \p{L}
+[FAIL] regex: named capture group
+[FAIL] regex: lookbehind
+[FAIL] regex: dotAll flag
+```
+
+Monaco contains those constructs in its own source. They are syntax, not
+library functions, so they cannot be polyfilled, and a single one makes
+JavaScriptCore reject the entire bundle: the window would stay blank. A package
+that does not open the editor is worse than no package, so the script exits 1
+with this explanation instead of writing an artifact. See BUG-004 in
+`PROJECT.md` for the options.
+
+What *does* work there, verified: `anvil --version`, `anvil-core --version`,
+`anvil-core --self-test`, and the native bridge (the probe page reports its
+results through the product's own `shell/log` channel).
+
+```bash
+./scripts/build-astra.sh            # refuses, with evidence
+./scripts/build-astra.sh --force    # produces the known-blank package, for study
+./scripts/check-webview-floor.sh --suite astra
+```
+
 ## glibc symbol check
 
 ```bash
