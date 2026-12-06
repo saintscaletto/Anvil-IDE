@@ -102,11 +102,22 @@ else
 fi
 
 if command -v appstreamcli >/dev/null 2>&1; then
+    # appstreamcli exits non-zero for warnings too, and one of its checks
+    # resolves the homepage URL, which fails in a network-less build root.
+    # Only errors are a packaging defect; warnings are reported, not fatal.
     appstreamcli validate "$EXTRACT/usr/share/metainfo/dev.anvil.Anvil.metainfo.xml" \
         >/tmp/anvil-appstream.log 2>&1 || {
-            cat /tmp/anvil-appstream.log >&2
-            fail "AppStream metadata validation failed"
+            if grep -q '^E:' /tmp/anvil-appstream.log; then
+                cat /tmp/anvil-appstream.log >&2
+                fail "AppStream metadata validation failed"
+            fi
+            grep -E '^[WE]:' /tmp/anvil-appstream.log >&2 || true
+            warn "AppStream validates with warnings (no packaging errors)"
         }
+    grep -q '^E:' /tmp/anvil-appstream.log && {
+        cat /tmp/anvil-appstream.log >&2
+        fail "AppStream metadata validation failed"
+    }
     pass "AppStream metadata validates"
 else
     warn "appstreamcli not installed"

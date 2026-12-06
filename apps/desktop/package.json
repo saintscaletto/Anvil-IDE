@@ -9,6 +9,7 @@
     "typecheck": "tsc --noEmit",
     "check:contrast": "node scripts/check-contrast.mjs",
     "check:i18n": "node scripts/check-i18n.mjs",
+    "check:compat": "node scripts/check-compat.mjs",
     "preview": "vite preview"
   },
   "dependencies": {

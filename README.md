@@ -4,7 +4,7 @@
 
 A C++-first desktop IDE with a native C++ core, clangd intelligence, and the
 footprint of a lightweight editor. No Electron, no bundled Chromium, no
-telemetry. **0.0.2 · Apache-2.0 · Ubuntu 24.04 LTS**
+telemetry. **0.0.3 · Apache-2.0 · Ubuntu 20.04, 22.04, 24.04, and 26.04 LTS**
 
 ![Anvil IDE — welcome screen, dark theme](docs/screenshots/0.0.2/welcome.png)
 
@@ -134,20 +134,31 @@ detection, an output channel, security status, and a full settings modal.
 
 ## Install
 
+One package per Ubuntu LTS release, built inside that release:
+
 ```bash
-sudo apt install ./anvil_0.0.2-1_amd64.deb
+# 20.04 / 22.04 / 24.04 / 26.04 — pick yours
+sudo apt install ./anvil_0.0.3-1_focal_amd64.deb
 anvil ~/src/my-project
 ```
 
-Ubuntu 24.04 LTS, x86_64, for 0.0.2. Ubuntu 20.04, 22.04, and 26.04 packages
-land in 0.0.3; until then the binaries require glibc ≥ 2.38. apt pulls in the
-recommended runtime: `bubblewrap`, `clangd-18`, `gdb` or `lldb`, `git`,
-`cmake`, `ninja-build`.
+Each `.deb` declares the library names its own release really has — `libgtk-3-0`
+on 20.04 and 22.04, `libgtk-3-0t64` on 24.04 and 26.04, `libspdlog1` vs
+`libspdlog1.12-fmt9` — because it is packaged inside that release by
+`dpkg-shlibdeps`, not by a hardcoded list. x86_64; glibc ≥ 2.31.
 
-The package installs a minimal AppArmor profile for `/usr/bin/bwrap` so
-bubblewrap can create user namespaces on Ubuntu 24.04. If user namespaces are
-blocked entirely, the language server is refused rather than run unsandboxed;
-Security Status explains why.
+Other distributions: untar the `anvil-0.0.3-focal-x86_64.tar.gz` fallback and
+run `bin/anvil`. Debian 12, Fedora and Arch with WebKitGTK 4.0 work that way;
+it is a fallback, not a supported matrix.
+
+apt pulls in the recommended runtime: `bubblewrap`, `clangd-18`, `gdb` or
+`lldb`, `git`, `cmake`, `ninja-build`.
+
+On 24.04 and 26.04 the package also installs a minimal AppArmor profile for
+`/usr/bin/bwrap`, because those releases restrict unprivileged user namespaces.
+On 20.04 and 22.04 there is nothing to lift, so the profile is not shipped. If
+user namespaces are blocked entirely, the language server is refused rather
+than run unsandboxed; Security Status explains why.
 
 Prefer to build it yourself? [`docs/BUILD.md`](docs/BUILD.md).
 
@@ -196,15 +207,11 @@ Full threat model: [`docs/security/threat-model.md`](docs/security/threat-model.
 **0.0.2 — shipped 2026-12-04.** Six themes, font picker, Russian/English UI,
 automatic include resolution, Git panel, benchmarks.
 
-**0.0.3 — every Ubuntu LTS, from 20.04 to 26.04 (priority).**
+**0.0.3 — shipped 2026-12-06.** One project, four Ubuntu LTS releases: a
+`.deb` per release, each built and smoke-tested inside its own userland, plus a
+`tar.gz` fallback and a CI matrix that builds all four on every push.
 
-- Build against the oldest supported release so one project runs on 20.04,
-  22.04, 24.04, and 26.04 without glibc or package-name mismatches.
-- Per-release `.deb` files with correct dependency names, plus a plain `tar.gz`
-  for other distributions.
-- Container smoke tests on every release before a package is published.
-
-**0.0.4 — a complete Git client + navigation.**
+**0.0.4 — a complete Git client + navigation (next).**
 
 - Local Git: branch switching and creation, hunk-level staging and unstaging,
   side-by-side diff editor, history and blame, stash, merge/rebase with explicit
@@ -240,23 +247,35 @@ including the definition of 1.0, is [`PROJECT.md`](PROJECT.md).
 - Startup is above the 500 ms goal; memory is already below the 300 MiB target.
 - No build/run, debugger, integrated terminal, plugin SDK, or AI yet. Those
   panels state their phase instead of pretending to work.
-- Git: 0.0.2 is local-only — no clone/fetch/pull/push, branch switching,
+- Git is local-only — no clone/fetch/pull/push, branch switching,
   merge/rebase, or hunk staging yet. All of that is 0.0.4.
+- 20.04 is ESM-only since April 2025: the package installs and runs, but
+  Canonical no longer ships free security updates for that release.
+- The 20.04 package links libstdc++ statically (about 1.5 MB) so it does not
+  require a newer runtime than 20.04 provides.
 - Native GTK file dialogs follow the system locale, not the in-app language.
 - The APT repository in `dist/` uses a demonstration key; do not publish it.
 
 ## Build and test
 
 ```bash
-./scripts/test.sh          # 78 core/security/integration tests
-./scripts/build.sh release # release binaries + UI bundle
-./scripts/build-deb.sh     # .deb, SBOM, signed local APT repo
-./scripts/verify-deb.sh dist/anvil_0.0.2-1_amd64.deb
-./scripts/bench-compare.sh # Anvil vs VS Code (needs Xvfb + code)
+./scripts/build-distro-matrix.sh   # every .deb, each in its own release
+./scripts/test.sh                  # 78 core/security/integration tests
+./scripts/build.sh release         # release binaries + UI bundle
+./scripts/build-deb.sh             # this release's .deb, SBOM, signed APT repo
+./scripts/smoke-deb.sh dist/focal/anvil_0.0.3-1_amd64.deb --suite focal
+./scripts/build-tarball.sh         # non-Debian fallback
+./scripts/check-glibc-symbols.sh focal build/release/shell/anvil
+./scripts/bench-compare.sh         # Anvil vs VS Code (needs Xvfb + code)
 ```
 
 UI gates: `npm run typecheck`, `npm run build`, `npm run check:contrast`,
-`npm run check:i18n`.
+`npm run check:i18n`, `npm run check:compat` (the last one rejects syntax that
+WebKitGTK 4.0's JavaScriptCore cannot parse).
+
+The release artifacts come from `scripts/build-distro-matrix.sh`, not from the
+developer's machine: the same command produces the 20.04, 22.04, 24.04 and
+26.04 packages whether you run it on 26.04 or on 22.04.
 
 ## Project documents
 
@@ -268,6 +287,7 @@ UI gates: `npm run typecheck`, `npm run build`, `npm run check:contrast`,
 | [`docs/BUILD.md`](docs/BUILD.md) | Build, sysroot fallback, packaging |
 | [`docs/benchmarks.md`](docs/benchmarks.md) | Anvil's own measurements |
 | [`docs/benchmarks-vscode.md`](docs/benchmarks-vscode.md) | Head-to-head with VS Code |
+| [`docs/releases/v0.0.3.md`](docs/releases/v0.0.3.md) | 0.0.3 release notes |
 | [`docs/releases/v0.0.2.md`](docs/releases/v0.0.2.md) | 0.0.2 release notes |
 
 ## License

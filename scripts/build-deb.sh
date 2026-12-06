@@ -194,7 +194,10 @@ gpgv --keyring "$ROOT/dist/anvil-test-key.gpg" \
 (cd "$DIST" && sha256sum "anvil_${VERSION}_${ARCH}.deb" > SHA256SUMS)
 
 echo "== verify =="
-ANVIL_SUITE="$SUITE" "$ROOT/scripts/verify-deb.sh" "$DEB"
+# verify-deb is the structural gate (metadata, layout, glibc, dependencies,
+# signing). The GUI is exercised by smoke-deb.sh under its own Xvfb, so this
+# stage must not depend on the caller's DISPLAY.
+ANVIL_SUITE="$SUITE" ANVIL_SKIP_GUI_SMOKE=1 "$ROOT/scripts/verify-deb.sh" "$DEB"
 
 cat <<SUMMARY
 

@@ -65,9 +65,22 @@ export function pathForModel(model: monaco.editor.ITextModel): string | undefine
 }
 
 function detectEol(content: string): monaco.editor.EndOfLineSequence {
-  const crlf = (content.match(/\r\n/g) ?? []).length;
-  const lf = (content.match(/(?<!\r)\n/g) ?? []).length;
-  return crlf > lf
+  // JavaScriptCore before WebKitGTK 2.40 (Ubuntu 20.04 and 22.04) does not
+  // support lookbehind assertions, and a regex literal that uses one makes
+  // the engine reject the whole bundle at parse time: the window never gets
+  // __anvilReceive and the app shows a blank frame. Count bare LF explicitly
+  // instead of matching /(?<!\r)\n/ so the same bundle runs on old WebKit.
+  let crlf = 0;
+  let bareLf = 0;
+  for (let index = 0; index < content.length; index += 1) {
+    if (content.charCodeAt(index) !== 10) continue;
+    if (index > 0 && content.charCodeAt(index - 1) === 13) {
+      crlf += 1;
+    } else {
+      bareLf += 1;
+    }
+  }
+  return crlf > bareLf
     ? monaco.editor.EndOfLineSequence.CRLF
     : monaco.editor.EndOfLineSequence.LF;
 }

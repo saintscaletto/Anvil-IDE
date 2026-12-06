@@ -3,6 +3,12 @@
 > Current roadmap, release scope, and the Bugs/Improvements backlog live in
 > `PROJECT.md` at the repository root. This file is the historical 0.0.1
 > verification record.
+>
+> For 0.0.3 the per-release verification record is produced by
+> `scripts/build-distro-matrix.sh` and summarised in `docs/BUILD.md`; the
+> release notes are `docs/releases/v0.0.3.md`. The 0.0.1 items below that were
+> blocked by an unprivileged build container are resolved there: each 0.0.3
+> package is installed, run, and removed inside its target release.
 
 This is the honest status of the Phase 1 MVP and the release checklist for
 this iteration. Checked means implemented and verified by tests or E2E

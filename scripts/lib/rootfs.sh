@@ -31,11 +31,12 @@ anvil_rootfs_packages() {
 base-files base-passwd bash dash coreutils sed grep findutils tar gzip diffutils
 perl libc-bin dpkg apt libpam-runtime
 libc6 libgcc1 libstdc++6
-${compiler_pkgs[*]} binutils make cmake ninja-build pkg-config dpkg-dev
+${compiler_pkgs[*]} binutils make cmake ninja-build pkg-config dpkg-dev apt-utils
 libwebkit2gtk-${webkit}-dev libjavascriptcoregtk-${webkit}-dev libgtk-3-dev
 libfontconfig1-dev nlohmann-json3-dev libspdlog-dev libgtest-dev
 xvfb xauth fonts-dejavu-core bubblewrap libgl1-mesa-dri
-shared-mime-info desktop-file-utils appstream gnupg xz-utils ca-certificates
+shared-mime-info desktop-file-utils appstream python3 gnupg gpgv xz-utils
+ca-certificates
 EOF
 }
 
@@ -57,7 +58,10 @@ anvil_rootfs_prepare() {
     fi
 
     echo "rootfs: building $(anvil_release_label "$suite") in $root" >&2
-    rm -rf "$root" "$work"
+    # Keep the downloaded package cache across rebuilds; only the unpacked
+    # tree is thrown away, so a changed package list does not re-download
+    # everything.
+    rm -rf "$root"
     mkdir -p "$work"/{lists,archives,state,etc,debs} "$root"/{var/lib/dpkg,var/log,tmp}
 
     : > "$work/status"
@@ -146,11 +150,18 @@ anvil_rootfs_run() {
         shift 2
     done
     shift
+    # The repository is bound read-write: build trees and dist/ live inside it
+    # and are gitignored, exactly as in the container driver.
+    # --clearenv matters: the caller's LANGUAGE/LC_*/LANG leak into the
+    # namespace and make apt, dpkg and gettext print translated output, which
+    # any script that parses their text (apt-cache policy, for one) then
+    # silently fails to understand.
     bwrap --bind "$root" / --dev /dev --proc /proc --tmpfs /tmp \
-        --ro-bind "$repo" /src "${mounts[@]}" \
-        --unshare-all --uid 0 --gid 0 \
+        --bind "$repo" /src "${mounts[@]}" \
+        --unshare-all --uid 0 --gid 0 --clearenv \
         --setenv PATH /usr/sbin:/usr/bin:/sbin:/bin \
         --setenv HOME /root \
+        --setenv LANG C.UTF-8 \
         --setenv LC_ALL C.UTF-8 \
         --setenv DEBIAN_FRONTEND noninteractive \
         --chdir /src "$@"

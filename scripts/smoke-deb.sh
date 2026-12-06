@@ -45,27 +45,91 @@ fail() { printf '  [FAIL] %s\n' "$1" >&2; exit 1; }
 
 echo "Smoke test: $DEB on $(anvil_release_label "$SUITE")"
 [ -f "$DEB" ] || fail "package missing"
+# apt only treats an argument as a local file when it looks like a path.
+case "$DEB" in
+    /*) DEB_PATH="$DEB" ;;
+    *) DEB_PATH="$(cd "$(dirname "$DEB")" && pwd)/$(basename "$DEB")" ;;
+esac
 
 UPSTREAM="$(sed -n 's/.*inline constexpr std::string_view kVersion = "\([^"]*\)".*/\1/p' \
     "$ROOT/core/include/anvil/version.hpp" 2>/dev/null || true)"
 [ -n "$UPSTREAM" ] || UPSTREAM="$(dpkg-deb -f "$DEB" Version | sed 's/[-~].*//;s/+.*//')"
 
+# A dependency resolves if the release's own apt indexes offer a candidate
+# satisfying the version constraint. Checking each name directly is stricter
+# than `apt-get install -s ./pkg`, which also re-validates the health of the
+# whole (deliberately minimal) build rootfs and reports unrelated breakage.
+if command -v apt-cache >/dev/null 2>&1; then
+    DEPENDS="$(dpkg-deb -f "$DEB" Depends)"
+    UNRESOLVED=""
+    IFS=',' read -ra DEP_ENTRIES <<< "$DEPENDS"
+    for entry in "${DEP_ENTRIES[@]}"; do
+        entry="$(printf '%s' "$entry" | sed 's/^ *//;s/ *$//')"
+        [ -n "$entry" ] || continue
+        resolved=0
+        # A dependency may offer alternatives ("a | b"); one is enough.
+        IFS='|' read -ra ALTERNATIVES <<< "$entry"
+        for alternative in "${ALTERNATIVES[@]}"; do
+            alternative="$(printf '%s' "$alternative" | sed 's/^ *//;s/ *$//')"
+            name="$(printf '%s' "$alternative" | sed 's/[ (:].*//')"
+            constraint=""
+            case "$alternative" in
+                *'('*')'*) constraint="$(printf '%s' "$alternative" | sed 's/^[^(]*(//;s/)$//')" ;;
+            esac
+            # apt-cache can briefly return nothing while another apt process
+            # holds the lists lock, so retry rather than calling the package
+            # unresolvable on timing. Collect every version the release offers
+            # for this name. The
+            # "Candidate:" label is translated by gettext, so it is not parsed;
+            # the version table lines are structural and locale-independent.
+            versions=""
+            for _ in 1 2 3; do
+                versions="$(apt-cache policy "$name" 2>/dev/null |
+                    awk '/^ *\*\*\* / || /^ +[0-9]/ { print $2 }')"
+                [ -n "$versions" ] && break
+                sleep 1
+            done
+            [ -n "$versions" ] || continue
+            if [ -z "$constraint" ]; then
+                resolved=1
+                break
+            fi
+            op="$(printf '%s' "$constraint" | awk '{print $1}')"
+            want="$(printf '%s' "$constraint" | awk '{print $2}')"
+            for candidate in $versions; do
+                if dpkg --compare-versions "$candidate" "$op" "$want" 2>/dev/null; then
+                    resolved=1
+                    break 2
+                fi
+            done
+            continue
+        done
+        if [ "$resolved" = 0 ]; then
+            UNRESOLVED="$UNRESOLVED $entry"
+        fi
+    done
+    if [ -n "$UNRESOLVED" ]; then
+        fail "unresolvable dependencies on $(anvil_release_label "$SUITE"):$UNRESOLVED"
+    fi
+    pass "every dependency resolves in this release's apt indexes"
+else
+    warn "apt-cache is not installed; skipping dependency resolution check"
+fi
+
+# Also ask apt itself, but only treat it as fatal when it fails for a reason
+# that mentions this package's own dependency list; the build rootfs is not a
+# complete system and may carry unrelated unpacked-but-unconfigured packages.
 if command -v apt-get >/dev/null 2>&1; then
     APT_LOG="$(mktemp /tmp/anvil-apt-XXXXXX)"
-    if apt-get -s install "$DEB" >"$APT_LOG" 2>&1; then
-        pass "apt-get install -s resolves the dependency list"
+    if apt-get -s install "$DEB_PATH" >"$APT_LOG" 2>&1; then
+        pass "apt-get install -s accepts the package"
+    elif grep -q "anvil" "$APT_LOG"; then
+        cat "$APT_LOG" >&2
+        fail "apt-get install -s rejects the package"
     else
-        # apt-get -s exits 0 even for "unmet dependencies" in some releases;
-        # inspect the text as well before declaring failure.
-        if grep -q 'unmet dependencies\|E:' "$APT_LOG"; then
-            cat "$APT_LOG" >&2
-            fail "dependencies do not resolve on $(anvil_release_label "$SUITE")"
-        fi
-        pass "apt-get install -s resolves the dependency list (with warnings)"
+        warn "apt-get -s reports pre-existing rootfs state; see build/matrix logs"
     fi
     rm -f "$APT_LOG"
-else
-    warn "apt-get is not installed; skipping dependency simulation"
 fi
 
 EXTRACT="$(mktemp -d /tmp/anvil-smoke-XXXXXX)"
@@ -135,16 +199,6 @@ else
     pass "bubblewrap sandbox is available"
 fi
 
-if [ "$DO_INSTALL" = "1" ] && command -v dpkg >/dev/null 2>&1; then
-    dpkg -r anvil >/tmp/anvil-dpkg-remove.log 2>&1 || {
-        tail -20 /tmp/anvil-dpkg-remove.log >&2
-        fail "dpkg -r failed"
-    }
-    [ ! -e /usr/bin/anvil ] || fail "anvil still installed after removal"
-    [ ! -e /usr/lib/anvil/anvil-core ] || fail "anvil-core still installed after removal"
-    pass "dpkg -r removes the package"
-fi
-
 if command -v Xvfb >/dev/null 2>&1; then
     DISPLAY_NUM=":${ANVIL_SMOKE_DISPLAY:-99}"
     Xvfb "$DISPLAY_NUM" -screen 0 1400x900x24 >/tmp/anvil-xvfb.log 2>&1 &
@@ -169,6 +223,16 @@ if command -v Xvfb >/dev/null 2>&1; then
     fi
 else
     warn "Xvfb is not installed; GUI smoke test skipped"
+fi
+
+if [ "$DO_INSTALL" = "1" ] && command -v dpkg >/dev/null 2>&1; then
+    dpkg -r anvil >/tmp/anvil-dpkg-remove.log 2>&1 || {
+        tail -20 /tmp/anvil-dpkg-remove.log >&2
+        fail "dpkg -r failed"
+    }
+    [ ! -e /usr/bin/anvil ] || fail "anvil still installed after removal"
+    [ ! -e /usr/lib/anvil/anvil-core ] || fail "anvil-core still installed after removal"
+    pass "dpkg -r removes the package"
 fi
 
 echo "PASS: $DEB on $(anvil_release_label "$SUITE")"

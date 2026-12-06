@@ -142,8 +142,13 @@ container_build() {
             apt-get update -qq
             apt-get install -y -qq --no-install-recommends $packages >/dev/null
             cd /src
-            scripts/build-deb.sh 2>&1 | tee /logs/$suite.log
-            scripts/smoke-deb.sh dist/$suite/anvil_*.deb --suite $suite 2>&1 | tee -a /logs/$suite.log
+            export ANVIL_BUILD_DIR=/src/build/matrix/$suite/release
+            export ANVIL_TEST_BUILD_DIR=/src/build/matrix/$suite/tests
+            export ANVIL_SKIP_UI=1
+            scripts/build-deb.sh 2>&1 | tee build/matrix/logs/$suite.log
+            if [ \"\${ANVIL_SKIP_SMOKE:-0}\" != 1 ]; then
+                scripts/smoke-deb.sh dist/$suite/anvil_*.deb --suite $suite 2>&1 | tee -a build/matrix/logs/$suite.log
+            fi
         "
 }
 
@@ -153,14 +158,20 @@ rootfs_build() {
     local rootfs="$base/rootfs" work="$base/rootfs-work"
     mkdir -p "$base" "$LOG_DIR"
     anvil_rootfs_prepare "$suite" "$rootfs" "$work"
+    # Build trees live per release: a cache configured on the host or for
+    # another release is not reusable and would fail loudly (or worse, quietly
+    # link against the wrong libraries).
     ANVIL_SKIP_SMOKE="${ANVIL_SKIP_SMOKE:-0}" \
     ANVIL_SUITE="$suite" \
-    anvil_rootfs_run "$rootfs" "$ROOT" -- /bin/bash -lc "
+    ANVIL_SKIP_UI=1 anvil_rootfs_run "$rootfs" "$ROOT" -- /bin/bash -lc "
         set -euo pipefail
         cd /src
-        scripts/build-deb.sh 2>&1 | tee '$LOG_DIR/$suite.log'
+        export ANVIL_BUILD_DIR=/src/build/matrix/$suite/release
+        export ANVIL_TEST_BUILD_DIR=/src/build/matrix/$suite/tests
+        export ANVIL_SKIP_UI=1
+        scripts/build-deb.sh 2>&1 | tee build/matrix/logs/$suite.log
         if [ \"\${ANVIL_SKIP_SMOKE:-0}\" != 1 ]; then
-            scripts/smoke-deb.sh dist/$suite/anvil_*.deb --suite $suite 2>&1 | tee -a '$LOG_DIR/$suite.log'
+            scripts/smoke-deb.sh dist/$suite/anvil_*.deb --suite $suite 2>&1 | tee -a build/matrix/logs/$suite.log
         fi
     "
 }
@@ -168,6 +179,8 @@ rootfs_build() {
 host_build() {
     local suite="$1"
     ANVIL_SUITE="$suite" ANVIL_SKIP_SMOKE="${ANVIL_SKIP_SMOKE:-0}" \
+        ANVIL_BUILD_DIR="$ROOT/build/matrix/$suite/release" \
+        ANVIL_TEST_BUILD_DIR="$ROOT/build/matrix/$suite/tests" \
         "$ROOT/scripts/build-deb.sh" 2>&1 | tee "$LOG_DIR/$suite.log"
     if [ "${ANVIL_SKIP_SMOKE:-0}" != 1 ]; then
         ANVIL_SUITE="$suite" "$ROOT/scripts/smoke-deb.sh" dist/"$suite"/anvil_*.deb \

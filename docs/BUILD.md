@@ -1,96 +1,136 @@
-# Building Anvil 0.0.2
+# Building Anvil 0.0.3
 
 ## Supported platforms
 
-| Release | Status |
-|---|---|
-| Ubuntu 24.04 LTS (noble), x86_64 | Supported today (0.0.2) |
-| Ubuntu 22.04 LTS (jammy), x86_64 | 0.0.3 (IMP-016) |
-| Ubuntu 20.04 LTS (focal), x86_64 | 0.0.3 (IMP-016) |
-| Ubuntu 26.04 LTS, x86_64 | Builds and passes tests today; supported in 0.0.3 (IMP-016) |
-| Debian 12+ via the `tar.gz` fallback | 0.0.3 (IMP-016) |
-| Other architectures, Windows, macOS | Not planned |
+| Release | Package | WebKitGTK | glibc floor |
+|---|---|---|---|
+| Ubuntu 20.04 LTS (focal), x86_64 | `dist/focal/anvil_0.0.3-1_amd64.deb` | 4.0 | 2.31 |
+| Ubuntu 22.04 LTS (jammy), x86_64 | `dist/jammy/anvil_0.0.3-1_amd64.deb` | 4.1 | 2.35 |
+| Ubuntu 24.04 LTS (noble), x86_64 | `dist/noble/anvil_0.0.3-1_amd64.deb` | 4.1 | 2.39 |
+| Ubuntu 26.04 LTS (resolute), x86_64 | `dist/resolute/anvil_0.0.3-1_amd64.deb` | 4.1 | 2.43 |
+| Debian 12+, Fedora, Arch via the `tar.gz` | `dist/focal/anvil-0.0.3-focal-x86_64.tar.gz` | 4.0 | 2.31 |
+| Other architectures, Windows, macOS | not planned | | |
 
-The 0.0.2 package is built on 24.04 and therefore requires glibc ≥ 2.38 plus
-the time64 package names (`libgtk-3-0t64`). It cannot install on 20.04 or
-22.04. The 0.0.3 work builds on the oldest supported release, adds a
-`webkit2gtk-4.0` variant for 20.04, and emits one package per release; see
-`PROJECT.md` §7.10 and IMP-016.
+One source tree produces all four packages. Each is configured, compiled,
+tested, packaged and smoke-tested **inside the userland it targets**, so
+`dpkg-shlibdeps` records that release's real dependency names
+(`libgtk-3-0` vs `libgtk-3-0t64`, `libspdlog1` vs `libspdlog1.12-fmt9`) and no
+binary requires a `GLIBC_*` symbol newer than the release ships.
 
-Build on Ubuntu 24.04 LTS (noble), x86_64, for the current 0.0.2 release.
+## The rule that keeps the matrix honest
 
-## Developing on Ubuntu 26.04
+**Your development machine's Ubuntu release must not decide what the release
+artifacts contain.**
 
-Development on 26.04 works as of 2026-12-04, verified in the official
-`ubuntu:26.04` container (GCC 15.2, CMake 4.2.3, glibc 2.43, WebKitGTK 2.52.6,
-GTK 3.24.52):
+- `scripts/build.sh` and `scripts/build-deb.sh` detect the release they are
+  running in and build for it; `build-deb.sh` refuses to package for a release
+  other than the one it runs on.
+- `scripts/build-distro-matrix.sh` is the only supported way to produce a
+  release set. It builds the four packages, one after another, each in its own
+  userland.
+- `.github/workflows/distro-matrix.yml` runs the same thing on every push, so a
+  change that only works on 26.04 fails CI instead of shipping.
 
-- Configure and release build with `-Werror`: clean, zero warnings.
-- `ctest` (as `./scripts/test.sh` runs it): 78/78 pass.
-- `anvil-core` and `anvil` report the expected version.
+Developing on 26.04 is fine: run `scripts/build-distro-matrix.sh` (or a subset)
+and the artifacts are 20.04-based, 22.04-based, and so on, regardless of the
+host.
 
-Two rules matter for 26.04:
-
-1. **Develop on 26.04, but never build the release `.deb` there.** Binaries
-   built on 26.04 require glibc 2.43 and cannot run on 20.04/22.04/24.04.
-   Package builds must run in the container for the *oldest* supported release
-   (IMP-016).
-2. **`-Werror` moves with the compiler.** New GCC releases add diagnostics.
-   If a future toolchain breaks the build on a warning, `cmake
-   -DANVIL_WERROR=OFF` is the documented escape hatch; then fix the warning
-   rather than shipping with it.
-
-Three portability fixes were needed to build on 26.04: an ambiguous
-`std::optional<Json>` conversion (GCC 15), an unchecked `write()` in a test, and
-a test that assumed `/usr/bin/true` is a regular file (26.04 ships it as a
-symlink to `gnutrue`).
-
-## 1. Recommended: install the build dependencies
+## Quick start: build all four packages
 
 ```bash
-sudo apt update
-sudo apt install -y \
-  build-essential cmake ninja-build pkg-config \
-  nlohmann-json3-dev libspdlog-dev libgtest-dev \
-  libwebkit2gtk-4.1-dev libgtk-3-dev \
-  nodejs npm \
-  clangd-18 clang-18
+./scripts/build-distro-matrix.sh              # all four releases
+./scripts/build-distro-matrix.sh focal noble  # a subset, codename or version
 ```
 
-`clangd-18` is only required to exercise C/C++ intelligence; the application
-still builds and opens files without it.
+The driver is picked automatically:
 
-## 2. Unprivileged container fallback
+| Driver | Needs | Used when |
+|---|---|---|
+| `container` | `podman` or `docker` | preferred; CI uses this |
+| `rootfs` | `bubblewrap` (unprivileged user namespaces) | no container runtime available |
+| `host` | a supported Ubuntu host | quick local check of one release only |
 
-If you cannot use `sudo`, the repository can extract the required development
-packages into a local sysroot:
+Force one with `--driver rootfs` (or `ANVIL_DRIVER=rootfs`).
+
+Outputs:
+
+```
+dist/focal/anvil_0.0.3-1_amd64.deb
+dist/focal/sbom.json
+dist/focal/apt/                 signed APT repository for the focal suite
+dist/focal/SHA256SUMS
+dist/jammy/...  dist/noble/...  dist/resolute/...
+build/matrix/logs/<codename>.log
+```
+
+### The rootfs driver
+
+On a machine without root and without a container runtime (a locked-down
+workstation or a restricted CI runner), the rootfs driver assembles the target
+userland from that release's own packages:
+
+1. `apt-get` resolves the build dependency closure against the release's
+   `main`/`universe` indexes;
+2. the `.deb` payloads are unpacked and merged-/usr is recreated;
+3. `dpkg` registers them inside a `bwrap` user namespace where uid 0 maps to
+   the calling user, so maintainer scripts run with the correct paths;
+4. the build, tests, packaging and smoke test run in that namespace.
+
+Nothing is installed on the host and no root is required. The first run per
+release downloads the closure (roughly 350 MB, mostly WebKitGTK development
+packages) into `build/matrix/<codename>/rootfs-work/archives`; later runs reuse
+it.
+
+### The container driver
+
+Uses `ubuntu:<release>` images and installs the same package list inside the
+container. This is what CI runs. Containers restrict unprivileged user
+namespaces, so inside them the product's own clangd sandbox cannot start; the
+smoke test asserts the **fail-closed** path instead (see below).
+
+## Build one release by hand
+
+Inside the release you are targeting:
+
+```bash
+sudo apt install build-essential cmake ninja-build pkg-config \
+  nlohmann-json3-dev libspdlog-dev libgtest-dev \
+  libwebkit2gtk-4.1-dev libgtk-3-dev libfontconfig1-dev \
+  nodejs npm dpkg-dev
+
+./scripts/build.sh release       # release binaries + UI bundle
+./scripts/build-deb.sh           # package for this release only
+./scripts/verify-deb.sh dist/$(lsb_release -sc)/anvil_0.0.3-1_amd64.deb
+```
+
+On 20.04 the compiler is `g++-10` (the default GCC 9 has no `std::jthread`):
+
+```bash
+sudo apt install g++-10 gcc-10
+CC=gcc-10 CXX=g++-10 ./scripts/build.sh release
+```
+
+`scripts/build.sh` already selects `gcc-10`/`g++-10` when the detected release
+is focal, and links the focal package against a static libstdc++ so users do
+not need a newer runtime than 20.04 provides. The cost is roughly 1.5 MB in
+that package; the other three link dynamically.
+
+## Unprivileged development sysroot
+
+If you cannot use `sudo` and do not want to run the full matrix, the older
+sysroot helper still works for a *host-matching* build:
 
 ```bash
 ./scripts/setup-sysroot.sh
 source .sysroot/env.sh
+./scripts/build.sh release
 ```
 
-The script uses `apt-get download` and `dpkg-deb -x`; it does not install
-anything system-wide. It is a development convenience, not a replacement for
-the Debian Build-Depends.
+It is a development convenience, not a replacement for the Debian
+Build-Depends, and it cannot produce packages for a release other than the
+host's.
 
-## 3. Build
-
-```bash
-./scripts/build.sh release    # release binaries + production UI
-./scripts/build.sh dev        # debug binaries, tests enabled
-```
-
-Outputs:
-
-- `build/release/core/anvil-core`
-- `build/release/shell/anvil`
-- `apps/desktop/dist/` (UI)
-
-The shell needs the WebKitGTK development package only at build time. At
-runtime it uses the system `libwebkit2gtk-4.1-0` and GTK 3 libraries.
-
-## 4. Run from the build tree
+## Run from the build tree
 
 ```bash
 ./scripts/run-dev.sh /path/to/project
@@ -108,15 +148,15 @@ export ANVIL_DEV_LD_LIBRARY_PATH=$PWD/.sysroot/root/usr/lib/x86_64-linux-gnu
 ```
 
 The unsafe override is compiled only when `ANVIL_DEV_MODE=ON`. It is never
-available in the release `.deb`.
+available in a release `.deb`.
 
-## 5. Tests
+## Tests
 
 ```bash
 ./scripts/test.sh
 ```
 
-This configures `build/tests` with GoogleTest and runs 55 tests, including:
+This configures `build/tests` with GoogleTest and runs 78 tests, including:
 
 - every IPC validator and JSON-RPC framing;
 - path traversal and symlink escapes;
@@ -125,29 +165,12 @@ This configures `build/tests` with GoogleTest and runs 55 tests, including:
 - LSP transport and a fake-server client handshake/hover/diagnostics test;
 - a full `anvil-core` stdio lifecycle.
 
-## 6. Prepare the C++ fixture and run the shell E2E test
+The suite is version-sensitive and is part of the matrix: it runs on 20.04 with
+CMake 3.16, GCC 10, nlohmann_json 3.7, spdlog 1.5 and GTest 1.10, and on the
+newer releases with their own toolchains. A change that needs a newer library
+than focal provides fails there first.
 
-The fixture's `compile_commands.json` is generated, not committed. On a fresh
-clone, configure it once so clangd can resolve project headers:
-
-```bash
-./scripts/prepare-fixtures.sh
-```
-
-This runs CMake configuration only; it does not compile and does not execute
-any project script. Then run the shell E2E/allowlist test:
-
-```bash
-./scripts/test-e2e.sh
-```
-
-This loads a minimal test page in the real WebKit shell. The page tries
-`workspace/open` for `/etc` (the shell must reject it as outside the allowed
-workspace set) and then for the CLI workspace (the shell and core must accept
-it). It is also a regression test for the native bridge and the workspace
-security gate.
-
-## 7. UI checks
+## UI checks
 
 ```bash
 cd apps/desktop
@@ -162,7 +185,61 @@ The build uses Vite IIFE output plus a deferred classic script tag so that the
 bundle works from `file://` inside WebKitGTK. Monaco is loaded as a single
 bundle but the editor instance is created only when the first file opens.
 
-## 8. E2E and screenshots
+The UI bundle is platform-independent, so the matrix builds it once on the host
+and copies it into each package. Pass `ANVIL_REBUILD_UI=1` to force a rebuild.
+
+## Package smoke test
+
+```bash
+./scripts/smoke-deb.sh dist/focal/anvil_0.0.3-1_amd64.deb --suite focal
+```
+
+Run it **inside the target release** (the matrix does this for you). It checks,
+in order:
+
+1. `apt-get -s install` resolves the package's dependency list;
+2. `dpkg -i`, then `dpkg -r`, leaving no binary behind;
+3. `anvil --version`, `anvil-core --version`, `anvil-core --self-test`;
+4. the GUI starts under Xvfb, loads the packaged UI, and reaches the
+   shell-ready handshake (`SMOKE_OK`).
+
+**Fail-closed assertion.** When bubblewrap cannot create a user namespace —
+which is true inside containers and build namespaces — the self-test must
+report `sandboxAvailable: false` *with a reason*. The smoke test fails if the
+sandbox is unavailable and unexplained, so "works because the sandbox was
+skipped" cannot pass as success.
+
+`WEBKIT_DISABLE_SANDBOX_THIS_IS_DANGEROUS=1` is set for the GUI step only,
+because WebKit's own bubblewrap sandbox cannot nest inside a container. It is a
+test-environment variable, not a product setting, and nothing in the package
+sets it.
+
+## glibc symbol check
+
+```bash
+./scripts/check-glibc-symbols.sh focal ./build/release/shell/anvil
+```
+
+Fails when a binary requires a `GLIBC_*` symbol newer than the target release
+ships. `build-deb.sh`, `verify-deb.sh` and `build-tarball.sh` all run it, so a
+mistaken build on too new a host is caught before the package is published.
+glibc is forward-compatible, never backward: an artifact built on 20.04 runs
+on 26.04, not the other way round.
+
+## tar.gz fallback
+
+```bash
+./scripts/build-tarball.sh
+```
+
+Produces `dist/focal/anvil-<version>-focal-x86_64.tar.gz` with `bin/anvil`,
+`bin/anvil-core`, `share/anvil/ui/` and the documentation. The shell finds the
+core next to its own binary and the UI two levels up, so the directory can be
+unpacked anywhere. The archive is deterministic (`--sort=name`,
+`--owner=0 --group=0`, fixed mtime) and is re-extracted and executed as part of
+the script.
+
+## E2E and screenshots
 
 The shell provides test hooks:
 
@@ -180,58 +257,25 @@ build/dev/shell/anvil --e2e \
   --screenshot /tmp/anvil-hover.png --screenshot-delay 8 --dev
 ```
 
-`--smoke-test` verifies that WebKit, React, Monaco (on demand), the shell
-bridge, and `anvil-core` all start. `--screenshot` captures the web view
-through `WebKitWebView.get_snapshot()`.
+The fixture's `compile_commands.json` is generated, not committed; run
+`./scripts/prepare-fixtures.sh` once, then `./scripts/test-e2e.sh`.
 
-## 9. Build the `.deb`
-
-```bash
-./scripts/build-deb.sh                        # final 0.0.2-1
-ANVIL_PRERELEASE=pre4 ./scripts/build-deb.sh  # 0.0.2~pre4-1
-```
+## Release metadata
 
 The upstream version comes from `core/include/anvil/version.hpp`;
-`scripts/check-version.sh` (also run by `scripts/test.sh`) fails if the CMake
-project, shell, UI manifest, Debian changelog, or AppStream metadata drift from
-it. `ANVIL_PRERELEASE` adds the Debian `~` suffix so apt sorts the pre-release
-before the final package.
+`scripts/check-version.sh` (also run by `scripts/test.sh` and by CI) fails if
+the CMake project, shell, UI manifest, Debian changelog, or AppStream metadata
+drift from it. `ANVIL_PRERELEASE=pre4` adds the Debian `~` suffix so apt sorts
+the pre-release before the final package.
 
-Artifacts are written to `dist/`:
+## AppArmor and user namespaces
 
-- `anvil_0.0.2-1_amd64.deb` (pre-release)
-- `sbom.json`
-- `apt/` — a signed local Apt repository layout
-- `anvil-test-key.asc` — demonstration signing key (not for production)
+Ubuntu 23.10 and later restrict unprivileged user namespaces through AppArmor.
+The package for 24.04 and 26.04 installs a minimal profile for `/usr/bin/bwrap`
+that grants `userns`; it is a conffile and is removed on purge. On 20.04 and
+22.04 the profile is **not** shipped — there is no restriction to lift and the
+file would be dead weight.
 
-Install locally with:
-
-```bash
-sudo apt install ./dist/anvil_0.0.2-1_amd64.deb
-anvil ~/src/my-project
-```
-
-The package Recommends `bubblewrap`, `clangd-18`, `gdb | lldb`, `git`,
-`cmake`, and `ninja-build`. Language intelligence is disabled gracefully if
-clangd or bubblewrap is not installed.
-
-On Ubuntu 24.04 the package installs a minimal AppArmor profile for
-`/usr/bin/bwrap` that grants `userns`. Ubuntu's default user-namespace
-restriction otherwise prevents bubblewrap from starting. The profile is a
-conffile and is removed on purge. Systems that block user namespaces entirely
-(including many containers) will see the language server fail closed; the
-Security Status dialog shows the exact reason.
-
-## 10. Verification
-
-```bash
-./scripts/verify-deb.sh dist/anvil_0.0.2-1_amd64.deb
-```
-
-The verifier checks the package metadata, extracts it into a temporary root,
-runs `anvil --version`, `anvil-core --version`, `anvil-core --self-test`, a GUI
-smoke test when a display is available, validates the desktop/AppStream files,
-checks for missing shared libraries, and checks RPATH and size limits.
-
-`lintian` is not available in the reference environment; the script prints a
-note instead of pretending it ran.
+If user namespaces are blocked entirely (containers, some hardened kernels),
+the language server is refused rather than run unsandboxed, and Security Status
+shows the exact reason from `anvil-core --self-test`.

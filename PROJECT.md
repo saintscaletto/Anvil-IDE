@@ -6,14 +6,14 @@
 
 | Field | Value |
 |---|---|
-| File version | 2.3 |
-| Applies to | Anvil IDE **0.0.2** (released) |
-| Last updated | 2026-12-04 |
+| File version | 2.4 |
+| Applies to | Anvil IDE **0.0.3** (released) |
+| Last updated | 2026-12-06 |
 | Owner | Project author |
 | Repository | `github.com/saintscaletto/anvilide` |
-| Working branch | `main` (0.0.2 released) |
-| Current artifact | `dist/anvil_0.0.2-1_amd64.deb` (1.40 MiB) |
-| Target platform | Ubuntu 20.04 – 26.04 LTS, x86_64 (20.04/26.04 land in 0.0.3) |
+| Working branch | `devel/0.0.3` (0.0.3 released) |
+| Current artifact | `dist/<codename>/anvil_0.0.3-1_amd64.deb` (focal, jammy, noble, resolute) |
+| Target platform | Ubuntu 20.04, 22.04, 24.04, 26.04 LTS, x86_64 |
 | License | Apache-2.0 (bundled Monaco/React/Zustand are MIT) |
 
 ---
@@ -28,19 +28,21 @@
 - **Released:** 0.0.1 — open/edit C++, clangd intelligence, diagnostics, `.deb`.
 - **Released:** 0.0.2 — Russian/English UI, six themes, font picker,
   automatic include resolution, Git panel, VS Code benchmarks.
-- **Next:** 0.0.3 — run on Ubuntu 20.04/22.04/24.04/26.04; 0.0.4 — a complete
-  Git client plus code navigation; 0.0.5 — speed and more languages; 0.0.6 —
-  Codewhale agent and an interface refresh (§7.10).
+- **Released:** 0.0.3 — one `.deb` per Ubuntu LTS release (20.04, 22.04, 24.04,
+  26.04), each built inside its own userland; `tar.gz` fallback; CI matrix.
+- **Next:** 0.0.4 — a complete Git client plus code navigation; 0.0.5 — speed
+  and more languages; 0.0.6 — Codewhale agent and an interface refresh (§7.10).
 - **Roadmap:** §7 — global plan with per-item status for Phase 1–4, release
   map, cross-cutting workstreams, and the definition of 1.0.
 - **Your two backlog fields:** §8 Bugs and §9 Improvements. Add entries with
   the templates; never delete old ones.
-- **Build/test:** `./scripts/build.sh release`, `./scripts/test.sh`,
-  `./scripts/build-deb.sh`; UI gates: `npm run typecheck`, `npm run build`,
-  `npm run check:contrast`, `npm run check:i18n`; version gate:
-  `./scripts/check-version.sh`.
-- **Install (pre-release):**
-  `sudo apt install ./dist/anvil_0.0.2~pre3-1_amd64.deb`.
+- **Build/test:** `./scripts/build-distro-matrix.sh` (all packages),
+  `./scripts/build.sh release`, `./scripts/test.sh`,
+  `./scripts/build-deb.sh` (one release), `./scripts/smoke-deb.sh`,
+  `./scripts/check-glibc-symbols.sh`; UI gates: `npm run typecheck`,
+  `npm run build`, `npm run check:contrast`, `npm run check:i18n`,
+  `npm run check:compat`; version gate: `./scripts/check-version.sh`.
+- **Install:** `sudo apt install ./dist/<codename>/anvil_0.0.3-1_amd64.deb`.
 - **For a new chat:** use the prompt in §0.1 verbatim.
 
 ---
@@ -415,15 +417,21 @@ dist/                       built .deb, SBOM, signed APT repo (generated)
 
 All commands are run from the repository root.
 
-### 5.1. Dependencies (Ubuntu 24.04)
+### 5.1. Dependencies (per release)
 
 ```bash
+# Ubuntu 22.04 / 24.04 / 26.04
 sudo apt install -y build-essential cmake ninja-build pkg-config \
   nlohmann-json3-dev libspdlog-dev libgtest-dev \
-  libwebkit2gtk-4.1-dev libgtk-3-dev nodejs npm
+  libwebkit2gtk-4.1-dev libgtk-3-dev nodejs npm dpkg-dev
+# Ubuntu 20.04 needs a C++20 compiler and WebKitGTK 4.0:
+sudo apt install -y g++-10 gcc-10 libwebkit2gtk-4.0-dev libjavascriptcoregtk-4.0-dev
 # runtime for real C++ intelligence:
 sudo apt install -y bubblewrap clangd-18
 ```
+
+The floor is what 20.04 ships: CMake 3.16, nlohmann_json 3.7, spdlog 1.5,
+GTest 1.10, WebKitGTK 4.0, GCC 10 (extra package).
 
 If you cannot use `sudo` (restricted container), extract packages locally:
 
@@ -435,9 +443,15 @@ source .sysroot/env.sh
 ### 5.2. Build
 
 ```bash
-./scripts/build.sh release     # optimized binaries + production UI
-./scripts/build.sh dev         # debug binaries, tests enabled
+./scripts/build-distro-matrix.sh            # every release's package
+./scripts/build-distro-matrix.sh focal      # one release (codename or 20.04)
+./scripts/build.sh release                  # this release only + production UI
+./scripts/build.sh dev                      # debug binaries, tests enabled
 ```
+
+The release set is produced by the matrix, never by the host alone: each
+package is configured, compiled and packaged inside its target release, so the
+developer's Ubuntu version does not decide dependency names or the glibc floor.
 
 Outputs: `build/<mode>/core/anvil-core`, `build/<mode>/shell/anvil`,
 `apps/desktop/dist/`.
@@ -454,12 +468,13 @@ documented in `docs/BUILD.md` §4. It is compiled out of release builds.
 ### 5.4. Tests and checks
 
 ```bash
-./scripts/test.sh              # version check + 71 core/security/integration tests
+./scripts/test.sh              # version check + 78 core/security/integration tests
 ./scripts/prepare-fixtures.sh  # generate the fixture's compile_commands.json
 ./scripts/test-e2e.sh          # shell workspace-allowlist + bridge smoke
 cd apps/desktop && npm run typecheck && npm run build
 cd apps/desktop && npm run check:contrast   # WCAG AA gate for every theme
 cd apps/desktop && npm run check:i18n       # fails on literal untranslated UI text
+cd apps/desktop && npm run check:compat     # fails on syntax WebKitGTK 4.0 rejects
 ```
 
 The fixture build directory is git-ignored, so a fresh clone must run
@@ -470,13 +485,16 @@ project scripts.
 Package verification:
 
 ```bash
-ANVIL_PRERELEASE=pre1 ./scripts/build-deb.sh   # default for 0.0.2
-./scripts/verify-deb.sh dist/anvil_0.0.2~pre3-1_amd64.deb
-ANVIL_PRERELEASE= ./scripts/build-deb.sh       # final 0.0.2-1 later
+ANVIL_SUITE=focal ./scripts/build-deb.sh           # package for this release
+./scripts/verify-deb.sh dist/focal/anvil_0.0.3-1_amd64.deb
+./scripts/smoke-deb.sh dist/focal/anvil_0.0.3-1_amd64.deb --suite focal
+./scripts/build-tarball.sh                         # non-Debian fallback
 ```
 
 `build-deb.sh` runs tests, release build, staging, SBOM, dependency
-calculation, `dpkg-deb`, signed APT repo generation, and the verifier.
+calculation, `dpkg-deb`, the glibc symbol check, signed APT repo generation,
+and the verifier. It refuses to build for a release other than the one it runs
+in, and it refuses to guess dependencies if `dpkg-shlibdeps` returns nothing.
 
 ### 5.5. Current measured results (reference VM)
 
@@ -593,7 +611,7 @@ knows what comes next.
 |---|---|---|---|
 | **0.0.1** | Phase 1 MVP | C++ editing, clangd intelligence, sandbox, `.deb` | Shipped 2026-11-13 |
 | **0.0.2** | Personalization + dependency intelligence + Git | IMP-001, IMP-002, IMP-004, IMP-006, IMP-007, IMP-008, IMP-009, IMP-010 (§7.6) | Shipped 2026-12-04 |
-| **0.0.3** | Distribution support | IMP-016: install and run on Ubuntu 20.04, 22.04, 24.04, 26.04 | Planned — highest priority |
+| **0.0.3** | Distribution support | IMP-016: install and run on Ubuntu 20.04, 22.04, 24.04, 26.04 | Shipped 2026-12-06 |
 | **0.0.4** | A complete Git client + navigation | IMP-011 (local + network Git), IMP-014 (credentials), IMP-012 (navigation) | Planned |
 | **0.0.5** | Speed and languages | Performance L-01…L-03, Rust/Python through the LSP manager | Planned |
 | **0.0.6** | Agent + interface refresh | IMP-003 Codewhale with IMP-013 access modes, IMP-015 UI overhaul | Planned |
@@ -858,7 +876,7 @@ because development will happen on Ubuntu 26.04 as well. Everything planned
 earlier shifts by exactly one release. Each release has one theme; work from a
 later release does not start early unless the owner re-scopes.
 
-#### 0.0.3 — run on Ubuntu 20.04, 22.04, 24.04, and 26.04 (highest priority)
+#### 0.0.3 — run on Ubuntu 20.04, 22.04, 24.04, and 26.04 (shipped 2026-12-06)
 
 Theme: **“One project, four LTS releases.”**
 
@@ -1854,7 +1872,7 @@ configured? Proposed: only use what exists, plus the libsecret fallback.
 
 ### IMP-016 — Ubuntu 20.04 – 26.04 distribution support
 
-- **Status:** PLANNED (0.0.3) — highest priority
+- **Status:** DONE (0.0.3) — one package per release, built in that release's userland
 - **Area:** build system, packaging, CI, docs
 - **Why:** the owner will develop on Ubuntu 26.04 and needs the IDE to run on
   other LTS releases too. Today the package is built only on 24.04 and cannot be
@@ -1910,7 +1928,44 @@ configured? Proposed: only use what exists, plus the libsecret fallback.
 5. The `tar.gz` fallback runs on Debian 12.
 6. `PROJECT.md`, `README.md`, and `docs/BUILD.md` document the matrix.
 
+**Delivered in 0.0.3**
+- `scripts/lib/distro.sh` holds the matrix table (codename, WebKit API, glibc
+  floor, compiler, AppArmor need); no script hardcodes a codename.
+- `scripts/build-deb.sh` takes the release from the userland it runs in,
+  refuses to package for another release, writes `dist/<codename>/`, and fails
+  instead of guessing if `dpkg-shlibdeps` returns nothing.
+- `scripts/stage-deb.sh` ships the bwrap AppArmor profile only on 23.10+.
+- `scripts/build-distro-matrix.sh` builds the UI once, then configures,
+  compiles, tests, packages and smoke-tests inside each release. Drivers:
+  `container` (podman/docker), `rootfs` (no root, no runtime), `host`.
+- `scripts/lib/rootfs.sh` assembles a release userland from that release's
+  packages and runs it under bubblewrap user namespaces, merged-/usr included.
+- `scripts/smoke-deb.sh` checks dependency resolution against the release's own
+  apt indexes, install/remove, version commands, self-test with the fail-closed
+  assertion, and the GUI handshake under Xvfb.
+- `scripts/check-glibc-symbols.sh` fails a package whose binaries require a
+  newer `GLIBC_*` than the target release ships.
+- `scripts/build-tarball.sh` produces the deterministic non-Debian fallback.
+- `.github/workflows/distro-matrix.yml` runs UI gates plus the four-release
+  matrix on every push and pull request.
+
 **Verification**
+- Ubuntu 20.04 rootfs (CMake 3.16.3, GCC 10.5.0, WebKitGTK 2.38.6,
+  nlohmann_json 3.7.3, spdlog 1.5.0, GTest 1.10.0): configure, release build
+  with `-Werror`, 78/78 tests, `.deb`, install, `--version`, `--self-test`,
+  GUI smoke, remove — all pass.
+- The focal package resolves to `libc6 (>= 2.17)`, `libgtk-3-0`,
+  `libspdlog1 (>= 1.5.0)`, `libwebkit2gtk-4.0-37`,
+  `libjavascriptcoregtk-4.0-18` — the real 20.04 names, produced by
+  `dpkg-shlibdeps` inside 20.04.
+- `scripts/build-distro-matrix.sh` output and per-release logs are recorded in
+  `docs/BUILD.md`.
+
+**Resolution of the open question:** all four releases are hard requirements.
+20.04 is reported separately only where a WebKit 4.0 capability is genuinely
+missing; it is not best-effort.
+
+**Verification (original wording)**
 `scripts/build-distro-matrix.sh` output plus the per-release smoke logs; recorded
 in `docs/BUILD.md` with the exact image tags used.
 
@@ -2012,6 +2067,7 @@ A change needs an explicit security note in the PR/summary and tests when it:
 | 0.0.2~pre2 | 2026-11-17 | Dependency intelligence pre-release | IMP-006 automatic include resolution; 68 tests | `anvil_0.0.2~pre2-1_amd64.deb` |
 | 0.0.2~pre3 | 2026-12-04 | Compile-database reliability pre-release | BUG-001 fix: large databases, pass-through, external DB path; 71 tests | `anvil_0.0.2~pre3-1_amd64.deb` |
 | 0.0.2 | 2026-12-04 | Personalization + dependency intelligence + Git | IMP-001/002/004/006/007/008/009/010; six themes; Git panel; VS Code benchmarks | `anvil_0.0.2-1_amd64.deb` |
+| 0.0.3 | 2026-12-06 | Distribution support: four Ubuntu LTS releases | IMP-016; per-release `.deb` built in its own userland; `tar.gz` fallback; glibc symbol gate; CI matrix | `dist/<codename>/anvil_0.0.3-1_amd64.deb` |
 
 ### 0.0.1 — 2026-11-13
 
@@ -2025,6 +2081,35 @@ A change needs an explicit security note in the PR/summary and tests when it:
   diagnostics; bubblewrap + seccomp isolation; fail-closed release path.
 - 51 tests; `.deb` with SBOM, threat model, AppStream, bwrap AppArmor profile,
   signed local APT repo.
+
+### 0.0.3 — 2026-12-06 (released)
+
+Packages: `dist/focal/`, `dist/jammy/`, `dist/noble/`, `dist/resolute/`, each
+with `anvil_0.0.3-1_amd64.deb`, `sbom.json`, a signed APT repository for that
+suite and `SHA256SUMS`. Release notes: `docs/releases/v0.0.3.md`.
+
+Delivered:
+
+- **IMP-016 Distribution support.** One `.deb` per Ubuntu LTS release, each
+  configured, compiled, tested, packaged and smoke-tested inside its own
+  userland, so `dpkg-shlibdeps` records that release's dependency names and no
+  binary requires a newer glibc than the release ships.
+- **Build floor lowered.** CMake 3.16, nlohmann_json 3.7, spdlog 1.5, GTest
+  1.10; `_FORTIFY_SOURCE` level follows the compiler; `close_range(2)` falls
+  back on glibc 2.31; the test target resolves the GTest imported name that the
+  running CMake provides.
+- **WebKit duality.** `-DANVIL_WEBKIT=4.0|4.1` selects the pkg-config module;
+  the shell uses `webkit_web_view_run_javascript` below WebKitGTK 2.40.
+- **UI compatibility.** Removed a regex lookbehind that made old JavaScriptCore
+  reject the whole bundle, added `src/lib/compat.ts` for ES2021 built-ins, and
+  added `npm run check:compat` so the failure cannot return unnoticed.
+- **Packaging.** The bwrap AppArmor profile ships only on 23.10+; the package
+  suite is derived from the build environment; the hardcoded dependency
+  fallback is gone and a missing `dpkg-shlibdeps` result is a fatal error.
+- **Verification tooling.** `build-distro-matrix.sh` (container or unprivileged
+  rootfs), `smoke-deb.sh`, `check-glibc-symbols.sh`, `build-tarball.sh`, and
+  the `distro-matrix` GitHub Actions workflow.
+- Tests: 78/78 on every supported release.
 
 ### 0.0.2 — 2026-12-04 (released)
 
