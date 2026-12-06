@@ -59,43 +59,30 @@ if [ ! -x "$REPACK_BUILD/shell/anvil" ] || [ ! -x "$REPACK_BUILD/core/anvil-core
         '
 fi
 
-# 2. The engine probe. This is the gate that decides whether an artifact may
-#    exist at all.
+# 2. The release gate: the built UI must actually open in this userland. The
+#    raw engine probe below is a diagnostic, not the gate, because missing
+#    features are polyfilled or rewritten at build time.
 echo
-echo "== engine floor =="
-PROBE_STATUS=0
-"$ROOT/scripts/check-webview-floor.sh" --suite "$SUITE" --rootfs "$ROOTFS" \
-    --build "$REPACK_BUILD" || PROBE_STATUS=$?
-if [ "$PROBE_STATUS" -ne 0 ] && [ "$FORCE" -ne 1 ]; then
-    cat <<MESSAGE
+echo "== UI gate =="
+if ! "$ROOT/scripts/check-ui-runs.sh" --suite "$SUITE" --rootfs "$ROOTFS" \
+        --build "$REPACK_BUILD" --ui "$ROOT/apps/desktop/dist"; then
+    if [ "$FORCE" -ne 1 ]; then
+        cat <<MESSAGE
 
-No Astra package produced.
+No Astra package produced: the UI does not open on this platform.
 
-Astra 2.12 (Orel) ships WebKitGTK 2.18, whose JavaScriptCore cannot parse
-regular expressions that Monaco — the editor the whole product is built on —
-contains: Unicode property escapes, named capture groups, and the dotAll flag.
-Those are syntax, not library functions, so they cannot be polyfilled, and one
-of them makes the engine reject the entire UI bundle.
-
-The native stack does work there: the shell loads, the core runs, and the
-bridge delivers messages (see the probe output above, where the page itself
-reports through that bridge). What does not work is the editor.
-
-Options:
-  1. Target an Astra release that ships WebKitGTK >= 2.40 (none is public in
-     dl.astralinux.ru/astra/stable as of this build).
-  2. Accept a reduced Astra build with a non-Monaco editor (a separate UI
-     surface; a product decision, not a packaging one).
-  3. Ship Astra only as a CLI/core package (anvil-core --stdio) without the IDE.
-
-Re-run with --force to see the package this would have produced. It is known to
-open a blank window.
+The package is not written because a package that shows a blank window is
+worse than no package. Re-run with --force to inspect the artifact anyway.
 MESSAGE
-    exit 1
+        exit 1
+    fi
+    echo "warning: --force given; packaging a UI that failed to open" >&2
 fi
-if [ "$PROBE_STATUS" -ne 0 ]; then
-    echo "warning: --force given; packaging an engine that fails the floor probe" >&2
-fi
+
+echo
+echo "== engine capabilities (diagnostic) =="
+"$ROOT/scripts/check-webview-floor.sh" --suite "$SUITE" --rootfs "$ROOTFS" \
+    --build "$REPACK_BUILD" || true
 
 # 3. Stage on the host, then let Astra's own dpkg-shlibdeps name the
 #    dependencies.
@@ -162,7 +149,9 @@ chmod 0644 "$STAGE/usr/share/applications/anvil.desktop" \
 
 DEB="$DIST/anvil_${VERSION}_amd64.deb"
 rm -f "$DEB"
-dpkg-deb --build --root-owner-group "$STAGE" "$DEB"
+# -Zxz: dpkg 1.18 (Astra) and 1.19 (Ubuntu 20.04) cannot read the
+# zstd members this host would produce by default.
+dpkg-deb --build -Zxz --root-owner-group "$STAGE" "$DEB"
 "$ROOT/scripts/check-glibc-symbols.sh" "$SUITE" \
     "$STAGE/usr/bin/anvil" "$STAGE/usr/lib/anvil/anvil-core"
 "$ROOT/scripts/write-checksums.sh" "$DIST"

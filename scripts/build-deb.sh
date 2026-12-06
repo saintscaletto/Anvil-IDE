@@ -155,7 +155,9 @@ chmod 0644 "$STAGE/usr/share/applications/anvil.desktop" \
            "$STAGE/usr/share/doc/anvil/copyright"
 
 rm -f "$DEB"
-dpkg-deb --build --root-owner-group "$STAGE" "$DEB"
+# -Zxz: dpkg 1.18 (Astra) and 1.19 (Ubuntu 20.04) cannot read the
+# zstd members this host would produce by default.
+dpkg-deb --build -Zxz --root-owner-group "$STAGE" "$DEB"
 
 echo "== package =="
 dpkg-deb --info "$DEB"

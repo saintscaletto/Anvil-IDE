@@ -4,7 +4,7 @@
 
 A C++-first desktop IDE with a native C++ core, clangd intelligence, and the
 footprint of a lightweight editor. No Electron, no bundled Chromium, no
-telemetry. **0.0.3 · Apache-2.0 · Ubuntu 20.04, 22.04, 24.04, and 26.04 LTS**
+telemetry. **0.0.3 · Apache-2.0 · Ubuntu 20.04–26.04 and Astra Linux 2.12**
 
 ![Anvil IDE — welcome screen, dark theme](docs/screenshots/0.0.2/welcome.png)
 
@@ -137,8 +137,10 @@ detection, an output channel, security status, and a full settings modal.
 One package per Ubuntu LTS release, built inside that release:
 
 ```bash
-# 20.04 / 22.04 / 24.04 / 26.04 — pick yours
+# Ubuntu 20.04 / 22.04 / 24.04 / 26.04 — pick yours
 sudo apt install ./anvil_0.0.3-1_focal_amd64.deb
+# Astra Linux 2.12 (Orel)
+sudo apt install ./anvil_0.0.3-1astra1_amd64.deb
 anvil ~/src/my-project
 ```
 
@@ -154,11 +156,12 @@ Arch provide. It is a fallback, not a supported matrix: the command line and
 `anvil-core --self-test` are verified on Debian 12; the GUI is verified on the
 four Ubuntu releases only.
 
-**Astra Linux is not supported yet.** Astra 2.12 (Orel) ships WebKitGTK 2.18,
-whose JavaScriptCore cannot parse regular expressions that Monaco contains, so
-the editor cannot start there. The native shell and core do run on Astra, and
-`scripts/build-astra.sh` measures that and refuses to produce a package that
-would open a blank window. Details and options: BUG-004 in `PROJECT.md`.
+**Astra Linux 2.12 (Orel) is supported.** Its WebKitGTK 2.18 predates several
+features Monaco uses, so the UI bundle is rewritten at build time (regular
+expressions) and shimmed at runtime (`ResizeObserver`, `queueMicrotask`,
+`MediaQueryList` listeners, `AbortController`, …). The package is assembled from
+binaries built on Ubuntu 20.04, because Astra's GCC 6.3 cannot build the C++20
+core. Verified end to end: install, run, GUI handshake, remove.
 
 apt pulls in the recommended runtime: `bubblewrap`, `clangd-18`, `gdb` or
 `lldb`, `git`, `cmake`, `ninja-build`.

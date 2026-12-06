@@ -42,7 +42,7 @@ while [ "$#" -gt 0 ]; do
         -*) echo "error: unknown option $1" >&2; exit 1 ;;
         *)
             codename="$(anvil_codename_of "$1")" || {
-                echo "error: unsupported release '$1' (supported: ${ANVIL_MATRIX_CODENAMES[*]})" >&2
+                echo "error: unsupported release '$1' (supported: $(anvil_all_targets | tr '\n' ' '))" >&2
                 exit 1
             }
             RELEASES+=("$codename")
@@ -52,7 +52,10 @@ while [ "$#" -gt 0 ]; do
 done
 
 if [ "${#RELEASES[@]}" -eq 0 ]; then
-    RELEASES=("${ANVIL_MATRIX_CODENAMES[@]}")
+    # Every platform the release supports, native build targets first and
+    # repack targets after them. A release is not done until all of these
+    # produce an artifact and pass their gate.
+    mapfile -t RELEASES < <(anvil_all_targets)
 fi
 
 case "$DRIVER" in
@@ -91,6 +94,10 @@ if [ "$DRIVER" = host ]; then
         exit 1
     }
     for release in "${RELEASES[@]}"; do
+        if anvil_is_repack_target "$release"; then
+            echo "error: --driver host cannot build the repack target $release" >&2
+            exit 1
+        fi
         [ "$release" = "$HOST_SUITE" ] || {
             echo "error: --driver host can only build $HOST_SUITE, not $release" >&2
             exit 1
@@ -205,7 +212,12 @@ for suite in "${RELEASES[@]}"; do
     mkdir -p "$ROOT/dist/$suite"
     rm -f "$ROOT/dist/$suite"/anvil_*.deb
 
-    if [ "$DRIVER" = container ]; then
+    if anvil_is_repack_target "$suite"; then
+        # A repack target cannot build the tree; its script assembles the
+        # package from portable binaries and runs the UI gate itself.
+        ANVIL_SKIP_SMOKE="${ANVIL_SKIP_SMOKE:-0}" \
+            "$ROOT/scripts/build-astra.sh" 2>&1 | tee "$LOG_DIR/$suite.log"
+    elif [ "$DRIVER" = container ]; then
         container_build "$suite"
     elif [ "$DRIVER" = rootfs ]; then
         rootfs_build "$suite"

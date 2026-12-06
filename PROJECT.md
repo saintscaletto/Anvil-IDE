@@ -611,7 +611,7 @@ knows what comes next.
 |---|---|---|---|
 | **0.0.1** | Phase 1 MVP | C++ editing, clangd intelligence, sandbox, `.deb` | Shipped 2026-11-13 |
 | **0.0.2** | Personalization + dependency intelligence + Git | IMP-001, IMP-002, IMP-004, IMP-006, IMP-007, IMP-008, IMP-009, IMP-010 (§7.6) | Shipped 2026-12-04 |
-| **0.0.3** | Distribution support | IMP-016: install and run on Ubuntu 20.04, 22.04, 24.04, 26.04 | Shipped 2026-12-06 |
+| **0.0.3** | Distribution support | IMP-016: install and run on Ubuntu 20.04, 22.04, 24.04, 26.04 and Astra Linux 2.12 | Shipped 2026-12-06 |
 | **0.0.4** | A complete Git client + navigation | IMP-011 (local + network Git), IMP-014 (credentials), IMP-012 (navigation) | Planned |
 | **0.0.5** | Speed and languages | Performance L-01…L-03, Rust/Python through the LSP manager | Planned |
 | **0.0.6** | Agent + interface refresh | IMP-003 Codewhale with IMP-013 access modes, IMP-015 UI overhaul | Planned |
@@ -914,13 +914,20 @@ Scope:
    assets, so Debian/Fedora/Arch users can run Anvil without a distro package.
    This is a fallback, not a supported matrix.
 
+**Added after the owner review (2026-12-06): Astra Linux 2.12 (Orel) is a
+supported target.** Its public userland is Debian 9-based (glibc 2.24, GCC 6.3,
+WebKitGTK 2.18), so it cannot build the tree; the package is assembled from
+portable binaries built on Ubuntu 20.04, and the UI is downlevelled at build
+time for its engine. See `scripts/build-astra.sh` and BUG-004.
+
 **Out of scope for 0.0.3:** non-x86_64 architectures, Flatpak/snap/AppImage,
 Windows, macOS.
 
 Exit criteria:
 
-- `anvil_0.0.3-1_*.deb` installs and starts on Ubuntu 20.04, 22.04, 24.04, and
-  26.04, verified by a scripted smoke test in a container per release.
+- `anvil_0.0.3-1_*.deb` installs and starts on Ubuntu 20.04, 22.04, 24.04,
+  26.04 **and Astra Linux 2.12**, verified by a scripted smoke test in the
+  target userland for each.
 - `anvil --version`, `anvil-core --self-test`, and a GUI smoke pass on all four.
 - The dependency list on each release resolves with `apt-get install -s`.
 - No `GLIBC_*` symbol newer than the target release; checked by a script.
@@ -1093,9 +1100,9 @@ largest readable original, and adds `lsp.compileCommandsPath` for build
 directories outside the workspace. Regression tests cover oversized
 databases, pass-through, external merges, and missing databases.
 
-### BUG-004 — the Shell/UI cannot run on Astra Linux 2.12's WebKitGTK 2.18
+### BUG-004 — the Shell/UI could not run on Astra Linux 2.12's WebKitGTK 2.18
 
-- Status: NEW (blocked on the platform)
+- Status: FIXED (0.0.3) — UI reaches ready on Astra; package ships
 - Severity: P1 for the Astra target, no impact on the four Ubuntu releases
 - Area: shell, ui, packaging
 - Found in: 0.0.3
@@ -1148,18 +1155,41 @@ Two independent blockers were measured, not assumed:
 - The portable build compiles spdlog in and supplies `pthread_cond_clockwait`,
   so the binaries require glibc 2.17 rather than 2.30.
 
-**Options for the owner**
-1. Target an Astra release that ships WebKitGTK ≥ 2.40 — none is public in
-   `dl.astralinux.ru/astra/stable` as of this build.
-2. A reduced Astra UI without Monaco (a product decision and a second UI
-   surface to maintain).
-3. Astra as a `anvil-core`-only package (no IDE window).
+**Resolution (0.0.3)**
+The engine floor turned out to be reachable without dropping Monaco, because
+the blockers are all in code we ship, not in the platform:
+
+1. **Regular expressions.** `apps/desktop/scripts/downlevel-regex.mjs` parses
+   the built bundle with acorn and rewrites only the expressions the old engine
+   rejects — regex literals and `new RegExp(...)` calls using Unicode property
+   escapes or named groups — into `__anvilRe(pattern, flags)`. That helper
+   tries the original first (unchanged behaviour on 2.38–2.52) and only on
+   failure falls back to explicit ranges, emulating `.groups` for named
+   captures. Everything else in Monaco that uses the property escapes goes
+   through its own `ym` wrapper, which already swallows the error and disables
+   the affected command.
+2. **Runtime APIs.** `apps/desktop/src/lib/compat.ts` now also provides
+   `ResizeObserver`, `queueMicrotask`, `requestIdleCallback`,
+   `Promise.prototype.finally`, `AbortController`/`AbortSignal` and the modern
+   `MediaQueryList` listeners on top of the legacy `addListener` pair.
+3. **Packaging.** Packages are built with `-Zxz`, because Astra's dpkg 1.18
+   cannot read zstd members.
+
+Verified end to end inside an Astra 2.12 userland assembled from the public
+`orel` repository: `check-ui-runs.sh` reports `SMOKE_OK`, and
+`smoke-deb.sh` installs the package, runs `--version`, `--self-test`, the GUI
+handshake, and removes it.
+
+**Options that were considered and not taken**
+1. Targeting a newer Astra release — none is public as of this build.
+2. A reduced UI without Monaco — no longer necessary.
+3. An `anvil-core`-only package — no longer necessary.
 
 ---
 
 ### BUG-003 — the AppArmor profile is not validated on 24.04/26.04
 
-- Status: NEW
+- Status: FIXED (0.0.3)
 - Severity: P3
 - Area: packaging
 - Found in: 0.0.3
@@ -1186,15 +1216,20 @@ install `apparmor`, so the parse check did not run for noble and resolute.
 
 **Notes**
 Low risk: the profile text is small and unchanged, and loading it is
-best-effort in `postinst` (`|| true`). Fix by adding `apparmor` to the matrix
-rootfs package list (and to the CI install list) so the parse check runs, and
-by making its absence fatal under `ANVIL_STRICT_VERIFY=1`.
+best-effort in `postinst` (`|| true`).
+
+**Resolution (0.0.3)**
+`apparmor` is in the matrix rootfs and CI package lists, so
+`apparmor_parser -Q -T` runs on 24.04 and 26.04, and a missing parser is fatal
+under `ANVIL_STRICT_VERIFY=1` (the default for `build-deb.sh` and CI).
+Verified: the noble package validates with the real parser inside its own
+userland, strict mode, no skipped capability.
 
 ---
 
 ### BUG-002 — the fallback build never reports ready on Debian 12's WebKitGTK
 
-- Status: NEW
+- Status: FIXED (0.0.3)
 - Severity: P2
 - Area: shell
 - Found in: 0.0.3
@@ -1226,16 +1261,16 @@ can see.
 - The `.deb` for every Ubuntu release passes the same GUI smoke test, so the
   bridge code path itself works.
 
-**Notes**
-Not a 0.0.3 exit criterion: the criterion is that the `tar.gz` runs on
-Debian 12, which is verified for the command line and `--self-test`, and the
-release notes say the GUI is verified on Ubuntu only. The difference between
-the working and failing cases is the WebKitGTK version (2.38 on 20.04 versus
-2.50 on Debian 12), which suggests either the newer engine refusing the
-`file://` bundle under the current CSP, or a change in the deprecated
-`webkit_web_view_run_javascript` path. Investigate in 0.0.4 by loading the
-bundle with `--dev` and a CSP report-only header, and by building the 4.0
-variant against a newer WebKitGTK.
+**Resolution (0.0.3)**
+The shell used to flush queued events on `WEBKIT_LOAD_FINISHED`, which fires
+before a module bundle has finished executing on newer engines; events then
+arrived before `window.__anvilReceive` existed. Delivery is now released by the
+page's first message (see `forward_to_core`). The portable build also supplies
+`pthread_cond_clockwait` and compiles spdlog in, and the UI is downlevelled,
+so the same artifact runs on 2.24–2.52.
+
+Verified: `SMOKE_OK` inside a Debian 12.15 userland with WebKitGTK 2.50, and on
+Astra 2.12 with WebKitGTK 2.18.
 
 ---
 
@@ -2161,6 +2196,14 @@ reported separately if a WebKit feature is missing.
 
 ### 10.2. Definition of done
 
+**Platform policy (owner decision, 2026-12-06).** Every release ships for every
+platform the project supports: Ubuntu 20.04, 22.04, 24.04, 26.04 and Astra
+Linux 2.12 as packages, plus the `tar.gz` fallback. A release is not done until
+`scripts/build-distro-matrix.sh` has produced an artifact for each of them and
+each artifact passed its gate (tests, `verify-deb.sh`, install/run/remove, GUI
+handshake, workspace-allowlist E2E). Support is never dropped silently: if a
+target cannot be built, that is a release blocker, not a footnote.
+
 - [ ] Code compiles with `-Wall -Wextra -Wpedantic -Werror`.
 - [ ] Tests pass (`./scripts/test.sh`), including new security-relevant tests.
 - [ ] `npm run typecheck`, `npm run build`, `npm run check:contrast`, and
@@ -2260,6 +2303,9 @@ suite and `SHA256SUMS`. Release notes: `docs/releases/v0.0.3.md`.
 
 Delivered:
 
+- **Astra Linux 2.12 (Orel) support.** A fifth package, assembled from portable
+  binaries and gated on the UI actually opening in an Astra userland. Monaco
+  needed build-time regex rewriting and six runtime shims for WebKitGTK 2.18.
 - **IMP-016 Distribution support.** One `.deb` per Ubuntu LTS release, each
   configured, compiled, tested, packaged and smoke-tested inside its own
   userland, so `dpkg-shlibdeps` records that release's dependency names and no
@@ -2284,7 +2330,12 @@ Delivered:
   WebKitGTK.
 - **Portable fallback.** The `tar.gz` compiles spdlog in, so it does not depend
   on a distro's `libspdlog` soname; verified on Debian 12.15.
-- **Astra Linux is a measured non-target (BUG-004).** The public 2.12 (Orel)
+- **Astra Linux 2.12 is a supported target (BUG-004, fixed).** The UI is
+  downlevelled at build time (`downlevel-regex.mjs` + `src/lib/compat.ts`), the
+  portable build supplies the glibc 2.30 symbol and compiles spdlog in, and
+  `scripts/build-astra.sh` assembles and gates the package. `SMOKE_OK` and a
+  full install/run/remove cycle verified in an Astra userland.
+- **Previous note kept for history:** Astra was a measured non-target. The public 2.12 (Orel)
   userland has GCC 6.3 and WebKitGTK 2.18; the tree cannot be built there, and
   the engine cannot parse Monaco's own regular expressions. The native shell and
   core were made to run there anyway (JSC C API bridge, version-guarded

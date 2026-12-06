@@ -148,4 +148,213 @@ if (typeof globalScope.structuredClone !== "function") {
     JSON.parse(JSON.stringify(value)) as T) as unknown;
 }
 
+// ResizeObserver: absent in WebKitGTK 2.18 and used by Monaco to lay out the
+// editor. The polyfill measures targets once per animation frame and reports
+// content-box changes, which is what Monaco reacts to.
+type ResizeObserverCallback = (
+  entries: Array<{ target: Element; contentRect: { width: number; height: number } }>,
+) => void;
+
+if (typeof (globalScope as { ResizeObserver?: unknown }).ResizeObserver !== "function") {
+  class MinimalResizeObserver {
+    private readonly callback: ResizeObserverCallback;
+    private readonly targets = new Map<Element, { width: number; height: number }>();
+    private frame = 0;
+
+    constructor(callback: ResizeObserverCallback) {
+      this.callback = callback;
+    }
+
+    observe(target: Element): void {
+      if (this.targets.has(target)) return;
+      const rect = target.getBoundingClientRect();
+      this.targets.set(target, { width: rect.width, height: rect.height });
+      this.schedule();
+    }
+
+    unobserve(target: Element): void {
+      this.targets.delete(target);
+    }
+
+    disconnect(): void {
+      this.targets.clear();
+      if (this.frame !== 0) {
+        window.cancelAnimationFrame(this.frame);
+        this.frame = 0;
+      }
+    }
+
+    private schedule(): void {
+      if (this.frame !== 0 || this.targets.size === 0) return;
+      this.frame = window.requestAnimationFrame(() => {
+        this.frame = 0;
+        const entries: Array<{
+          target: Element;
+          contentRect: { width: number; height: number };
+        }> = [];
+        for (const [target, previous] of this.targets) {
+          const rect = target.getBoundingClientRect();
+          if (rect.width !== previous.width || rect.height !== previous.height) {
+            this.targets.set(target, { width: rect.width, height: rect.height });
+            entries.push({
+              target,
+              contentRect: { width: rect.width, height: rect.height },
+            });
+          }
+        }
+        if (entries.length > 0) this.callback(entries);
+        this.schedule();
+      });
+    }
+  }
+  (globalScope as { ResizeObserver?: unknown }).ResizeObserver = MinimalResizeObserver;
+}
+
+// APIs that WebKitGTK 2.18 does not provide but that React, Monaco or the
+// scheduler call unconditionally. Each is a small, faithful implementation;
+// none changes behaviour on an engine that already has it.
+const g = globalScope as {
+  queueMicrotask?: (callback: () => void) => void;
+  requestIdleCallback?: (callback: (deadline: { didTimeout: boolean; timeRemaining: () => number }) => void, options?: { timeout?: number }) => number;
+  cancelIdleCallback?: (handle: number) => void;
+  AbortController?: unknown;
+  AbortSignal?: unknown;
+};
+
+if (typeof g.queueMicrotask !== "function") {
+  g.queueMicrotask = (callback: () => void) => {
+    Promise.resolve().then(callback);
+  };
+}
+
+if (typeof g.requestIdleCallback !== "function") {
+  // A 1 ms timer is the honest approximation: it yields to the event loop and
+  // reports the whole frame as available time.
+  g.requestIdleCallback = (callback, options) => {
+    const start = Date.now();
+    return window.setTimeout(() => {
+      callback({
+        didTimeout: options !== undefined && options.timeout !== undefined &&
+          Date.now() - start >= options.timeout,
+        timeRemaining: () => 16,
+      });
+    }, 1) as unknown as number;
+  };
+  g.cancelIdleCallback = (handle: number) => window.clearTimeout(handle);
+}
+
+type PromiseWithFinally = Promise<unknown> & { finally?: unknown };
+const promisePrototype = Promise.prototype as PromiseWithFinally;
+if (typeof promisePrototype.finally !== "function") {
+  // ES2018. Must re-throw on rejection and pass through on resolution.
+  Object.defineProperty(Promise.prototype, "finally", {
+    value: function finally_(this: Promise<unknown>, onFinally?: () => void) {
+      return this.then(
+        (value) => Promise.resolve(onFinally?.()).then(() => value),
+        (reason) =>
+          Promise.resolve(onFinally?.()).then(() => {
+            throw reason;
+          }),
+      );
+    },
+    writable: true,
+    configurable: true,
+  });
+}
+
+if (typeof g.AbortController !== "function") {
+  // Minimal AbortController: Monaco and our fetch-free code use signal.aborted
+  // and the "abort" event only.
+  let nextId = 1;
+  const Controllers = new Map<number, { aborted: boolean; listeners: Array<() => void> }>();
+  class MinimalAbortSignal {
+    readonly id: number;
+    aborted = false;
+    onabort: (() => void) | null = null;
+    constructor(id: number) {
+      this.id = id;
+    }
+    addEventListener(type: string, listener: () => void) {
+      if (type !== "abort") return;
+      const state = Controllers.get(this.id);
+      if (state !== undefined) state.listeners.push(listener);
+    }
+    removeEventListener(type: string, listener: () => void) {
+      if (type !== "abort") return;
+      const state = Controllers.get(this.id);
+      if (state === undefined) return;
+      const index = state.listeners.indexOf(listener);
+      if (index >= 0) state.listeners.splice(index, 1);
+    }
+    dispatchEvent() {
+      return true;
+    }
+  }
+  class MinimalAbortController {
+    readonly signal: MinimalAbortSignal;
+    constructor() {
+      const id = nextId++;
+      Controllers.set(id, { aborted: false, listeners: [] });
+      this.signal = new MinimalAbortSignal(id);
+    }
+    abort() {
+      const state = Controllers.get(this.signal.id);
+      if (state === undefined || state.aborted) return;
+      state.aborted = true;
+      this.signal.aborted = true;
+      for (const listener of state.listeners.slice()) listener();
+      this.signal.onabort?.();
+    }
+  }
+  g.AbortController = MinimalAbortController;
+  g.AbortSignal = MinimalAbortSignal;
+}
+
+// MediaQueryListEvent-based listeners (addEventListener on a MediaQueryList)
+// arrived with the 2020 media queries spec. WebKitGTK 2.18 only has the older
+// addListener/removeListener pair, so a theme that follows the system scheme
+// would throw on startup. The wrapper keeps the modern API on top of the old
+// one; on newer engines matchMedia is returned untouched.
+type MediaQueryListener = (event: { matches: boolean; media: string }) => void;
+
+if (typeof window !== "undefined" && typeof window.matchMedia === "function") {
+  const nativeMatchMedia = window.matchMedia.bind(window);
+  window.matchMedia = function patchedMatchMedia(query: string) {
+    const media = nativeMatchMedia(query);
+    const list = media as unknown as {
+      addEventListener?: unknown;
+      removeEventListener?: unknown;
+      addListener?: (listener: MediaQueryListener) => void;
+      removeListener?: (listener: MediaQueryListener) => void;
+      matches: boolean;
+      media: string;
+    };
+    if (typeof list.addEventListener === "function" || typeof list.addListener !== "function") {
+      return media;
+    }
+    const toLegacy = (listener: MediaQueryListener) => (event: { matches: boolean }) =>
+      listener({ matches: event.matches, media: list.media });
+    const bound = new WeakMap<MediaQueryListener, (event: { matches: boolean }) => void>();
+    Object.defineProperty(list, "addEventListener", {
+      value: (_type: string, listener: MediaQueryListener) => {
+        const legacy = toLegacy(listener);
+        bound.set(listener, legacy);
+        list.addListener?.(legacy);
+      },
+      writable: true,
+      configurable: true,
+    });
+    Object.defineProperty(list, "removeEventListener", {
+      value: (_type: string, listener: MediaQueryListener) => {
+        const legacy = bound.get(listener);
+        if (legacy !== undefined) list.removeListener?.(legacy);
+        bound.delete(listener);
+      },
+      writable: true,
+      configurable: true,
+    });
+    return media;
+  } as typeof window.matchMedia;
+}
+
 export {};

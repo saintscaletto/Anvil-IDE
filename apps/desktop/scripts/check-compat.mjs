@@ -16,11 +16,15 @@ import { join } from "node:path";
 
 const DIST = new URL("../dist/", import.meta.url).pathname;
 
-// Each entry: [pattern, explanation]. Keep the messages concrete; the point is
-// that whoever hits this knows what to replace and why.
-// Parse-time constructs only. Missing library functions (Array.prototype.at,
-// structuredClone, Object.hasOwn) are handled at runtime by src/lib/compat.ts;
-// syntax is not polyfillable, so it is a hard failure here.
+// Parse-time constructs only, checked *after* downlevel-regex.mjs has run. That
+// script rewrites the expressions the old engine cannot compile; anything still
+// present here is a construct it could not handle, so the build fails rather
+// than shipping a bundle that leaves a blank window on Astra.
+// Only constructs that cannot be produced by downlevel-regex.mjs and that no
+// engine we target accepts. Property escapes and named groups are rewritten by
+// that script (and its output is what gets loaded), so they are not listed
+// here; scripts/check-ui-runs.sh proves the bundle actually opens on each
+// engine that matters.
 const RULES = [
   [/(?<![\\])\(\?<[=!]/, "lookbehind assertion (?<= / (?<!) — unsupported before WebKitGTK 2.40"],
 ];

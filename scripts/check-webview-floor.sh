@@ -82,10 +82,10 @@ while IFS='|' read -r status name detail; do
     [ -n "$status" ] || continue
     TOTAL=$((TOTAL + 1))
     if [ "$status" = "PASS" ]; then
-        printf '  [ok]   %s\n' "$name"
+        printf '  [have] %s\n' "$name"
     else
         FAILED=$((FAILED + 1))
-        printf '  [FAIL] %s: %s\n' "$name" "$detail"
+        printf '  [absent] %s (rewritten or shimmed at build time)\n' "$name"
     fi
 done < <(printf '%s\n' "$OUTPUT" | sed -n 's/.*anvil-ui: WEBVIEW-FLOOR //p')
 
@@ -95,9 +95,9 @@ if [ "$TOTAL" -eq 0 ]; then
 fi
 if [ "$FAILED" -gt 0 ]; then
     echo
-    echo "The engine on $(anvil_release_label "$SUITE") is below the floor the UI needs:"
-    echo "$FAILED of $TOTAL checks failed. A package built for this release would"
-    echo "open a blank window, so no package is produced." >&2
+    echo "$FAILED of $TOTAL raw engine checks failed on $(anvil_release_label "$SUITE")."
+    echo "This is a diagnostic: the shipped bundle rewrites or polyfills these at"
+    echo "build time, and scripts/check-ui-runs.sh is the release gate." >&2
     exit 1
 fi
 echo "All $TOTAL checks pass on $(anvil_release_label "$SUITE")."

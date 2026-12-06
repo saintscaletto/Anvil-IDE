@@ -8,6 +8,7 @@
 | Ubuntu 22.04 LTS (jammy), x86_64 | `dist/jammy/anvil_0.0.3-1_amd64.deb` | 4.1 | 2.35 |
 | Ubuntu 24.04 LTS (noble), x86_64 | `dist/noble/anvil_0.0.3-1_amd64.deb` | 4.1 | 2.39 |
 | Ubuntu 26.04 LTS (resolute), x86_64 | `dist/resolute/anvil_0.0.3-1_amd64.deb` | 4.1 | 2.43 |
+| Astra Linux 2.12 (Orel), x86_64 | `dist/astra/anvil_0.0.3-1astra1_amd64.deb` | 4.0 | 2.24 (repack) |
 | Debian 12+, Fedora, Arch via the `tar.gz` | `dist/focal/anvil-0.0.3-focal-x86_64.tar.gz` | 4.0 | 2.31 |
 | Verification scope for the `tar.gz` | binaries + `--self-test` on Debian 12; GUI on Ubuntu only (BUG-002) | | |
 | Other architectures, Windows, macOS | not planned | | |
@@ -234,52 +235,57 @@ sets it.
 
 ## Astra Linux 2.12 (Orel)
 
-Astra is a **repack target**, not a build target. Its public userland
+Astra is a **repack target**: its public userland
 (`dl.astralinux.ru/astra/stable/2.12_x86-64/repository`, codename `orel`) is
-Debian 9-based:
-
-| Component | Version there |
-|---|---|
-| glibc | 2.24 |
-| GCC | 6.3 (no C++20, no `std::jthread`) |
-| WebKitGTK | 2.18.6 (2017) |
-| spdlog | 1.3.1, header-only (no shared soname) |
-| nlohmann-json | not packaged |
-
-The tree cannot be compiled there, so `scripts/build-astra.sh` assembles the
-package from binaries built on Ubuntu 20.04 (`build/repack/focal`: spdlog
-compiled in, `pthread_cond_clockwait` supplied, glibc floor 2.17) and takes the
-dependency names from `dpkg-shlibdeps` inside an Astra userland.
-
-Before packaging it runs `scripts/check-webview-floor.sh`, which boots the
-built shell in the Astra userland and asks the engine itself which constructs it
-supports. **Today that probe fails**, so no package is produced:
-
-```
-[FAIL] regex: unicode property escape \p{L}
-[FAIL] regex: named capture group
-[FAIL] regex: lookbehind
-[FAIL] regex: dotAll flag
-```
-
-Monaco contains those constructs in its own source. They are syntax, not
-library functions, so they cannot be polyfilled, and a single one makes
-JavaScriptCore reject the entire bundle: the window would stay blank. A package
-that does not open the editor is worse than no package, so the script exits 1
-with this explanation instead of writing an artifact. See BUG-004 in
-`PROJECT.md` for the options.
-
-What *does* work there, verified: `anvil --version`, `anvil-core --version`,
-`anvil-core --self-test`, and the native bridge (the probe page reports its
-results through the product's own `shell/log` channel).
+Debian 9-based — glibc 2.24, GCC 6.3 (no C++20, no `std::jthread`), WebKitGTK
+2.18.6 — so the tree cannot be compiled there.
 
 ```bash
-./scripts/build-astra.sh            # refuses, with evidence
-./scripts/build-astra.sh --force    # produces the known-blank package, for study
-./scripts/check-webview-floor.sh --suite astra
+./scripts/build-astra.sh
 ```
 
-## glibc symbol check
+The script:
+
+1. builds portable binaries in an Ubuntu 20.04 userland
+   (`build/repack/focal`: spdlog compiled in, `pthread_cond_clockwait` supplied,
+   glibc floor 2.17);
+2. assembles an Astra userland from Astra's own packages;
+3. runs the **UI gate** — `scripts/check-ui-runs.sh` starts the shell with the
+   packaged UI inside that userland and requires `SMOKE_OK`;
+4. stages the package and takes the dependency list from `dpkg-shlibdeps`
+   inside Astra;
+5. builds with `-Zxz`, because Astra's dpkg 1.18 cannot read zstd members.
+
+If the UI gate fails, no package is written.
+
+### What WebKitGTK 2.18 required
+
+Everything the old engine lacks was in our own shipped code, so it was fixed
+rather than avoided:
+
+- **Regex syntax** (Unicode property escapes `\p{L}`, named capture groups,
+  dotAll). `apps/desktop/scripts/downlevel-regex.mjs` parses the built bundle
+  with acorn and rewrites the affected literals and `new RegExp(...)` calls to
+  `__anvilRe(pattern, flags)`, which tries the original first and falls back to
+  explicit ranges only when the engine rejects it. Named groups keep working
+  through an emulated `.groups`.
+- **Runtime APIs.** `apps/desktop/src/lib/compat.ts` provides `ResizeObserver`,
+  `queueMicrotask`, `requestIdleCallback`, `Promise.prototype.finally`,
+  `AbortController`/`AbortSignal`, `Array.prototype.flat`/`flatMap`,
+  `Object.fromEntries`, and modern `MediaQueryList` listeners over the legacy
+  `addListener` pair.
+- **Shell.** The bridge serializes through the JavaScriptCore C API, calls
+  `webkit_settings_set_enable_media` only when present, and falls back to the
+  `web-process-crashed` signal.
+
+`scripts/check-webview-floor.sh` remains as a diagnostic that reports which raw
+engine features are missing. It is not the gate: what matters is whether the
+shipped artifact opens, and `check-ui-runs.sh` answers that.
+
+Verified on Astra 2.12: `SMOKE_OK`, `dpkg -i`, `anvil --version`,
+`anvil-core --self-test`, `dpkg -r`.
+
+## glibc symbol check## glibc symbol check
 
 ```bash
 ./scripts/check-glibc-symbols.sh focal ./build/release/shell/anvil
