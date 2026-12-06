@@ -76,20 +76,30 @@ if command -v apt-cache >/dev/null 2>&1; then
             case "$alternative" in
                 *'('*')'*) constraint="$(printf '%s' "$alternative" | sed 's/^[^(]*(//;s/)$//')" ;;
             esac
-            # apt-cache can briefly return nothing while another apt process
-            # holds the lists lock, so retry rather than calling the package
-            # unresolvable on timing. Collect every version the release offers
-            # for this name. The
-            # "Candidate:" label is translated by gettext, so it is not parsed;
-            # the version table lines are structural and locale-independent.
+            # A dependency is satisfiable if the release's indexes offer it,
+            # either as a real package with a matching version or as a virtual
+            # package provided by another one. dpkg-shlibdeps emits the
+            # provided name (jammy: libspdlog1-fmt8 is provided by libspdlog1,
+            # noble: libspdlog1.12-fmt9 by libspdlog1.12), so both forms must
+            # be accepted. Only the "cannot locate" wording of apt is matched,
+            # so LANG and LC_ALL are pinned to C for it.
             versions=""
             for _ in 1 2 3; do
-                versions="$(apt-cache policy "$name" 2>/dev/null |
+                versions="$(LC_ALL=C apt-cache policy "$name" 2>/dev/null |
                     awk '/^ *\*\*\* / || /^ +[0-9]/ { print $2 }')"
                 [ -n "$versions" ] && break
                 sleep 1
             done
-            [ -n "$versions" ] || continue
+            if [ -z "$versions" ]; then
+                probe="$(LC_ALL=C apt-get -s install "$name" 2>&1 || true)"
+                case "$probe" in
+                    *"Unable to locate package"*|*"no installation candidate"*|*"not installable"*)
+                        continue
+                        ;;
+                esac
+                resolved=1
+                break
+            fi
             if [ -z "$constraint" ]; then
                 resolved=1
                 break

@@ -36,7 +36,7 @@ libwebkit2gtk-${webkit}-dev libjavascriptcoregtk-${webkit}-dev libgtk-3-dev
 libfontconfig1-dev nlohmann-json3-dev libspdlog-dev libgtest-dev
 xvfb xauth fonts-dejavu-core bubblewrap libgl1-mesa-dri
 shared-mime-info desktop-file-utils appstream python3 gnupg gpgv xz-utils
-ca-certificates
+ca-certificates git
 EOF
 }
 

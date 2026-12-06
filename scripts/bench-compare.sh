@@ -7,6 +7,10 @@
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+# Read the version instead of hardcoding it in the results table.
+ANVIL_VERSION="$(sed -n 's/.*inline constexpr std::string_view kVersion = "\([^"]*\)".*/\1/p' \
+    "$ROOT/core/include/anvil/version.hpp")"
+: "${ANVIL_VERSION:=unknown}"
 DISPLAY_NUM="${ANVIL_BENCH_DISPLAY:-:97}"
 WORKSPACE="${ANVIL_BENCH_WORKSPACE:-$ROOT}"
 ANVIL_SHELL="$ROOT/build/release/shell/anvil"
@@ -117,7 +121,7 @@ VS_VERSION="$(code --version 2>/dev/null | head -1 || echo '?')"
 
 cat <<EOF
 
-| Metric | Anvil 0.0.2 | VS Code ${VS_VERSION} |
+| Metric | Anvil ${ANVIL_VERSION} | VS Code ${VS_VERSION} |
 |---|---|---|
 | Start to interactive (ms) | ${ANVIL_START_MS} | ${CODE_START_MS} |
 | Idle PSS with a project (MiB) | ${ANVIL_MEM} | ${CODE_MEM} |

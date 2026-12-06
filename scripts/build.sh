@@ -36,13 +36,18 @@ case "$SUITE" in
         # runtime statically instead of demanding a newer libstdc++6.
         : "${CC:=gcc-10}"
         : "${CXX:=g++-10}"
+        export CC CXX
         STATIC_LIBSTDCXX=ON
         ;;
     *)
+        # Never export an unset CC/CXX here: with `set -u` that aborts the
+        # build on the newer releases, which use the default compiler.
+        if [ -n "${CC:-}" ]; then export CC; fi
+        if [ -n "${CXX:-}" ]; then export CXX; fi
         STATIC_LIBSTDCXX=OFF
         ;;
 esac
-export CC CXX
+COMPILER_LABEL="${CXX:-default}"
 
 if [ -f "$ROOT/.sysroot/env.sh" ]; then
     # shellcheck disable=SC1091
@@ -70,7 +75,7 @@ else
     LTO=ON
 fi
 
-echo "== target: $(anvil_release_label "$SUITE"), WebKitGTK $WEBKIT, compiler $CXX =="
+echo "== target: $(anvil_release_label "$SUITE"), WebKitGTK $WEBKIT, compiler $COMPILER_LABEL =="
 
 cmake -S "$ROOT" -B "$BUILD_DIR" -G Ninja \
     -DCMAKE_BUILD_TYPE="$CMAKE_BUILD_TYPE" \
