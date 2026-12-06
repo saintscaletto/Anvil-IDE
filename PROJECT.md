@@ -2163,7 +2163,14 @@ Delivered:
 - **Verification tooling.** `build-distro-matrix.sh` (container or unprivileged
   rootfs), `smoke-deb.sh`, `check-glibc-symbols.sh`, `build-tarball.sh`, and
   the `distro-matrix` GitHub Actions workflow.
+- **Bridge timing.** Queued events are released when the page first speaks,
+  not on the page-load event, which can precede the module bundle on newer
+  WebKitGTK.
+- **Portable fallback.** The `tar.gz` compiles spdlog in, so it does not depend
+  on a distro's `libspdlog` soname; verified on Debian 12.15.
 - Tests: 78/78 on every supported release.
+- Known issue: BUG-002 — the `tar.gz` GUI does not reach the ready handshake on
+  Debian 12's WebKitGTK 2.50; the command line and core work there.
 
 ### 0.0.2 — 2026-12-04 (released)
 
