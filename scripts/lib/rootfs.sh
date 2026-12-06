@@ -64,6 +64,18 @@ anvil_rootfs_prepare() {
     rm -rf "$root"
     mkdir -p "$work"/{lists,archives,state,etc,debs} "$root"/{var/lib/dpkg,var/log,tmp}
 
+    # Every supported release is merged-/usr in practice (20.04 packages still
+    # carry real /bin, /lib paths; 22.04+ carry the symlinks themselves). Build
+    # the target layout up front so all payloads land in /usr regardless of
+    # package order, then extract with --skip-old-files: a package that ships
+    # ./lib as a symlink is skipped instead of failing with "File exists", and
+    # ./lib/foo.so is written through the symlink into /usr/lib.
+    mkdir -p "$root/usr/bin" "$root/usr/sbin" "$root/usr/lib" "$root/usr/lib64"
+    local merged
+    for merged in bin sbin lib lib64; do
+        ln -s "usr/$merged" "$root/$merged"
+    done
+
     : > "$work/status"
     cat > "$work/sources.list" <<EOF
 deb $ANVIL_ROOTFS_MIRROR $suite main universe
@@ -93,11 +105,15 @@ EOF
     # Stage 1: extract file payloads so the rootfs can run dpkg at all.
     local deb
     for deb in "$work"/debs/*.deb; do
-        dpkg-deb -x "$deb" "$root"
+        dpkg-deb --fsys-tarfile "$deb" |
+            tar -C "$root" -xf - --skip-old-files --no-same-owner ||
+            { echo "rootfs: cannot extract $(basename "$deb")" >&2; return 1; }
     done
 
-    # Ubuntu is a merged-/usr system; recreate that layout before dpkg records
-    # file lists, otherwise /usr/bin/true and friends are missing.
+    # 20.04 extracts real directories; merge them now, before dpkg records
+    # file lists, otherwise /usr/bin/true and friends do not exist and the
+    # path assumptions of the test suite do not hold. Idempotent for releases
+    # that were already merged above.
     mkdir -p "$root/usr/bin" "$root/usr/sbin" "$root/usr/lib" "$root/usr/lib64"
     local dir
     for dir in bin sbin lib lib64; do

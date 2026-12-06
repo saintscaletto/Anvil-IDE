@@ -1,10 +1,11 @@
-# Anvil 0.0.1 architecture
+# Anvil architecture (0.0.3)
 
 ## 1. Components
 
 ### Native shell (`shell/`)
 
-A C++20 GTK3 + WebKitGTK 4.1 application. Responsibilities:
+A C++20 GTK3 application using WebKitGTK 4.1, or 4.0 on Ubuntu 20.04
+(`-DANVIL_WEBKIT`). Responsibilities:
 
 - create the main window and WebKit view;
 - inject `window.__ANVIL_BOOT__` and the `anvil` script-message handler;
@@ -150,7 +151,7 @@ validator in `core/src/ipc/validate.cpp`; tests live in
 - Strict CSP, local assets only, no network, no remote navigation, no
   telemetry.
 - Audit log in JSON Lines under the user's config directory.
-- No secrets are stored in 0.0.1 or 0.0.2.
+- No secrets are stored in 0.0.1, 0.0.2, or 0.0.3.
 
 See `docs/security/threat-model.md` for the full analysis.
 
@@ -179,7 +180,7 @@ See `docs/security/threat-model.md` for the full analysis.
   payloads are bounded.
 - Release builds use LTO, `-Os`/`-O2`, `--gc-sections`, and stripped binaries.
 
-## 7. Deliberate 0.0.1 omissions (unchanged in 0.0.2)
+## 7. Deliberate omissions (unchanged through 0.0.3)
 
 - Build/run integration, PTY terminal, DAP, Git writes, AI, plugins, and
   auto-update are not implemented. Their panels and the run configuration
