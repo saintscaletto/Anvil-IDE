@@ -282,7 +282,14 @@ unsandboxed fallback.
 2. **clangd plugin flags.** A hostile `compile_commands.json` can load code
    into clangd. It remains inside bubblewrap + seccomp with a read-only
    workspace, but can read project files and cause denial of service.
-3. **bubblewrap availability.** Ubuntu 24.04 desktops support user namespaces;
+3. **The development override is used by tests only.** `scripts/test-clangd.sh`
+   starts clangd through the documented dev override when the environment
+   cannot create user namespaces. That requires an `ANVIL_DEV_MODE` build, the
+   `ANVIL_DEV_UNSAFE_LSP=1` environment variable and the
+   `security.allowUnsandboxedLsp` setting, and it is written to the audit log.
+   The release package is built without `ANVIL_DEV_MODE`, so the path is
+   compiled out; a packaged install still fails closed.
+4. **bubblewrap availability.** Ubuntu 24.04 desktops support user namespaces;
    restricted containers may not. In those environments the release app fails
    closed for LSP rather than silently dropping isolation. The 0.0.3 matrix
    relies on this: inside build containers the sandbox is unavailable, and

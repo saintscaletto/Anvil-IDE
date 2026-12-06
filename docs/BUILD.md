@@ -172,6 +172,36 @@ CMake 3.16, GCC 10, nlohmann_json 3.7, spdlog 1.5 and GTest 1.10, and on the
 newer releases with their own toolchains. A change that needs a newer library
 than focal provides fails there first.
 
+## C/C++ intelligence with a real clangd
+
+```bash
+sudo apt install clangd-18          # any clangd on PATH works
+./scripts/test-clangd.sh
+```
+
+The unit suite runs the LSP client against a fake server. This script is the
+end-to-end counterpart: it starts a **real clangd** through `anvil-core`'s own
+JSON-RPC contract and asserts that
+
+- `workspace/open` accepts the fixture;
+- `lsp/ensure` starts clangd;
+- `lsp/didOpen` synchronises the document;
+- `lsp/hover` returns type information for a project symbol;
+- `lsp/definition` resolves a symbol **inside `include/engine.h`**, which also
+  proves the compile-database include path reached clangd (BUG-001);
+- `lsp/completion` returns candidates.
+
+The sandbox is used when it can start. Where it cannot (containers, nested
+namespaces), the script falls back to the documented development override,
+requires a dev-mode core, and prints `unsandboxed dev override` in the result.
+The shipped package has no such path: it fails closed.
+
+`scripts/test-clangd.sh` is part of the release gate: the matrix runs it for
+every Ubuntu release, CI has a dedicated `lsp-clangd` job, and
+`PROJECT.md` §10.2 lists it in the definition of done.
+
+`ANVIL_TEST_BUILD_DIR` selects the debug build tree (default `build/tests`).
+
 ## UI checks
 
 ```bash

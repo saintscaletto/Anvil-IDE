@@ -273,6 +273,7 @@ including the definition of 1.0, is [`PROJECT.md`](PROJECT.md).
 ```bash
 ./scripts/build-distro-matrix.sh   # every .deb, each in its own release
 ./scripts/test.sh                  # 79 core/security/integration tests
+./scripts/test-clangd.sh           # real clangd: hover, definition, completion
 ./scripts/build.sh release         # release binaries + UI bundle
 ./scripts/build-deb.sh             # this release's .deb, SBOM, signed APT repo
 ./scripts/smoke-deb.sh dist/focal/anvil_0.0.3-1_amd64.deb --suite focal
@@ -300,6 +301,7 @@ developer's machine: the same command produces the 20.04, 22.04, 24.04 and
 | [`docs/benchmarks.md`](docs/benchmarks.md) | Anvil's own measurements |
 | [`docs/benchmarks-vscode.md`](docs/benchmarks-vscode.md) | Head-to-head with VS Code |
 | [`docs/releases/v0.0.3.md`](docs/releases/v0.0.3.md) | 0.0.3 release notes |
+| [`docs/RELEASE-READINESS.md`](docs/RELEASE-READINESS.md) | What automation proves, and what a human must still confirm |
 | [`docs/releases/v0.0.2.md`](docs/releases/v0.0.2.md) | 0.0.2 release notes |
 
 ## License

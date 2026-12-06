@@ -73,7 +73,7 @@ libwebkit2gtk-${webkit}-dev libjavascriptcoregtk-${webkit}-dev libgtk-3-dev
 libfontconfig1-dev nlohmann-json3-dev libspdlog-dev libgtest-dev
 xvfb xauth fonts-dejavu-core bubblewrap libgl1-mesa-dri
 shared-mime-info desktop-file-utils appstream python3 gnupg gpgv xz-utils
-ca-certificates git apparmor
+ca-certificates git apparmor clangd
 EOF
 }
 
@@ -116,7 +116,20 @@ anvil_rootfs_prepare() {
     anvil_rootfs_validate_mirror || return 1
     version="$(anvil_release_version "$suite")"
 
-    if [ -f "$root/.anvil-rootfs-$suite" ]; then
+    # A rootfs built before a package was added to the list is missing it. The
+# marker records the package list hash so a changed list rebuilds the userland
+# instead of silently running without clangd or git.
+if [ -f "$root/.anvil-rootfs-$suite" ]; then
+    recorded="$(cat "$root/.anvil-rootfs-$suite" 2>/dev/null || true)"
+    current="$(anvil_rootfs_packages "$suite" | tr -s ' \n' ' ' | cksum | awk '{print $1}')"
+    # An empty marker comes from an older script version or an interrupted
+    # build; treat it as stale so the userland matches the package list.
+    if [ -z "$recorded" ] || [ "$recorded" != "$current" ]; then
+        echo "rootfs: package list changed since this userland was built; rebuilding" >&2
+        rm -rf "$root"
+    fi
+fi
+if [ -f "$root/.anvil-rootfs-$suite" ]; then
         echo "rootfs: reusing $root ($(anvil_release_label "$suite"))" >&2
         return 0
     fi
@@ -212,7 +225,8 @@ EOF
         printf 'Acquire::Languages "none";\n'
     } > "$root/etc/apt/apt.conf.d/99anvil-rootfs"
 
-    touch "$root/.anvil-rootfs-$suite"
+    anvil_rootfs_packages "$suite" | tr -s ' \n' ' ' | cksum | awk '{print $1}' \
+        > "$root/.anvil-rootfs-$suite"
     echo "rootfs: ready at $root ($(du -sh "$root" | cut -f1))" >&2
 }
 

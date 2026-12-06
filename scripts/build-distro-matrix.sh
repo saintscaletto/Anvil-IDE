@@ -23,6 +23,7 @@
 #   ANVIL_APT_MIRROR    mirror for the rootfs driver
 #   ANVIL_SKIP_SMOKE=1  skip the install/GUI smoke test (not recommended)
 #   ANVIL_SKIP_E2E=1    skip the shell workspace-allowlist test (not recommended)
+#   ANVIL_SKIP_LSP=1    skip the real-clangd test (not recommended)
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -182,6 +183,14 @@ rootfs_build() {
         export ANVIL_TEST_BUILD_DIR=/src/build/matrix/$suite/tests
         export ANVIL_SKIP_UI=1
         scripts/build-deb.sh 2>&1 | tee build/matrix/logs/$suite.log
+        # Real clangd against the dev-mode core that test.sh just built. The
+        # sandbox cannot nest inside this userland, so the documented dev
+        # override is used and the output says so.
+        if [ \"\${ANVIL_SKIP_LSP:-0}\" != 1 ] && command -v clangd >/dev/null 2>&1; then
+            ANVIL_LSP_ALLOW_UNSANDBOXED=1 \
+            ANVIL_LSP_CORE=/src/build/matrix/$suite/tests/core/anvil-core \
+                scripts/test-clangd.sh 2>&1 | tee -a build/matrix/logs/$suite.log
+        fi
         if [ \"\${ANVIL_SKIP_SMOKE:-0}\" != 1 ]; then
             scripts/smoke-deb.sh dist/$suite/anvil_*.deb --suite $suite 2>&1 | tee -a build/matrix/logs/$suite.log
         fi

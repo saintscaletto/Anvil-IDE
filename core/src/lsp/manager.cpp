@@ -2,6 +2,8 @@
 
 #include <unistd.h>
 
+#include <cerrno>
+
 #include <algorithm>
 #include <chrono>
 #include <cstdlib>
@@ -58,6 +60,61 @@ std::string language_family_for_path(const std::string& path) {
         return "cpp";
     }
     return {};
+}
+
+// Ask the language server which command-line options it knows.
+//
+// clangd's flags are not stable across major versions: --enable-config arrived
+// in clangd 12. Passing an unknown option makes clangd exit during argument
+// parsing, which the manager can only report as "Language server exited" — a
+// total loss of intelligence on a release that ships an older clangd (Ubuntu
+// 20.04 ships 10). The flags are therefore filtered against the server's own
+// --help output instead of being assumed.
+std::set<std::string> supported_options(const std::string& program) {
+    std::set<std::string> options;
+    SpawnRequest request;
+    request.argv = {program, "--help"};
+    request.env = {"PATH=/usr/bin:/bin"};
+    request.capture_stdout = true;
+    request.capture_stderr = true;
+    std::string error;
+    auto child = ChildProcess::spawn(request, &error);
+    if (!child.has_value()) {
+        logging::warn("cannot query language server options: " + error);
+        return options;
+    }
+    child->close_stdin();
+    std::string output;
+    char buffer[4096];
+    for (;;) {
+        const ssize_t count = ::read(child->stdout_fd(), buffer, sizeof(buffer));
+        if (count > 0) {
+            output.append(buffer, static_cast<std::size_t>(count));
+            if (output.size() > 1U << 20U) break;
+            continue;
+        }
+        if (count < 0 && errno == EINTR) continue;
+        break;
+    }
+    child->close_output();
+    child->wait();
+    // Option names appear as "--name" at the start of a help line, possibly
+    // indented; a name ends before '=' or whitespace.
+    std::size_t position = 0;
+    while ((position = output.find("--", position)) != std::string::npos) {
+        std::size_t end = position + 2;
+        while (end < output.size()) {
+            const char character = output[end];
+            if (character == '=' || character == ' ' || character == '\t' ||
+                character == '\n' || character == ',' || character == '[') {
+                break;
+            }
+            ++end;
+        }
+        if (end > position + 2) options.insert(output.substr(position, end - position));
+        position = end;
+    }
+    return options;
 }
 
 std::string discover_clangd(const Settings& settings) {
@@ -274,7 +331,15 @@ std::shared_ptr<Manager::State> Manager::ensure_started(const std::string& famil
             root, cache / "compile_commands", settings_.include_paths(),
             settings_.compile_commands_path());
 
-        std::vector<std::string> arguments{"--background-index", "--log=error"};
+        const std::set<std::string> server_options = supported_options(program);
+        const auto accepts = [&server_options](const std::string& flag) {
+            // An empty set means the probe failed; assume the flag is supported
+            // so a working newer server keeps working.
+            return server_options.empty() || server_options.count(flag) != 0;
+        };
+
+        std::vector<std::string> arguments{"--log=error"};
+        if (accepts("--background-index")) arguments.push_back("--background-index");
         if (!resolution.compile_commands_dir.empty()) {
             arguments.push_back("--compile-commands-dir=" +
                                 resolution.compile_commands_dir.string());
@@ -293,8 +358,13 @@ std::shared_ptr<Manager::State> Manager::ensure_started(const std::string& famil
         if (!drivers.empty()) {
             arguments.push_back("--query-driver=" + strings::join(drivers, ","));
         }
-        if (!settings_.enable_project_config()) {
+        if (!settings_.enable_project_config() && accepts("--enable-config")) {
             arguments.push_back("--enable-config=false");
+        } else if (!settings_.enable_project_config()) {
+            // clangd older than 12 reads .clangd unconditionally. Report it
+            // rather than pretending the setting was honoured.
+            logging::warn("lsp.enableProjectConfig is off but " + program +
+                          " does not support --enable-config; .clangd files will be read");
         }
         const auto user_args = settings_.clangd_args();
         arguments.insert(arguments.end(), user_args.begin(), user_args.end());

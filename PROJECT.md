@@ -1227,6 +1227,47 @@ userland, strict mode, no skipped capability.
 
 ---
 
+### BUG-005 — clangd older than 12 could not start
+
+- Status: FIXED (0.0.3)
+- Severity: P1 on Ubuntu 20.04 with the distro clangd
+- Area: lsp
+- Found in: 0.0.3
+- Environment: Ubuntu 20.04, `clangd 10.0.0-4ubuntu1` (Ubuntu 20.04's `clangd`
+  package; the package Recommends `clangd-18 | clangd`)
+
+**Steps to reproduce**
+1. Install Ubuntu 20.04's `clangd` (version 10).
+2. Open a C++ project and a `.cpp` file.
+3. `lsp/ensure` fails with `Language server exited`.
+
+**Expected**
+C/C++ intelligence works with any clangd the package recommends.
+
+**Actual**
+clangd exited during argument parsing. The core passed `--enable-config=false`,
+which clangd 10 does not know:
+
+```
+clangd: Unknown command line argument '--enable-config=false'.
+clangd: Did you mean '--enable-matrix=false'?
+```
+
+**Evidence**
+- Running `clangd --enable-config=false` inside the focal userland reproduces
+  the exact message above.
+- `scripts/test-clangd.sh` against focal's clangd failed with
+  `[FAIL] Language server exited` before the fix and passes after it.
+
+**Notes**
+Found by the new real-clangd test, which is why that test is now part of the
+definition of done. The fix asks the server what it supports (`clangd --help`)
+and only passes optional flags it recognises; when `--enable-config` is absent
+and `lsp.enableProjectConfig` is off, a warning says that `.clangd` files will
+still be read rather than pretending the setting was honoured.
+
+---
+
 ### BUG-002 — the fallback build never reports ready on Debian 12's WebKitGTK
 
 - Status: FIXED (0.0.3)
@@ -2183,6 +2224,11 @@ reported separately if a WebKit feature is missing.
 
 ## 10. Working agreement for AI sessions
 
+> Before any stable release, read `docs/RELEASE-READINESS.md`. It lists what the
+> scripts prove and the seven things only a human can confirm (CI run, real
+> desktop, interactive clangd, benchmarks, upgrade from the previous package,
+> production signing key, Astra release scope).
+
 ### 10.1. Session protocol
 
 1. Read this file only. Do not re-read the master prompt unless the owner asks.
@@ -2206,6 +2252,10 @@ target cannot be built, that is a release blocker, not a footnote.
 
 - [ ] Code compiles with `-Wall -Wextra -Wpedantic -Werror`.
 - [ ] Tests pass (`./scripts/test.sh`), including new security-relevant tests.
+- [ ] C/C++ intelligence verified against **real clangd**
+      (`./scripts/test-clangd.sh`): hover, go-to-definition into a project
+      header, completion. The fake-server unit test alone does not satisfy
+      this.
 - [ ] `npm run typecheck`, `npm run build`, `npm run check:contrast`, and
       `npm run check:i18n` pass for UI changes.
 - [ ] E2E/screenshot evidence exists for UI changes (0.0.2 evidence:
@@ -2355,6 +2405,10 @@ Delivered:
   and the prerelease suffix are validated before they reach a file name or a
   `sources.list` line; `ANVIL_EXTRA_CMAKE_ARGS` accepts only `-D` flags and
   refuses hardening overrides.
+- **C/C++ intelligence verified with real clangd.** `scripts/test-clangd.sh`
+  drives `anvil-core` and asserts hover, go-to-definition into a project header
+  (which also proves the compile-database include path) and completion. It runs
+  in the matrix for every Ubuntu release and in a dedicated CI job.
 - Tests: 79/79 on every supported release.
 - Known issue: BUG-002 — the `tar.gz` GUI does not reach the ready handshake on
   Debian 12's WebKitGTK 2.50; the command line and core work there.

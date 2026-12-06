@@ -13,6 +13,15 @@ if ! command -v cmake >/dev/null 2>&1; then
     exit 1
 fi
 
+# A stale cache from another absolute path (a host build reused inside a
+# release userland) makes CMake refuse to configure. The directory is a
+# generated, gitignored build tree, so removing it is safe.
+if [ -f "$BUILD/CMakeCache.txt" ] &&
+    ! grep -qx "CMAKE_HOME_DIRECTORY:INTERNAL=$FIXTURE" "$BUILD/CMakeCache.txt"; then
+    echo "removing the fixture build tree: its cache belongs to another path" >&2
+    rm -rf "$BUILD"
+fi
+
 cmake -S "$FIXTURE" -B "$BUILD" -G Ninja \
     -DCMAKE_BUILD_TYPE=Debug \
     -DCMAKE_EXPORT_COMPILE_COMMANDS=ON
