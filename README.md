@@ -148,8 +148,11 @@ on 20.04 and 22.04, `libgtk-3-0t64` on 24.04 and 26.04, `libspdlog1` vs
 `dpkg-shlibdeps`, not by a hardcoded list. x86_64; glibc ≥ 2.31.
 
 Other distributions: untar the `anvil-0.0.3-focal-x86_64.tar.gz` fallback and
-run `bin/anvil`. Debian 12, Fedora and Arch with WebKitGTK 4.0 work that way;
-it is a fallback, not a supported matrix.
+run `bin/anvil`. It carries no `libspdlog` dependency (spdlog is compiled in) and
+needs only glibc ≥ 2.31, GTK 3 and WebKitGTK 4.0 — which Debian 12, Fedora and
+Arch provide. It is a fallback, not a supported matrix: the command line and
+`anvil-core --self-test` are verified on Debian 12; the GUI is verified on the
+four Ubuntu releases only.
 
 apt pulls in the recommended runtime: `bubblewrap`, `clangd-18`, `gdb` or
 `lldb`, `git`, `cmake`, `ninja-build`.

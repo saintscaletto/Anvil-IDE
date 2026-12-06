@@ -29,18 +29,34 @@ fi
 VERSION="$("$ROOT/scripts/check-version.sh" --print)"
 PRE="${ANVIL_PRERELEASE:-}"
 DISPLAY_VERSION="${VERSION}${PRE:+~${PRE}}"
-BUILD="${ANVIL_BUILD_DIR:-$ROOT/build/release}"
+BUILD="${ANVIL_TARBALL_BUILD_DIR:-$ROOT/build/tarball/$SUITE}"
 UI="$ROOT/apps/desktop/dist"
 DIST="$ROOT/dist/$SUITE"
 STAGE="$ROOT/build/tarball/$SUITE/anvil-${DISPLAY_VERSION}-${SUITE}-x86_64"
 TARBALL="$DIST/anvil-${DISPLAY_VERSION}-${SUITE}-x86_64.tar.gz"
 
-if [ ! -x "$BUILD/shell/anvil" ] || [ ! -x "$BUILD/core/anvil-core" ]; then
-    echo "error: release binaries are missing; run scripts/build.sh release" >&2
-    exit 1
-fi
 if [ ! -f "$UI/index.html" ]; then
     echo "error: UI bundle is missing; run npm run build in apps/desktop" >&2
+    exit 1
+fi
+
+# The fallback cannot depend on the target distribution's spdlog soname, so it
+# is built separately with spdlog compiled in. The .deb keeps the distro's
+# shared library, which is what a package manager is for.
+echo "== fallback build ($(anvil_release_label "$SUITE"), spdlog header-only) =="
+ANVIL_SUITE="$SUITE" ANVIL_SKIP_UI=1 ANVIL_BUILD_DIR="$BUILD" \
+    ANVIL_EXTRA_CMAKE_ARGS="-DANVIL_SPDLOG_HEADER_ONLY=ON" \
+    "$ROOT/scripts/build.sh" release
+
+if [ ! -x "$BUILD/shell/anvil" ] || [ ! -x "$BUILD/core/anvil-core" ]; then
+    echo "error: fallback binaries are missing after the build" >&2
+    exit 1
+fi
+
+# A fallback that still needs libspdlog would fail on Debian 12, whose soname
+# is libspdlog.so.1.10. Assert the dependency is gone instead of trusting it.
+if objdump -p "$BUILD/shell/anvil" "$BUILD/core/anvil-core" | grep -q 'libspdlog'; then
+    echo "error: fallback binaries still require libspdlog; set ANVIL_SPDLOG_HEADER_ONLY=ON" >&2
     exit 1
 fi
 

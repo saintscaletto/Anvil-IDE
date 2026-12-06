@@ -77,6 +77,9 @@ fi
 
 echo "== target: $(anvil_release_label "$SUITE"), WebKitGTK $WEBKIT, compiler $COMPILER_LABEL =="
 
+# ANVIL_EXTRA_CMAKE_ARGS carries caller-specific switches (the tar.gz fallback
+# compiles spdlog in). It is word-split on purpose: it holds -D flags only.
+# shellcheck disable=SC2086
 cmake -S "$ROOT" -B "$BUILD_DIR" -G Ninja \
     -DCMAKE_BUILD_TYPE="$CMAKE_BUILD_TYPE" \
     -DANVIL_BUILD_SHELL=ON \
@@ -84,7 +87,8 @@ cmake -S "$ROOT" -B "$BUILD_DIR" -G Ninja \
     -DANVIL_DEV_MODE="$DEV_MODE" \
     -DANVIL_LTO="$LTO" \
     -DANVIL_WEBKIT="$WEBKIT" \
-    -DANVIL_STATIC_LIBSTDCXX="$STATIC_LIBSTDCXX"
+    -DANVIL_STATIC_LIBSTDCXX="$STATIC_LIBSTDCXX" \
+    ${ANVIL_EXTRA_CMAKE_ARGS:-}
 cmake --build "$BUILD_DIR" -j "$(nproc)"
 
 if [ "${ANVIL_SKIP_UI:-0}" != "1" ]; then

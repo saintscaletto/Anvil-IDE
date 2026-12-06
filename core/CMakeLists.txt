@@ -5,6 +5,13 @@
 find_package(nlohmann_json 3.7 REQUIRED)
 find_package(spdlog 1.5 REQUIRED)
 find_package(Threads REQUIRED)
+find_package(PkgConfig REQUIRED)
+
+# The Debian packages are the supported path and link the distro's shared
+# spdlog. The tar.gz fallback has to run on distributions whose soname is
+# different (Debian 12 ships libspdlog.so.1.10, not .so.1), so it is built
+# header-only: the same API, compiled into the binary, no runtime dependency.
+option(ANVIL_SPDLOG_HEADER_ONLY "Compile spdlog into the binaries" OFF)
 
 add_library(anvil_core_lib STATIC
     src/environment.cpp
@@ -31,11 +38,25 @@ add_library(anvil_core_lib STATIC
     src/workspace/workspace.cpp
 )
 target_include_directories(anvil_core_lib PUBLIC include)
-target_link_libraries(anvil_core_lib PUBLIC
-    nlohmann_json::nlohmann_json
-    spdlog::spdlog
-    Threads::Threads
-)
+if(ANVIL_SPDLOG_HEADER_ONLY)
+    # Only the headers are taken from the package: linking -lspdlog here would
+    # put the soname back into the binary, which is exactly what this build
+    # exists to avoid. spdlog's .pc file exists on every supported release,
+    # unlike its CMake target names, which changed between 1.5 and 1.15.
+    pkg_check_modules(SPDLOG_HDR REQUIRED spdlog)
+    target_include_directories(anvil_core_lib SYSTEM PUBLIC ${SPDLOG_HDR_INCLUDE_DIRS})
+    target_link_libraries(anvil_core_lib PUBLIC
+        nlohmann_json::nlohmann_json
+        Threads::Threads
+    )
+    target_compile_definitions(anvil_core_lib PUBLIC SPDLOG_HEADER_ONLY=1)
+else()
+    target_link_libraries(anvil_core_lib PUBLIC
+        nlohmann_json::nlohmann_json
+        spdlog::spdlog
+        Threads::Threads
+    )
+endif()
 target_compile_features(anvil_core_lib PUBLIC cxx_std_20)
 target_link_libraries(anvil_core_lib PUBLIC anvil_hardening)
 

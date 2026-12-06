@@ -9,6 +9,7 @@
 | Ubuntu 24.04 LTS (noble), x86_64 | `dist/noble/anvil_0.0.3-1_amd64.deb` | 4.1 | 2.39 |
 | Ubuntu 26.04 LTS (resolute), x86_64 | `dist/resolute/anvil_0.0.3-1_amd64.deb` | 4.1 | 2.43 |
 | Debian 12+, Fedora, Arch via the `tar.gz` | `dist/focal/anvil-0.0.3-focal-x86_64.tar.gz` | 4.0 | 2.31 |
+| Verification scope for the `tar.gz` | binaries + `--self-test` on Debian 12; GUI on Ubuntu only | | |
 | Other architectures, Windows, macOS | not planned | | |
 
 One source tree produces all four packages. Each is configured, compiled,

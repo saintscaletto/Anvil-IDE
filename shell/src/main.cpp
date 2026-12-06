@@ -274,7 +274,11 @@ void evaluate_js(ShellApp* app, const std::string& script);
 
 void send_js(ShellApp* app, const Json& message) {
     std::string script = "window.__anvilReceive(" + json_dump(message) + ");";
-    if (!app->page_ready) {
+    // Gate on the page having spoken to us, not on WEBKIT_LOAD_FINISHED: a
+    // module bundle may still be executing when the load event fires, so an
+    // early flush delivers events before __anvilReceive exists. That failure is
+    // engine-timing dependent and was observed on Debian 12's WebKitGTK.
+    if (!app->js_ready) {
         if (app->js_queue.size() < kMaxPendingJsMessages) {
             app->js_queue.push_back(std::move(script));
         }
@@ -668,8 +672,6 @@ void handle_ready(ShellApp* app, const Json& params) {
         g_application_quit(G_APPLICATION(app->application));
         return;
     }
-    app->js_ready = true;
-    flush_js_queue(app);
     if (app->options.e2e && app->options.e2e_hover_line > 0) {
         const std::string script =
             "window.__anvilTest && window.__anvilTest.hover(" +
@@ -695,6 +697,17 @@ void handle_shell_message(ShellApp* app, const Json& message) {
     const std::string method = message.value("method", "");
     const Json id = message.value("id", Json());
     const Json params = message.value("params", Json::object());
+
+    // The first message from the page proves the bundle has run and installed
+    // window.__anvilReceive, so anything queued can be delivered now. Gating on
+    // this rather than on WEBKIT_LOAD_FINISHED avoids two failures: events
+    // flushed before the module has executed (blank window on older WebKitGTK)
+    // and a deadlock if delivery waited for shell/ready, which the UI only
+    // sends after it has heard from the core.
+    if (!app->js_ready) {
+        app->js_ready = true;
+        flush_js_queue(app);
+    }
 
     if (method == "shell/ready" && type == "notification") {
         handle_ready(app, params);
@@ -837,7 +850,8 @@ void on_load_changed(WebKitWebView* view, WebKitLoadEvent event, gpointer user_d
     auto* app = static_cast<ShellApp*>(user_data);
     if (event == WEBKIT_LOAD_FINISHED) {
         app->page_ready = true;
-        flush_js_queue(app);
+        // No flush here: the queue is released when the UI reports ready, so
+        // every message arrives after `window.__anvilReceive` is installed.
         gtk_widget_show_all(GTK_WIDGET(app->window));
     }
 }

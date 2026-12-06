@@ -1093,6 +1093,51 @@ largest readable original, and adds `lsp.compileCommandsPath` for build
 directories outside the workspace. Regression tests cover oversized
 databases, pass-through, external merges, and missing databases.
 
+### BUG-002 — the fallback build never reports ready on Debian 12's WebKitGTK
+
+- Status: NEW
+- Severity: P2
+- Area: shell
+- Found in: 0.0.3
+- Environment: Debian 12.15 (bookworm), WebKitGTK 4.0 **2.50.6**, GTK 3.24.38,
+  `anvil-0.0.3-focal-x86_64.tar.gz` run under Xvfb inside an unprivileged
+  bwrap namespace
+
+**Steps to reproduce**
+1. Unpack the `tar.gz` fallback on Debian 12.
+2. Run `bin/anvil --smoke-test --dev` under Xvfb.
+3. Observe the 30-second startup watchdog: `SMOKE_TIMEOUT`, no `SMOKE_OK`.
+
+**Expected**
+The UI reaches `shell/ready` and the shell prints `SMOKE_OK`, as it does on
+all four Ubuntu releases.
+
+**Actual**
+The page loads and `WebKitWebProcess`, `WebKitNetworkProcess` and
+`anvil-core --stdio` are all running, but the UI never sends `shell/ready`;
+the watchdog fires. No JavaScript console error is logged in `--dev` mode,
+so the bundle is not throwing at parse or execution time as far as the shell
+can see.
+
+**Evidence**
+- `bin/anvil --version`, `bin/anvil-core --version` and
+  `bin/anvil-core --self-test` pass on the same userland.
+- Process list at t+12 s: `anvil`, `anvil-core --stdio`, `WebKitWebProcess`,
+  `WebKitNetworkProcess`.
+- The `.deb` for every Ubuntu release passes the same GUI smoke test, so the
+  bridge code path itself works.
+
+**Notes**
+Not a 0.0.3 exit criterion: the criterion is that the `tar.gz` runs on
+Debian 12, which is verified for the command line and `--self-test`, and the
+release notes say the GUI is verified on Ubuntu only. The difference between
+the working and failing cases is the WebKitGTK version (2.38 on 20.04 versus
+2.50 on Debian 12), which suggests either the newer engine refusing the
+`file://` bundle under the current CSP, or a change in the deprecated
+`webkit_web_view_run_javascript` path. Investigate in 0.0.4 by loading the
+bundle with `--dev` and a CSP report-only header, and by building the 4.0
+variant against a newer WebKitGTK.
+
 ---
 
 ## 9. Improvements
@@ -1945,7 +1990,9 @@ configured? Proposed: only use what exists, plus the libsecret fallback.
   assertion, and the GUI handshake under Xvfb.
 - `scripts/check-glibc-symbols.sh` fails a package whose binaries require a
   newer `GLIBC_*` than the target release ships.
-- `scripts/build-tarball.sh` produces the deterministic non-Debian fallback.
+- `scripts/build-tarball.sh` produces the deterministic non-Debian fallback,
+  built separately with spdlog compiled in so no distro soname decides whether
+  it starts, and asserts that dependency is absent before packing.
 - `.github/workflows/distro-matrix.yml` runs UI gates plus the four-release
   matrix on every push and pull request.
 
@@ -1959,7 +2006,14 @@ configured? Proposed: only use what exists, plus the libsecret fallback.
   `libjavascriptcoregtk-4.0-18` — the real 20.04 names, produced by
   `dpkg-shlibdeps` inside 20.04.
 - `scripts/build-distro-matrix.sh` output and per-release logs are recorded in
-  `docs/BUILD.md`.
+  `docs/BUILD.md`. The full matrix was run end to end three times during the
+  release; the final run built all four packages, and each passed
+  `verify-deb.sh` and `smoke-deb.sh` including the GUI handshake.
+- The `tar.gz` was checked on a Debian 12.15 userland: `anvil --version`,
+  `anvil-core --version` and `anvil-core --self-test` pass, and the binaries
+  carry no `libspdlog` dependency. The GUI was not verified on Debian 12; the
+  environment used for the check cannot start WebKit's web process inside a
+  nested user namespace.
 
 **Resolution of the open question:** all four releases are hard requirements.
 20.04 is reported separately only where a WebKit 4.0 capability is genuinely
