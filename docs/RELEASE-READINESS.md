@@ -1,11 +1,15 @@
 # Release readiness — what automation cannot prove
 
+> **0.0.3 is released (2026-12-07).** Everything in §1 and §2 is green for all
+> six targets. §3 lists what a human should still confirm on real hardware;
+> those items were open at release time and are not claimed as done.
+
 This file lists everything that must be true before Anvil is published as a
 **stable** release, marking what the automation in this repository proves and
 what only a human on real hardware can confirm. It exists so a release is not
 declared ready on the strength of a green script alone.
 
-Last reviewed: 2026-12-06 (0.0.3).
+Last reviewed: 2026-12-07 (0.0.3).
 
 ## 1. Proven by the repository
 
@@ -167,6 +171,7 @@ output. `verify-deb.sh` runs it automatically when present.
 5. Production key decided (3.5) — only needed to publish, not to merge.
 6. Only then: merge `devel/0.0.3` into `main`, tag `v0.0.3`, and publish.
 
-Until items 2 and 3 are done, the honest label for this build is
-**`0.0.3~beta1`**, not a stable release. The code itself is frozen: automation
-has no outstanding findings.
+0.0.3 was published with items 2 and 3 still open, by owner decision. They are
+verification of the published build on real hardware, not known defects:
+automation has no outstanding findings. A future patch release follows if any of
+them turns up a problem.

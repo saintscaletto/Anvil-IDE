@@ -2,7 +2,7 @@
 
 Status: implemented reference for the 0.0.3 release (`devel/0.0.3`), which adds
 distribution support without widening the trust boundary.
-Last reviewed: 2026-12-06.
+Last reviewed: 2026-12-07.
 
 ## 1. Scope
 

@@ -7,11 +7,11 @@
 | Field | Value |
 |---|---|
 | File version | 2.4 |
-| Applies to | Anvil IDE **0.0.3** (release candidate on `devel/0.0.3`; not merged to `main`) |
-| Last updated | 2026-12-06 |
+| Applies to | Anvil IDE **0.0.3** (released) |
+| Last updated | 2026-12-07 |
 | Owner | Project author |
 | Repository | `github.com/saintscaletto/anvilide` |
-| Working branch | `devel/0.0.3` (0.0.3 release candidate) |
+| Working branch | `main` (0.0.3 released) |
 | Current artifact | `dist/<target>/anvil_0.0.3-1_<target>_amd64.deb` for the six targets |
 | Target platform | Ubuntu 20.04–26.04 LTS, Astra Linux 1.7 and 2.12, x86_64 |
 | License | Apache-2.0 (bundled Monaco/React/Zustand are MIT) |
@@ -612,7 +612,7 @@ knows what comes next.
 |---|---|---|---|
 | **0.0.1** | Phase 1 MVP | C++ editing, clangd intelligence, sandbox, `.deb` | Shipped 2026-11-13 |
 | **0.0.2** | Personalization + dependency intelligence + Git | IMP-001, IMP-002, IMP-004, IMP-006, IMP-007, IMP-008, IMP-009, IMP-010 (§7.6) | Shipped 2026-12-04 |
-| **0.0.3** | Distribution support | IMP-016: install and run on Ubuntu 20.04, 22.04, 24.04, 26.04 and Astra Linux 1.7, 2.12 | Shipped 2026-12-06 |
+| **0.0.3** | Distribution support | IMP-016: install and run on Ubuntu 20.04, 22.04, 24.04, 26.04 and Astra Linux 1.7, 2.12 | Shipped 2026-12-07 |
 | **0.0.4** | A complete Git client + navigation | IMP-011 (local + network Git), IMP-014 (credentials), IMP-012 (navigation) | Planned |
 | **0.0.5** | Speed and languages | Performance L-01…L-03, Rust/Python through the LSP manager | Planned |
 | **0.0.6** | Agent + interface refresh | IMP-003 Codewhale with IMP-013 access modes, IMP-015 UI overhaul | Planned |
@@ -877,7 +877,7 @@ because development will happen on Ubuntu 26.04 as well. Everything planned
 earlier shifts by exactly one release. Each release has one theme; work from a
 later release does not start early unless the owner re-scopes.
 
-#### 0.0.3 — run on Ubuntu 20.04, 22.04, 24.04, and 26.04 (shipped 2026-12-06)
+#### 0.0.3 — run on Ubuntu 20.04, 22.04, 24.04, and 26.04 (shipped 2026-12-07)
 
 Theme: **“One project, every LTS release.”**
 
@@ -2282,6 +2282,14 @@ reported separately if a WebKit feature is missing.
 
 ### 10.2. Definition of done
 
+**CI policy (owner decision, 2026-12-07).** The `distro-matrix` workflow runs
+on a push to `main` (that is, at a merge), on a pull request against `main`, and
+on demand. It does **not** run for every commit on a devel or feature branch:
+that is a six-target matrix with real installs, and its cost belongs to
+integration points. Branch work is verified locally with
+`scripts/build-distro-matrix.sh` (rootfs driver, no container runtime needed)
+and `scripts/ci-status.sh` for runs triggered by hand.
+
 **Platform policy (owner decision, 2026-12-06).** Every release ships for every
 platform the project supports: Ubuntu 20.04, 22.04, 24.04, 26.04, Astra Linux
 1.7 and Astra Linux 2.12 as packages, plus the `tar.gz` fallback. A release is not done until
@@ -2370,7 +2378,7 @@ A change needs an explicit security note in the PR/summary and tests when it:
 | 0.0.2~pre2 | 2026-11-17 | Dependency intelligence pre-release | IMP-006 automatic include resolution; 68 tests | `anvil_0.0.2~pre2-1_amd64.deb` |
 | 0.0.2~pre3 | 2026-12-04 | Compile-database reliability pre-release | BUG-001 fix: large databases, pass-through, external DB path; 71 tests | `anvil_0.0.2~pre3-1_amd64.deb` |
 | 0.0.2 | 2026-12-04 | Personalization + dependency intelligence + Git | IMP-001/002/004/006/007/008/009/010; six themes; Git panel; VS Code benchmarks | `anvil_0.0.2-1_amd64.deb` |
-| 0.0.3 | 2026-12-06 | Distribution support: four Ubuntu LTS releases | IMP-016; per-release `.deb` built in its own userland; `tar.gz` fallback; glibc symbol gate; CI matrix | `dist/<codename>/anvil_0.0.3-1_amd64.deb` |
+| 0.0.3 | 2026-12-07 | Distribution support: six systems (Ubuntu 20.04–26.04, Astra 1.7 and 2.12) | IMP-016; one `.deb` per target built in its own userland; `tar.gz` fallback; glibc symbol gate; CI matrix | `dist/<target>/anvil_0.0.3-1_<target>_amd64.deb` |
 
 ### 0.0.1 — 2026-11-13
 
@@ -2385,7 +2393,7 @@ A change needs an explicit security note in the PR/summary and tests when it:
 - 51 tests; `.deb` with SBOM, threat model, AppStream, bwrap AppArmor profile,
   signed local APT repo.
 
-### 0.0.3 — 2026-12-06 (release candidate, `devel/0.0.3`)
+### 0.0.3 — 2026-12-07 (released)
 
 Packages: `dist/ubuntu_20_04/`, `dist/ubuntu_22_04/`, `dist/ubuntu_24_04/`,
 `dist/ubuntu_26_04/`, `dist/astra_1_7/`, `dist/astra_2_12/`, each

@@ -1,16 +1,20 @@
 name: distro-matrix
 
-# One project, four Ubuntu LTS releases (IMP-016).
+# One project, six systems (IMP-016).
 #
-# Every push and pull request builds the package inside 20.04, 22.04, 24.04
-# and 26.04 containers, runs the C++ suite there, installs the package,
-# remove it again, and smoke-tests the GUI under Xvfb. A failure on any
-# release fails the workflow, so a change made on 26.04 cannot silently break
-# 20.04.
+# Builds the package inside each target's own userland, runs the C++ suite
+# there, installs the package, removes it, smoke-tests the GUI under Xvfb, and
+# proves real clangd works. A failure on any target fails the workflow, so a
+# change made on 26.04 cannot silently break 20.04 or Astra.
+#
+# When it runs (owner decision, 2026-12-07): on a push to main — that is, at a
+# merge — and on demand. Feature and devel branches are verified locally with
+# `scripts/build-distro-matrix.sh` and `scripts/ci-status.sh --failed` after
+# their own push, so a six-target matrix does not run for every commit.
 
 on:
   push:
-    branches: [main, 'devel/**']
+    branches: [main]
   pull_request:
     branches: [main]
   workflow_dispatch:

@@ -223,7 +223,7 @@ Full threat model: [`docs/security/threat-model.md`](docs/security/threat-model.
 **0.0.2 — shipped 2026-12-04.** Six themes, font picker, Russian/English UI,
 automatic include resolution, Git panel, benchmarks.
 
-**0.0.3 — shipped 2026-12-06.** One project, six systems: a `.deb` per target
+**0.0.3 — released 2026-12-07.** One project, six systems: a `.deb` per target
 (Ubuntu 20.04–26.04, Astra Linux 1.7 and 2.12), each built and smoke-tested
 inside its own userland, plus a `tar.gz` fallback and a CI matrix that builds
 every target on every push.

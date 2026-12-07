@@ -27,7 +27,7 @@ anvil (0.0.3-1) unstable; urgency=medium
     release; CI builds and smoke-tests all six packages on every change, plus
     a real-clangd job and a shell workspace-allowlist job.
 
- -- Anvil IDE Authors <anvil@localhost>  Sun, 06 Dec 2026 12:00:00 +0000
+ -- Anvil IDE Authors <anvil@localhost>  Mon, 07 Dec 2026 09:00:00 +0000
 
 anvil (0.0.2-1) noble; urgency=medium
 

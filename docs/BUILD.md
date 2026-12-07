@@ -37,8 +37,10 @@ contain.**
   other than the one it runs on.
 - `scripts/build-distro-matrix.sh` is the only supported way to produce a
   release set. It builds every target, each in its own userland.
-- `.github/workflows/distro-matrix.yml` runs the same thing on every push, so a
-  change that only works on 26.04 fails CI instead of shipping.
+- `.github/workflows/distro-matrix.yml` runs the same thing on a push to
+  `main` (a merge), on a pull request against `main`, and on demand. It does
+  not run for every commit on a branch: verify branch work locally with
+  `scripts/build-distro-matrix.sh --driver rootfs`, which needs only bubblewrap.
 
 Developing on 26.04 is fine: run `scripts/build-distro-matrix.sh` and the
 artifacts are built on 20.04-based, 22.04-based, and so on, regardless of the
