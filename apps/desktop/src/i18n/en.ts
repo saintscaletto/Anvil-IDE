@@ -431,6 +431,11 @@ export const en = {
   "settings.credentialHelper": "Use Git's configured helper",
   "settings.credentialLibsecret": "Keyring (libsecret)",
   "settings.credentialPrompt": "Ask, then store in the keyring",
+  "settings.credentialKeyringReady": "The system keyring is reachable.",
+  "settings.credentialKeyringNoService":
+    "libsecret is installed but no keyring service is running. Network Git will work through Git's helper; the keyring modes will refuse to store a credential rather than write it in plaintext.",
+  "settings.credentialKeyringMissing":
+    "libsecret is not installed on this system. Network Git will work through Git's helper; the keyring modes are unavailable.",
   "settings.credentialNote":
     "Anvil never stores a password in settings or logs. Keyring modes hand the token to the Secret Service over D-Bus; without a keyring, the operation fails instead of writing a plaintext file.",
   "settings.languageServer": "C/C++ language server",

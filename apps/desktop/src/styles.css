@@ -1678,6 +1678,10 @@ kbd {
   font-size: calc(var(--ui-font-size) * 11 / 12);
 }
 
+.setting-note.warning {
+  color: var(--warning);
+}
+
 .credential-form {
   display: flex;
   flex-direction: column;

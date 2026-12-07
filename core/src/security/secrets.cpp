@@ -96,6 +96,26 @@ bool available() {
     return ready;
 }
 
+bool service_reachable() {
+    static const bool reachable = [] {
+        if (!available()) return false;
+        GErrorLayout* error = nullptr;
+        char* raw = library().lookup(&g_schema, nullptr, &error, "protocol",
+                                     "anvil-probe.invalid", "server", "anvil-probe.invalid",
+                                     static_cast<const char*>(nullptr));
+        // A probe that finds nothing is a healthy service; only a GError means
+        // the service could not be asked at all.
+        if (raw != nullptr) {
+            std::memset(raw, 0, std::strlen(raw));
+            ::free(raw);
+        }
+        const bool ok = error == nullptr;
+        release_error(error);
+        return ok;
+    }();
+    return reachable;
+}
+
 std::optional<Credential> lookup(const std::string& protocol, const std::string& host) {
     if (!available() || protocol.empty() || host.empty()) return std::nullopt;
     GErrorLayout* error = nullptr;

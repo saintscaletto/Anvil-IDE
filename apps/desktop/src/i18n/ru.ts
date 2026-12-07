@@ -434,6 +434,11 @@ export const ru: Record<MessageKey, string> = {
   "settings.credentialHelper": "Helper, настроенный в Git",
   "settings.credentialLibsecret": "Связка ключей (libsecret)",
   "settings.credentialPrompt": "Спросить и сохранить в связке ключей",
+  "settings.credentialKeyringReady": "Системная связка ключей доступна.",
+  "settings.credentialKeyringNoService":
+    "libsecret установлен, но служба связки ключей не запущена. Сетевой Git будет работать через helper Git; режимы со связкой ключей откажутся сохранять учётные данные, а не запишут их открытым текстом.",
+  "settings.credentialKeyringMissing":
+    "libsecret не установлен в системе. Сетевой Git будет работать через helper Git; режимы со связкой ключей недоступны.",
   "settings.credentialNote":
     "Anvil никогда не хранит пароль в настройках или логах. Режимы со связкой ключей передают токен в Secret Service через D-Bus; без связки ключей операция завершается ошибкой, а не пишет файл открытым текстом.",
   "settings.languageServer": "Языковой сервер C/C++",

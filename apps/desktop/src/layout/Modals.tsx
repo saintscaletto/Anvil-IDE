@@ -2,7 +2,11 @@ import { useEffect, useState, type ReactNode } from "react";
 import { Modal } from "../components/Modal";
 import { CheckIcon, ShieldIcon, WarningIcon } from "../components/Icons";
 import { isValidEntryName } from "../lib/paths";
-import type { FontFamilyInfo, ThemePreference } from "../ipc/types";
+import type {
+  FontFamilyInfo,
+  GitCredentialStatus,
+  ThemePreference,
+} from "../ipc/types";
 import { DEFAULT_CODE_FONT, DEFAULT_UI_FONT, isValidFontFamily } from "../theme/fonts";
 import { FontPicker } from "../components/FontPicker";
 import { SymbolPicker } from "../components/SymbolPicker";
@@ -46,6 +50,7 @@ function SettingsModal() {
   const info = useCoreStore((state) => state.info);
   const security = useCoreStore((state) => state.security);
   const [fonts, setFonts] = useState<FontFamilyInfo[]>([]);
+  const [credentials, setCredentials] = useState<GitCredentialStatus | null>(null);
 
   useEffect(() => {
     if (!open) return;
@@ -57,6 +62,14 @@ function SettingsModal() {
       })
       .catch(() => {
         if (!cancelled) setFonts([]);
+      });
+    void api
+      .gitCredentialStatus()
+      .then((status) => {
+        if (!cancelled) setCredentials(status);
+      })
+      .catch(() => {
+        if (!cancelled) setCredentials(null);
       });
     return () => {
       cancelled = true;
@@ -281,6 +294,15 @@ function SettingsModal() {
           </select>
         </label>
         <div className="setting-note">{t("settings.credentialNote")}</div>
+        {values["git.credentialMode"] !== "helper" && credentials ? (
+          <div className={`setting-note${credentials.libsecretAvailable ? "" : " warning"}`}>
+            {credentials.libsecretAvailable
+              ? t("settings.credentialKeyringReady")
+              : credentials.libsecretLibrary
+                ? t("settings.credentialKeyringNoService")
+                : t("settings.credentialKeyringMissing")}
+          </div>
+        ) : null}
       </section>
 
       <section className="settings-section">

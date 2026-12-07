@@ -13,7 +13,14 @@ namespace anvil::secrets {
 // The functions never log, echo or serialise a secret. `store` takes the value
 // by const reference; callers must overwrite their own buffer afterwards.
 
+// True when libsecret itself was loaded and its entry points resolved.
 bool available();
+
+// True when a Secret Service actually answers on D-Bus. A userland can ship
+// libsecret-1.so.0 and still have no keyring daemon (Astra, minimal servers,
+// containers); the two are different questions and the UI must not confuse
+// them. Probed once per process, because a D-Bus round trip is not free.
+bool service_reachable();
 
 struct Credential {
     std::string username;

@@ -861,7 +861,8 @@ struct Server::Impl {
             ipc::validate::parse_no_params(params);
             return Json{{"mode", settings.git_credential_mode()},
                         {"helperAvailable", true},
-                        {"libsecretAvailable", git_libsecret_available()}};
+                        {"libsecretLibrary", git_libsecret_available()},
+                        {"libsecretAvailable", secrets::service_reachable()}};
         }
 
         throw ApiError(ErrorCode::MethodNotFound, "Unknown method: " + method);

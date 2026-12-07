@@ -255,7 +255,9 @@ export interface RenameFilePayload {
 export interface GitCredentialStatus {
   mode: "helper" | "libsecret" | "prompt";
   helperAvailable: boolean;
+  /** A Secret Service answers on D-Bus (not merely "the library is installed"). */
   libsecretAvailable: boolean;
+  libsecretLibrary: boolean;
 }
 
 export interface GitDiffResult {

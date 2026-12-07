@@ -275,6 +275,10 @@ unsandboxed fallback.
 
 **Implementation notes (0.0.4).**
 
+- "libsecret is installed" and "a keyring answers" are reported separately
+  (`libsecretLibrary` and `libsecretAvailable` in `git/credentialStatus`): a
+  userland such as Astra ships `libsecret-1.so.0` with no Secret Service, and
+  the settings dialog says so instead of promising a keyring it cannot reach.
 - libsecret is **not linked**: `core/src/security/secrets.cpp` dlopens
   `libsecret-1.so.0` and resolves `secret_password_{lookup,store,clear}_sync`
   at runtime. This is what lets one package work on Astra and 20.04 userlands
