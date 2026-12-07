@@ -38,7 +38,9 @@ Anvil takes a third path: **C++ intelligence is the product, not a plugin.**
 
 Measured on the same machine and display, VS Code 1.142 with extensions
 disabled and a fresh profile. Full methodology and caveats:
-[`docs/benchmarks-vscode.md`](docs/benchmarks-vscode.md).
+[`docs/benchmarks-vscode.md`](docs/benchmarks-vscode.md). These are the 0.0.2
+figures: 0.0.3 changed packaging and portability, not the runtime, and the
+numbers have not been re-measured for it.
 
 | | **Anvil 0.0.2** | VS Code 1.142 |
 |---|---|---|
