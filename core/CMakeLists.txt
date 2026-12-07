@@ -62,6 +62,18 @@ if(ANVIL_SPDLOG_HEADER_ONLY)
         Threads::Threads
     )
     target_compile_definitions(anvil_core_lib PUBLIC SPDLOG_HEADER_ONLY=1)
+    # Distributions that build spdlog against an external fmt (Ubuntu 22.04+)
+    # define SPDLOG_FMT_EXTERNAL in the .pc file. With header-only spdlog the
+    # fmt symbols are then unresolved at link time unless libfmt is linked too;
+    # 20.04's spdlog 1.5 bundles fmt and does not set the flag, so this is only
+    # added where the package actually asks for it.
+    if(SPDLOG_HDR_CFLAGS MATCHES "SPDLOG_FMT_EXTERNAL")
+        pkg_check_modules(FMT_HDR REQUIRED fmt)
+        target_include_directories(anvil_core_lib SYSTEM PUBLIC ${FMT_HDR_INCLUDE_DIRS})
+        target_link_libraries(anvil_core_lib PUBLIC ${FMT_HDR_LIBRARIES})
+        target_link_directories(anvil_core_lib PUBLIC ${FMT_HDR_LIBRARY_DIRS})
+        target_compile_definitions(anvil_core_lib PUBLIC SPDLOG_FMT_EXTERNAL=1)
+    endif()
 else()
     target_link_libraries(anvil_core_lib PUBLIC
         nlohmann_json::nlohmann_json

@@ -959,7 +959,7 @@ Exit criteria:
 - Static libstdc++ on the 20.04 variant enlarges the package and is a deliberate
   trade-off.
 
-#### 0.0.4 — complete Git + code navigation
+#### 0.0.4 — complete Git + code navigation (implemented on `devel/0.0.4`, not released)
 
 Theme: **“Work in the editor, not around it.”**
 
@@ -990,6 +990,13 @@ Exit criteria:
 - Outline, both Go to Symbol commands, and rename work on a real C++ project.
 - No new P0/P1 bug; tests, UI gates, E2E, and `.deb` verification pass on every
   supported Ubuntu release from 0.0.3.
+
+Status on 2026-12-07: implemented and verified locally. 101/101 tests,
+`build-deb.sh` + `verify-deb.sh` + `smoke-deb.sh` PASS on 26.04, and the
+`build-distro-matrix.sh` rootfs driver built and gated `ubuntu_20_04`,
+`ubuntu_22_04` and `ubuntu_24_04` with 101/101 tests, real clangd, install,
+run, GUI handshake and remove in each. Astra and the CI matrix are the
+remaining release gates; see `docs/RELEASE-READINESS.md` §0.
 
 #### 0.0.5 — speed and languages
 
@@ -1450,6 +1457,37 @@ operations on a parent repository would touch files outside it. Making the
 workspace a repository root is a documented requirement in the panel's
 no-repository message and in the README limitations. Revisiting it would
 require an owner decision on a second jail root.
+
+---
+
+### BUG-010 — the tar.gz fallback did not link when built on Ubuntu 22.04 or newer
+
+- Status: FIXED (0.0.4)
+- Severity: P2 for the fallback artifact
+- Area: build (CMake), packaging
+- Found in: 0.0.4
+- Environment: any host whose spdlog package builds against an external fmt
+  (Ubuntu 22.04, 24.04, 26.04)
+
+**Steps to reproduce**
+1. On Ubuntu 26.04, run `./scripts/build-tarball.sh`.
+
+**Expected**
+A `tar.gz` with spdlog compiled in and no `libspdlog` dependency.
+
+**Actual**
+Link failure: undefined references to `fmt::v10::detail::vformat_to<char>`. The
+header-only branch took spdlog's headers and `SPDLOG_HEADER_ONLY`, but the
+.pc file on newer releases also defines `SPDLOG_FMT_EXTERNAL`, so spdlog's
+headers called into a fmt library that nothing linked. The 0.0.3 release never
+hit this because the fallback was only ever built inside the 20.04 userland,
+where spdlog 1.5 bundles fmt.
+
+**Resolution (0.0.4)**
+`core/CMakeLists.txt` links `libfmt` through pkg-config only when the spdlog
+`.pc` file actually defines `SPDLOG_FMT_EXTERNAL`, so the 20.04 path is
+unchanged. Verified by building the fallback on 26.04 (links, `PASS`) and by a
+header-only release build inside the 20.04 userland.
 
 ---
 
