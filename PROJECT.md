@@ -2809,6 +2809,11 @@ target cannot be built, that is a release blocker, not a footnote.
       a scan proving the token is absent from config, cache and logs. Needed
       from 0.0.4; it needs a session bus with a Secret Service, and exits 2
       (not "pass") when there is none.
+- [ ] **Git status reflects an external change in under a second**
+      (`./scripts/test-git-refresh.sh`). It writes to a tracked file from
+      another process and measures the time until `git/status` reports it,
+      asserting the user-visible bound: the 250 ms UI debounce plus the
+      measured core latency. Needed from 0.0.4 (IMP-011 criterion 5).
 - [ ] `npm run typecheck`, `npm run build`, `npm run check:contrast`, and
       `npm run check:i18n` pass for UI changes.
 - [ ] E2E/screenshot evidence exists for UI changes (0.0.2 evidence:
@@ -2940,6 +2945,10 @@ Delivered on the branch:
 - **Bugs found and fixed:** BUG-007 (Git panel never refreshed on a file
   change), BUG-008 (untracked file had an empty diff). BUG-009 is recorded as
   a documented limitation, not a defect.
+- **Git refresh measured, not assumed:** `scripts/test-git-refresh.sh` writes
+  to a tracked file from another process and asserts the user-visible bound.
+  Measured 275–286 ms end to end (250 ms UI debounce + 14–36 ms core) on
+  Ubuntu 20.04, 22.04, 24.04 and 26.04, each inside its own userland.
 - **Two real end-to-end gates added and green:** `scripts/test-nav-clangd.sh`
   (outline, references, rename to disk, stale-payload conflict, clangd rejecting
   an invalid name) and `scripts/test-git-network.sh` (HTTPS push through the

@@ -39,8 +39,9 @@ commit. On `devel/0.0.4` the following was verified on the development machine
 | Matrix | all six targets built and gated with the rootfs driver: 101/101 and `smoke-deb.sh` PASS on all four Ubuntu releases; `SMOKE_OK` plus install/run/remove inside both Astra userlands |
 | Navigation | `scripts/test-nav-clangd.sh` PASS, sandboxed, against clangd 18: outline, references, rename to disk, stale-payload conflict, invalid name refused |
 | Network Git | `scripts/test-git-network.sh` PASS against a real HTTPS remote with Basic auth: push received, fetch, wrong token refused, retry, 56-file token scan clean, erase |
+| Git refresh | `scripts/test-git-refresh.sh` measured **275–286 ms** end to end (250 ms UI debounce + 14–36 ms core) on 20.04, 22.04, 24.04 and 26.04, each inside its own userland; the assertion is on the user-visible bound of 1 s |
 | AppArmor | the package ships policy only for its own binaries; the profile parses with both target parsers (4.0 on 24.04, 5.0 on 26.04); install/`--self-test`/purge verified inside the 26.04 userland; `verify-deb.sh` and `smoke-deb.sh` assert no foreign attachment and no change to system profiles |
-| Not verified | a root install/remove cycle on a real desktop, an SSH push to a network remote, the CI matrix after the merge |
+| Not verified | a root install/remove cycle on a real desktop, an SSH push to a network remote, the CI matrix after the merge, and the Git-refresh measurement on Astra — its build userland has no `git` (only a Recommends) and 2.12 has Python 3.5, so the harness cannot run there; the watcher is the same inotify code and the Astra human check covers it |
 
 The remaining 0.0.4 work before a release decision: the CI matrix on the merged
 commit, and the four items in §3 that still need a human.

@@ -283,6 +283,32 @@ machine's absolute path.
 
 CI runs this in the same `lsp-clangd` job as `test-clangd.sh`.
 
+## Git status refresh latency
+
+```bash
+./scripts/test-git-refresh.sh
+```
+
+IMP-011 promises that the Source Control panel reflects an external file change
+within a second. This script measures it instead of assuming it: it opens a real
+repository through `anvil-core`, writes to a tracked file from a *different*
+process, waits for the watcher event, and times how long `git/status` takes to
+report the change.
+
+The assertion is on the number a user experiences: the panel coalesces watcher
+bursts for 250 ms before asking (`REFRESH_DEBOUNCE_MS` in
+`apps/desktop/src/stores/git.ts`), so the bound is `250 ms + core latency`. The
+measured total is printed for each trial.
+
+Run on every Ubuntu target inside its own userland: 275–286 ms in total, with
+14–36 ms spent in the core. CI runs it in the `lsp-clangd` job.
+
+Astra is not covered by this script: its build userland ships no `git` (it is
+only a Recommends) and Astra 2.12 has Python 3.5, which the harness does not
+target. The watcher is the same inotify implementation on every supported
+system; the Astra desktop check in `docs/RELEASE-READINESS.md` §3 covers the
+panel there.
+
 ## Network Git and credentials
 
 ```bash

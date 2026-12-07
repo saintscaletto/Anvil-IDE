@@ -336,6 +336,7 @@ GNOME.
 ./scripts/test-clangd.sh           # real clangd: hover, definition, completion
 ./scripts/test-nav-clangd.sh       # real clangd: outline, references, rename
 ./scripts/test-git-network.sh      # HTTPS push via the keyring, no token leak
+./scripts/test-git-refresh.sh      # status reflects an external change < 1 s
                                    #   (--isolated starts its own keyring)
 ./scripts/build.sh release         # release binaries + UI bundle
 ./scripts/build-deb.sh             # this release's .deb, SBOM, signed APT repo

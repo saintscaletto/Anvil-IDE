@@ -294,13 +294,26 @@ def main():
 
         # ---- 3. references --------------------------------------------------
         # `Engine` at include/engine.h:5, column 7 (1-based) -> 4 / 6.
+        # Wait for an answer that includes main.cpp, not merely the first
+        # non-empty one. clangd answers from what it has parsed so far, and with
+        # real system headers main.cpp takes longer to parse than the headers
+        # themselves; the earlier "any location" predicate raced that.
+        def references_cover_main(result):
+            locations = result.get("locations")
+            if not locations:
+                return False
+            return any(
+                str(location.get("path", "")).endswith("main.cpp")
+                for location in locations
+            )
+
         references = poll(
             (
                 "lsp/references",
                 {"path": "include/engine.h", "line": 4, "character": 6,
                  "includeDeclaration": True},
             ),
-            lambda result: bool(result.get("locations")),
+            references_cover_main,
         )
         locations = references.get("locations") if isinstance(references, dict) else None
         if not locations:
@@ -308,7 +321,7 @@ def main():
         else:
             paths = sorted({location.get("path") for location in locations})
             if not any(path and path.endswith("main.cpp") for path in paths):
-                fail(f"lsp/references does not reach main.cpp: {paths}")
+                fail(f"lsp/references does not reach main.cpp after 60 s: {paths}")
             else:
                 ok(f"lsp/references: {len(locations)} location(s) across {paths}")
 
