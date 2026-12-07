@@ -137,6 +137,19 @@ jobs:
           retention-days: 14
           if-no-files-found: error
 
+      # The log is the evidence when the UI gate or the build fails, and the
+      # Astra job has no other copy of it.
+      - name: Matrix log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: log-${{ matrix.target }}
+          path: |
+            build/matrix/logs/
+            build/matrix/*/apt-*.log
+          retention-days: 7
+          if-no-files-found: ignore
+
   matrix:
     name: Ubuntu ${{ matrix.release }}
     needs: ui-gates

@@ -126,6 +126,15 @@ than 20.04 provides. The static archive is linked with
 symbols, or WebKitGTK's internal C++ calls bind to the older embedded copy and
 GTK aborts (BUG-006).
 
+### Build-Depends and the UI toolchain
+
+`packaging/debian/control` lists `nodejs (>= 18) | nodejs` and `npm` because
+the Debian source path builds the UI. The release scripts build the UI **once**
+on a host with Node 18+ (`npm run build`) and copy the result into every
+package, so `ubuntu_20_04` — which ships Node 10 — can build the C++ tree and
+package without a newer Node. The matrix does exactly that: it builds the UI on
+the host, then runs each target with `ANVIL_SKIP_UI=1`.
+
 ## Unprivileged development sysroot
 
 If you cannot use `sudo` and do not want to run the full matrix, the sysroot

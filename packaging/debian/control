@@ -13,7 +13,7 @@ Build-Depends: debhelper-compat (= 13),
                libgtest-dev (>= 1.10),
                libwebkit2gtk-4.1-dev | libwebkit2gtk-4.0-dev,
                libgtk-3-dev,
-               nodejs (>= 18),
+               nodejs (>= 18) | nodejs,
                npm
 Standards-Version: 4.6.2
 Homepage: https://anvil.dev

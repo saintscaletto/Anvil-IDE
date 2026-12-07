@@ -1,22 +1,31 @@
 anvil (0.0.3-1) unstable; urgency=medium
 
-  * Anvil IDE 0.0.3: one project, four Ubuntu LTS releases (IMP-016).
+  * Anvil IDE 0.0.3: one project, six systems (IMP-016): Ubuntu 20.04,
+    22.04, 24.04 and 26.04, plus Astra Linux 1.7 (Smolensk) and 2.12
+    (Orel).
   * One .deb per release, built inside that release's own userland, so
     dpkg-shlibdeps records the dependency names that release really uses
     (libgtk-3-0 vs libgtk-3-0t64, libspdlog1 vs libspdlog1.12-fmt9).
   * The release build floor is Ubuntu 20.04 (glibc 2.31); no binary requires
-    a GLIBC symbol newer than its target release, checked by a script.
+    a GLIBC symbol newer than its target release, checked by a script. The
+    Astra packages are assembled from portable binaries built on 20.04 and
+    require glibc 2.17, below both Astra releases.
   * Build floor lowered to CMake 3.16, nlohmann_json 3.7, spdlog 1.5, and
     GTest 1.10; _FORTIFY_SOURCE=3 is used only where the compiler supports it.
   * The shell builds against webkit2gtk-4.0 or 4.1 selected at configure time
     (-DANVIL_WEBKIT), with a compatibility path for WebKitGTK before 2.40.
+    Astra 2.12's WebKitGTK 2.18 additionally required the JavaScriptCore C API
+    bridge, runtime shims in the UI, and a build-time rewrite of regular
+    expressions Monaco uses; the packaged UI must reach SMOKE_OK on the target
+    before a package is written.
   * The bwrap AppArmor profile is installed only on releases that restrict
     unprivileged user namespaces (23.10+); it is not shipped as a dead file
-    on 20.04 and 22.04.
+    on 20.04, 22.04 or Astra.
   * New scripts: build-distro-matrix.sh (container or user-namespace rootfs),
     check-glibc-symbols.sh, and build-tarball.sh for non-Debian distributions.
   * Version and build artifacts no longer depend on the developer's Ubuntu
-    release; CI builds and smoke-tests all four packages on every change.
+    release; CI builds and smoke-tests all six packages on every change, plus
+    a real-clangd job and a shell workspace-allowlist job.
 
  -- Anvil IDE Authors <anvil@localhost>  Sun, 06 Dec 2026 12:00:00 +0000
 
