@@ -121,7 +121,11 @@ anvil_rootfs_write_sources() {
 _rootfs_apt() {
     local work="$1"
     shift
-    apt-get -c "$work/apt.conf" "$@"
+    # A bounded invocation: apt's own timeouts limit inactivity, not total
+    # wall-clock, so a mirror that trickles bytes can occupy a runner for
+    # tens of minutes. The outer retry loop owns the total budget.
+    local budget="${ANVIL_APT_INVOCATION_TIMEOUT:-180}"
+    timeout "$budget" apt-get -c "$work/apt.conf" "$@"
 }
 
 # Is the index usable? apt-get update exits 0 even when some index files fail
@@ -141,7 +145,7 @@ _rootfs_index_usable() {
 # occasionally slow enough to time out from a CI runner; a single timeout must
 # not fail a release build.
 _rootfs_update_with_retries() {
-    local work="$1" attempts="${ANVIL_APT_RETRIES:-6}" attempt=1
+    local work="$1" attempts="${ANVIL_APT_RETRIES:-3}" attempt=1
     local log="$work/apt-update.log"
     while [ "$attempt" -le "$attempts" ]; do
         _rootfs_apt "$work" update >"$log" 2>&1 || true
@@ -256,10 +260,10 @@ Acquire::Languages "none";
 // burns its attempts on one stalled socket.
 // A large index (Astra 2.12 main is ~4 MB compressed) needs more than a few
 // seconds on a slow runner; this is an inactivity timeout, not a total budget.
-Acquire::http::Timeout "120";
-Acquire::https::Timeout "120";
-Acquire::ftp::Timeout "120";
-Acquire::Retries "3";
+Acquire::http::Timeout "30";
+Acquire::https::Timeout "30";
+Acquire::ftp::Timeout "30";
+Acquire::Retries "1";
 EOF
 
     # Both Astra releases are served from several interchangeable snapshots.

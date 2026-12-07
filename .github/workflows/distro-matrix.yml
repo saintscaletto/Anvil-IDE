@@ -121,6 +121,19 @@ jobs:
         with:
           name: ui-bundle
           path: apps/desktop/dist
+      # The Astra mirror is the least reliable part of the matrix: assembling
+      # the userland means downloading several hundred packages from one host.
+      # The assembled tree depends only on the package list and the rootfs
+      # builder, so it is cached under a key derived from both. A cache hit
+      # removes the mirror from the critical path.
+      - name: Cache the assembled Astra userland
+        uses: actions/cache@v4
+        with:
+          path: build/matrix/${{ matrix.target }}/rootfs
+          key: astra-rootfs-${{ matrix.target }}-${{ hashFiles('scripts/lib/distro.sh', 'scripts/lib/rootfs.sh') }}
+          restore-keys: |
+            astra-rootfs-${{ matrix.target }}-
+
       # build-astra.sh assembles the Ubuntu 20.04 userland, builds the portable
       # binaries there, assembles the Astra userland, and gates on the UI.
       - name: Assemble, gate and smoke-test the Astra package
