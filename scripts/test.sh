@@ -12,11 +12,13 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 
 BUILD_DIR="${ANVIL_TEST_BUILD_DIR:-$ROOT/build/tests}"
 
-SUITE="${ANVIL_SUITE:-}"
+SUITE="${ANVIL_TARGET:-${ANVIL_SUITE:-}}"
 if [ -z "$SUITE" ]; then
-    SUITE="$(anvil_host_codename || true)"
+    SUITE="$(anvil_host_target || true)"
+else
+    SUITE="$(anvil_target_of "$SUITE" 2>/dev/null || printf '%s' "$SUITE")"
 fi
-if [ "$SUITE" = "focal" ]; then
+if [ "$SUITE" = "ubuntu_20_04" ]; then
     : "${CC:=gcc-10}"
     : "${CXX:=g++-10}"
     export CC CXX

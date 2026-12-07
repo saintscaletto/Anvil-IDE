@@ -80,6 +80,7 @@ jobs:
       - name: Real clangd - hover, definition and completion
         env:
           ANVIL_LSP_CLANGD: /usr/bin/clangd-18
+          ANVIL_TARGET: ubuntu_24_04
           ANVIL_LSP_CORE: ${{ github.workspace }}/build/tests/core/anvil-core
         run: ./scripts/test-clangd.sh
 
@@ -87,9 +88,17 @@ jobs:
   # and its UI gate runs inside an Astra userland. It runs on the host runner
   # because it needs bubblewrap and network access, not a special image.
   astra:
-    name: Astra Linux 2.12
+    name: Astra Linux ${{ matrix.release }}
     needs: ui-gates
     runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - release: '1.7'
+            target: astra_1_7
+          - release: '2.12'
+            target: astra_2_12
     steps:
       - uses: actions/checkout@v4
       - name: Install build dependencies
@@ -97,23 +106,25 @@ jobs:
           sudo apt-get update -qq
           sudo apt-get install -y -qq --no-install-recommends \
             bubblewrap xvfb xauth fonts-dejavu-core libgl1-mesa-dri \
-            python3 dpkg-dev ca-certificates
+            python3 dpkg-dev ca-certificates apt-utils
       - name: Fetch the UI bundle built by the UI job
         uses: actions/download-artifact@v4
         with:
           name: ui-bundle
           path: apps/desktop/dist
-      # build-astra.sh assembles the focal userland, builds the portable
+      # build-astra.sh assembles the Ubuntu 20.04 userland, builds the portable
       # binaries there, assembles the Astra userland, and gates on the UI.
       - name: Assemble, gate and smoke-test the Astra package
-        run: ./scripts/build-astra.sh
+        env:
+          ANVIL_TARGET: ${{ matrix.target }}
+        run: ./scripts/build-astra.sh --target ${{ matrix.target }}
       - uses: actions/upload-artifact@v4
         with:
-          name: anvil-astra
+          name: anvil-${{ matrix.target }}
           path: |
-            dist/astra/anvil_*.deb
-            dist/astra/SHA256SUMS
-            dist/astra/sbom.json
+            dist/${{ matrix.target }}/anvil_*.deb
+            dist/${{ matrix.target }}/SHA256SUMS
+            dist/${{ matrix.target }}/sbom.json
           retention-days: 14
           if-no-files-found: error
 
@@ -126,30 +137,39 @@ jobs:
       matrix:
         include:
           - release: '20.04'
-            codename: focal
+            target: ubuntu_20_04
+            webkit: '4.0'
           - release: '22.04'
-            codename: jammy
+            target: ubuntu_22_04
+            webkit: '4.1'
           - release: '24.04'
-            codename: noble
+            target: ubuntu_24_04
+            webkit: '4.1'
           - release: '26.04'
-            codename: resolute
+            target: ubuntu_26_04
+            webkit: '4.1'
     container:
       image: ubuntu:${{ matrix.release }}
       options: --shm-size=512m
     steps:
       - name: Install build dependencies
+        env:
+          DEBIAN_FRONTEND: noninteractive
+          TZ: UTC
         run: |
           apt-get update -qq
+          # tzdata asks interactively without these; apt-utils provides
+          # apt-ftparchive, which the signed APT repository step needs.
           apt-get install -y -qq --no-install-recommends \
-            ca-certificates git xz-utils \
+            ca-certificates git xz-utils tzdata apt-utils \
             build-essential cmake ninja-build pkg-config dpkg-dev \
             nlohmann-json3-dev libspdlog-dev libgtest-dev \
-            libwebkit2gtk-${{ matrix.codename == 'focal' && '4.0' || '4.1' }}-dev \
+            libwebkit2gtk-${{ matrix.webkit }}-dev \
             libgtk-3-dev libfontconfig1-dev \
             bubblewrap desktop-file-utils appstream xvfb xauth \
             python3 gnupg fonts-dejavu-core libgl1-mesa-dri apparmor \
             clangd
-          if [ "${{ matrix.codename }}" = focal ]; then
+          if [ "${{ matrix.target }}" = ubuntu_20_04 ]; then
             apt-get install -y -qq --no-install-recommends g++-10 gcc-10
           fi
 
@@ -166,19 +186,20 @@ jobs:
 
       - name: Build, test, package, verify
         env:
-          ANVIL_SUITE: ${{ matrix.codename }}
+          ANVIL_TARGET: ${{ matrix.target }}
           ANVIL_SKIP_UI: '1'
           ANVIL_STRICT_VERIFY: '1'
         run: |
-          if [ "${{ matrix.codename }}" = focal ]; then
+          if [ "${{ matrix.target }}" = ubuntu_20_04 ]; then
             export CC=gcc-10 CXX=g++-10
           fi
-          ./scripts/build-deb.sh
+          mkdir -p build/matrix/logs
+          ./scripts/build-deb.sh 2>&1 | tee build/matrix/logs/${{ matrix.target }}.log
 
       - name: Install, run, remove, GUI smoke
         env:
-          ANVIL_SUITE: ${{ matrix.codename }}
-        run: ./scripts/smoke-deb.sh dist/${{ matrix.codename }}/anvil_*.deb --suite ${{ matrix.codename }}
+          ANVIL_TARGET: ${{ matrix.target }}
+        run: ./scripts/smoke-deb.sh dist/${{ matrix.target }}/anvil_*.deb --suite ${{ matrix.target }}
 
       # The shell workspace allowlist is a security test: /etc must be rejected
       # as a workspace and the CLI workspace accepted. It used to be skipped in
@@ -186,18 +207,18 @@ jobs:
       # anyone noticing. The script now starts its own Xvfb.
       - name: Shell workspace-allowlist E2E
         env:
-          ANVIL_SUITE: ${{ matrix.codename }}
-          ANVIL_DEV_BUILD_DIR: ${{ github.workspace }}/build/matrix/${{ matrix.codename }}/dev
+          ANVIL_TARGET: ${{ matrix.target }}
+          ANVIL_DEV_BUILD_DIR: ${{ github.workspace }}/build/matrix/${{ matrix.target }}/dev
         run: |
-          if [ "${{ matrix.codename }}" = focal ]; then
+          if [ "${{ matrix.target }}" = ubuntu_20_04 ]; then
             export CC=gcc-10 CXX=g++-10
           fi
           ./scripts/test-e2e.sh
 
       - name: Build the tar.gz fallback
-        if: matrix.codename == 'focal'
+        if: matrix.target == 'ubuntu_20_04'
         env:
-          ANVIL_SUITE: focal
+          ANVIL_TARGET: ubuntu_20_04
           CC: gcc-10
           CXX: g++-10
         run: ./scripts/build-tarball.sh
@@ -205,19 +226,23 @@ jobs:
       - name: Upload package
         uses: actions/upload-artifact@v4
         with:
-          name: anvil-${{ matrix.codename }}
+          name: anvil-${{ matrix.target }}
           path: |
-            dist/${{ matrix.codename }}/anvil_*.deb
-            dist/${{ matrix.codename }}/SHA256SUMS
-            dist/${{ matrix.codename }}/sbom.json
+            dist/${{ matrix.target }}/anvil_*.deb
+            dist/${{ matrix.target }}/SHA256SUMS
+            dist/${{ matrix.target }}/sbom.json
           retention-days: 14
           if-no-files-found: error
 
+      # The log is the evidence even when the build fails mid-way, so it is
+      # written by the build step itself and uploaded even on failure.
       - name: Matrix log
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: log-${{ matrix.codename }}
-          path: build/matrix/logs/
+          name: log-${{ matrix.target }}
+          path: |
+            build/matrix/logs/
+            /tmp/anvil-*.log
           retention-days: 7
           if-no-files-found: ignore

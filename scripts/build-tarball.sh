@@ -17,9 +17,11 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 # shellcheck source=scripts/lib/distro.sh
 . "$ROOT/scripts/lib/distro.sh"
 
-SUITE="${ANVIL_SUITE:-}"
+SUITE="${ANVIL_TARGET:-${ANVIL_SUITE:-}}"
 if [ -z "$SUITE" ]; then
-    SUITE="$(anvil_resolve_suite)"
+    SUITE="$(anvil_resolve_target)"
+else
+    SUITE="$(anvil_target_of "$SUITE" 2>/dev/null || printf '%s' "$SUITE")"
 fi
 if ! anvil_matrix_is_supported "$SUITE"; then
     echo "error: unsupported suite '$SUITE'" >&2
@@ -44,7 +46,7 @@ fi
 # is built separately with spdlog compiled in. The .deb keeps the distro's
 # shared library, which is what a package manager is for.
 echo "== fallback build ($(anvil_release_label "$SUITE"), spdlog header-only) =="
-ANVIL_SUITE="$SUITE" ANVIL_SKIP_UI=1 ANVIL_BUILD_DIR="$BUILD" \
+ANVIL_TARGET="$SUITE" ANVIL_SKIP_UI=1 ANVIL_BUILD_DIR="$BUILD" \
     ANVIL_EXTRA_CMAKE_ARGS="-DANVIL_SPDLOG_HEADER_ONLY=ON" \
     "$ROOT/scripts/build.sh" release
 

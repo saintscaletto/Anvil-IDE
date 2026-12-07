@@ -28,14 +28,36 @@ These run in `scripts/build-distro-matrix.sh`, `scripts/test.sh`,
 Each item below is a gap in the automation, with the reason and the exact
 action. None of them is hidden by a passing script.
 
-### 2.1 CI has never run
+### 2.1 CI has run, and it failed on this revision
 
-The workflow is committed and syntactically valid, but no run has happened —
-GitHub Actions is not reachable from the environment where 0.0.3 was built.
+A run happens on every push. The last full run before this change failed for
+four environment reasons, all now fixed in the workflow:
 
-**Action:** push `devel/0.0.3`, open the Actions tab, run `distro-matrix`.
-Expect five artifacts (`anvil-focal`, `-jammy`, `-noble`, `-resolute`,
-`-astra`). Any failure there is real and must be fixed before publishing.
+| Failure | Cause | Fix |
+|---|---|---|
+| Ubuntu 22.04 / 24.04 / 26.04: exit 127 | `apt-ftparchive` missing (`apt-utils`) | added to the install list |
+| Ubuntu 20.04: 6 h, cancelled | `tzdata` prompting for input | `DEBIAN_FRONTEND=noninteractive`, `TZ=UTC` |
+| Astra: `bwrap: loopback: Failed RTM_NEWADDR` | `--unshare-all` creates a net namespace that GitHub runners forbid | `anvil_bwrap_namespaces` negotiates the namespaces |
+| all Ubuntu jobs: no artifact | the matrix key was the codename, the scripts expect a target id | matrix key is `ubuntu_24_04` etc. |
+
+**Action:** after the next push, read the result with
+`./scripts/ci-status.sh --failed` (see 2.9). Every job must be green.
+
+### 2.9 Reading CI without a browser
+
+`gh` is authenticated in this environment with `repo` and `workflow` scopes, so
+CI can be inspected from the terminal — by a person or an agent:
+
+```bash
+./scripts/ci-status.sh              # last ten runs
+./scripts/ci-status.sh --watch      # current branch's latest run, per job
+./scripts/ci-status.sh --failed     # failing jobs plus the log lines that failed
+./scripts/ci-status.sh --log <id>   # one job's full log
+```
+
+`gh run view --log` returns nothing for jobs whose logs are served through the
+API redirect; the script fetches them with `gh api .../logs`, strips the
+timestamps and filters to real failure lines.
 
 ### 2.2 No run on a real desktop
 
@@ -85,14 +107,16 @@ decision about where the repository is hosted.
 **Action (owner decision):** provide or approve a production key, and decide
 the distribution channel. Do not publish `dist/apt` with the demo key.
 
-### 2.7 Astra is validated against 2.12 only
+### 2.7 Astra releases
 
-The package runs on Astra 2.12 (Orel), verified in a userland assembled from
-the public `orel` repository. Astra 1.7 (`smolensk`) was not tested and is not
-claimed.
+Both Astra 1.7 (Smolensk) and 2.12 (Orel) are built and gated in their own
+userlands from the public Astra repositories. Astra 1.7 uses WebKitGTK 2.36 and
+Astra 2.12 uses 2.18; the UI gate (`SMOKE_OK`) passes on both.
 
-**Action:** confirm which Astra releases the organisation actually runs. If 1.7
-matters, it needs its own userland and its own run of the matrix.
+**Action:** if the organisation runs a different Astra release or a hardened
+edition with Parsec enabled, confirm it. Parsec was disabled in the userland
+used here (`XPARSEC: parsec disabled in the system`), so the mandatory access
+control path is not exercised.
 
 ### 2.8 `lintian` was not available
 
@@ -103,7 +127,7 @@ output. `verify-deb.sh` runs it automatically when present.
 
 ## 3. Recommended gate before publishing
 
-1. Green CI run on `devel/0.0.3`.
+1. Green CI run on `devel/0.0.3` (read it with `./scripts/ci-status.sh --failed`).
 2. Section 2.2 and 2.3 signed off by a human on each of the five platforms.
 3. Benchmarks updated (2.4).
 4. Upgrade test (2.5) done on at least one platform.

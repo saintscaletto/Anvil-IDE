@@ -40,8 +40,9 @@ host.
 ## Quick start: build all four packages
 
 ```bash
-./scripts/build-distro-matrix.sh              # all four releases
-./scripts/build-distro-matrix.sh focal noble  # a subset, codename or version
+./scripts/build-distro-matrix.sh                       # every target
+./scripts/build-distro-matrix.sh ubuntu_24_04 astra_1_7  # a subset
+# aliases are accepted: 24.04, noble, focal, smolensk, orel, astra_1_7 …
 ```
 
 The driver is picked automatically:
@@ -57,11 +58,12 @@ Force one with `--driver rootfs` (or `ANVIL_DRIVER=rootfs`).
 Outputs:
 
 ```
-dist/focal/anvil_0.0.3-1_amd64.deb
-dist/focal/sbom.json
-dist/focal/apt/                 signed APT repository for the focal suite
-dist/focal/SHA256SUMS
-dist/jammy/...  dist/noble/...  dist/resolute/...
+dist/ubuntu_20_04/anvil_0.0.3-1_ubuntu_20_04_amd64.deb
+dist/ubuntu_20_04/sbom.json
+dist/ubuntu_20_04/apt/          signed local APT repository for this target
+dist/ubuntu_20_04/SHA256SUMS
+dist/ubuntu_22_04/...  dist/ubuntu_24_04/...  dist/ubuntu_26_04/...
+dist/astra_1_7/...     dist/astra_2_12/...
 build/matrix/logs/<codename>.log
 ```
 
@@ -223,7 +225,113 @@ and copies it into each package. Pass `ANVIL_REBUILD_UI=1` to force a rebuild.
 ## Package smoke test
 
 ```bash
-./scripts/smoke-deb.sh dist/focal/anvil_0.0.3-1_amd64.deb --suite focal
+./scripts/smoke-deb.sh dist/ubuntu_20_04/anvil_0.0.3-1_ubuntu_20_04_amd64.deb \
+    --suite ubuntu_20_04
+```
+
+Run it **inside the target release** (the matrix does this for you). It checks,
+in order:
+
+1. `apt-get -s install` resolves the package's dependency list;
+2. `dpkg -i`, then `dpkg -r`, leaving no binary behind;
+3. `anvil --version`, `anvil-core --version`, `anvil-core --self-test`;
+4. the GUI starts under Xvfb, loads the packaged UI, and reaches the
+   shell-ready handshake (`SMOKE_OK`).
+
+**Fail-closed assertion.** When bubblewrap cannot create a user namespace —
+which is true inside containers and build namespaces — the self-test must
+report `sandboxAvailable: false` *with a reason*. The smoke test fails if the
+sandbox is unavailable and unexplained, so "works because the sandbox was
+skipped" cannot pass as success.
+
+### Package content gate
+
+`scripts/verify-deb.sh` refuses a package that contains any of:
+
+- setuid or setgid files;
+- device or FIFO nodes;
+- world-writable regular files;
+- symlinks whose target is absolute or resolves outside the package root;
+- maintainer scripts that delete user data (the control member is extracted
+  and read; the data member does not contain them).
+
+Missing verification tools are fatal, not a silent pass: `readelf`, `ldd` and
+`objdump` are required. `ANVIL_STRICT_VERIFY=1` additionally turns any skipped
+capability into a failure and is what CI should use. Informational results
+(AppStream warnings, an absent `lintian`, a skipped GUI step) are printed as
+`[note]`, so a warning always means something was not verified.
+
+`WEBKIT_DISABLE_SANDBOX_THIS_IS_DANGEROUS=1` is set for the GUI step only,
+because WebKit's own bubblewrap sandbox cannot nest inside a container. It is a
+test-environment variable, not a product setting, and nothing in the package
+sets it.
+
+## Astra Linux (1.7 Smolensk and 2.12 Orel)
+
+Astra is a **repack target**. Neither release ships a C++20 compiler with
+`std::jthread`, so the tree cannot be compiled there:
+
+| | Astra 1.7 | Astra 2.12 |
+|---|---|---|
+| Base | Debian 10 | Debian 9 |
+| glibc | 2.28 | 2.24 |
+| GCC | 8.3 | 6.3 |
+| WebKitGTK | 2.36 | 2.18 |
+| apt source | `dl.astralinux.ru/astra/frozen/1.7_x86-64/1.7.2` (base + main + extended) | `dl.astralinux.ru/astra/stable/2.12_x86-64/repository` |
+
+```bash
+./scripts/build-astra.sh --target astra_1_7
+./scripts/build-astra.sh --target astra_2_12
+```
+
+The script builds portable binaries once in an Ubuntu 20.04 userland
+(`build/repack/ubuntu_20_04`: spdlog compiled in, `pthread_cond_clockwait`
+supplied, glibc floor 2.17), assembles the Astra userland from Astra's own
+packages, runs the **UI gate** (`check-ui-runs.sh`, which requires `SMOKE_OK`),
+then stages the package and takes the dependency list from `dpkg-shlibdeps`
+inside Astra. Packages build with `-Zxz`, because Astra's dpkg cannot read zstd.
+
+If the UI gate fails, no package is written.
+
+### What WebKitGTK 2.18 required (2.12; 1.7 already has 2.36)
+
+- **Regex syntax**: `apps/desktop/scripts/downlevel-regex.mjs` rewrites the
+  Unicode property escapes, named groups and dotAll expressions Monaco uses
+  into `__anvilRe(...)`, which tries the original first.
+- **Runtime APIs**: `src/lib/compat.ts` provides `ResizeObserver`,
+  `queueMicrotask`, `requestIdleCallback`, `Promise.prototype.finally`,
+  `AbortController`, `Array.prototype.flat`/`flatMap`,
+  `Object.fromEntries` and modern `MediaQueryList` listeners.
+- **Shell**: the bridge uses the JavaScriptCore C API, calls
+  `webkit_settings_set_enable_media` only when present, and falls back to the
+  `web-process-crashed` signal.
+
+`scripts/check-webview-floor.sh` reports the raw engine capabilities as a
+diagnostic; the gate is `check-ui-runs.sh`.
+
+## UI checks## UI checks
+
+```bash
+cd apps/desktop
+npm ci
+npm run typecheck
+npm run build
+npm run check:contrast
+npm run check:i18n
+```
+
+The build uses Vite IIFE output plus a deferred classic script tag so that the
+bundle works from `file://` inside WebKitGTK. Monaco is loaded as a single
+bundle but the editor instance is created only when the first file opens.
+
+The UI bundle is platform-independent, so the matrix builds it once on the host
+and copies it into each package. Pass `ANVIL_REBUILD_UI=1` to force a rebuild.
+
+## Package smoke test
+
+```bash
+./scripts/smoke-deb.sh dist/ubuntu_20_04/anvil_0.0.3-1_ubuntu_20_04_amd64.deb \
+    --suite ubuntu_20_04
 ```
 
 Run it **inside the target release** (the matrix does this for you). It checks,
@@ -318,7 +426,7 @@ Verified on Astra 2.12: `SMOKE_OK`, `dpkg -i`, `anvil --version`,
 ## glibc symbol check## glibc symbol check
 
 ```bash
-./scripts/check-glibc-symbols.sh focal ./build/release/shell/anvil
+./scripts/check-glibc-symbols.sh ubuntu_20_04 ./build/release/shell/anvil
 ```
 
 Fails when a binary requires a `GLIBC_*` symbol newer than the target release
@@ -333,7 +441,7 @@ on 26.04, not the other way round.
 ./scripts/build-tarball.sh
 ```
 
-Produces `dist/focal/anvil-<version>-focal-x86_64.tar.gz` with `bin/anvil`,
+Produces `dist/ubuntu_20_04/anvil-<version>-ubuntu_20_04-x86_64.tar.gz` with `bin/anvil`,
 `bin/anvil-core`, `share/anvil/ui/` and the documentation. The shell finds the
 core next to its own binary and the UI two levels up, so the directory can be
 unpacked anywhere. The archive is deterministic (`--sort=name`,

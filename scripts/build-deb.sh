@@ -1,17 +1,17 @@
 #!/usr/bin/env bash
-# Build one Anvil Debian package for the Ubuntu release this userland is.
+# Build one Anvil Debian package for the target this userland is.
 #
-# Every supported release gets its own package, assembled inside that release,
+# Every supported target gets its own package, assembled inside that target,
 # so dpkg-shlibdeps records the dependency names that release really uses
 # (libgtk-3-0 on 20.04/22.04, libgtk-3-0t64 on 24.04+, libspdlog1 vs
 # libspdlog1.12-fmt9) and no binary needs a newer glibc than the target has.
 # `scripts/build-distro-matrix.sh` drives this once per release.
 #
-# Artifacts (per release, so four builds never overwrite each other):
-#   dist/<codename>/anvil_<version>_amd64.deb
-#   dist/<codename>/sbom.json
-#   dist/<codename>/apt/            signed local APT repository for that suite
-#   dist/<codename>/SHA256SUMS
+# Artifacts (per target, so builds never overwrite each other):
+#   dist/ubuntu_24_04/anvil_<version>_ubuntu_24_04_amd64.deb
+#   dist/ubuntu_24_04/sbom.json
+#   dist/ubuntu_24_04/apt/          signed local APT repository for that suite
+#   dist/ubuntu_24_04/SHA256SUMS
 #
 # Set ANVIL_PRERELEASE=pre4 to produce 0.0.3~pre4-1, which apt sorts before
 # the final package.
@@ -31,23 +31,28 @@ if [ -n "$PRE" ] && ! printf '%s' "$PRE" | grep -Eq '^[A-Za-z0-9][A-Za-z0-9.+~]*
     echo "Allowed: letters, digits, '.', '+', '~'; it must not start with punctuation." >&2
     exit 1
 fi
-VERSION="${UPSTREAM}${PRE:+~${PRE}}-1"
 ARCH="amd64"
 
-SUITE="${ANVIL_SUITE:-}"
+SUITE="${ANVIL_TARGET:-${ANVIL_SUITE:-}}"
 if [ -z "$SUITE" ]; then
-    SUITE="$(anvil_resolve_suite)"
+    SUITE="$(anvil_resolve_target)"
+else
+    SUITE="$(anvil_target_of "$SUITE")" || {
+        echo "error: unsupported target '$SUITE'" >&2
+        exit 1
+    }
 fi
 if ! anvil_matrix_is_supported "$SUITE"; then
-    echo "error: unsupported suite '$SUITE'" >&2
+    echo "error: '$SUITE' is not a native build target; use scripts/build-astra.sh" >&2
     exit 1
 fi
+VERSION="${UPSTREAM}${PRE:+~${PRE}}-1"
 
-# The package must be assembled in the userland it targets. Building a focal
+# The package must be assembled in the userland it targets. Building a 20.04
 # package on 26.04 would record 26.04 dependencies and a 2.43 glibc floor.
-HOST_SUITE="$(anvil_host_codename || true)"
+HOST_SUITE="$(anvil_host_target || true)"
 if [ -n "$HOST_SUITE" ] && [ "$HOST_SUITE" != "$SUITE" ]; then
-    echo "error: ANVIL_SUITE=$SUITE but this userland is $HOST_SUITE." >&2
+    echo "error: target $SUITE but this userland is $HOST_SUITE." >&2
     echo "Packages are built inside their target release; use scripts/build-distro-matrix.sh." >&2
     exit 1
 fi
@@ -64,8 +69,10 @@ fi
 DIST="$ROOT/dist/$SUITE"
 BUILD="${ANVIL_BUILD_DIR:-$ROOT/build/release}"
 STAGE="$ROOT/build/deb/$SUITE/root"
-DEB="$DIST/anvil_${VERSION}_${ARCH}.deb"
+DEB="$DIST/$(anvil_package_filename "$SUITE" "$VERSION")"
 REPO="$DIST/apt"
+# The APT archive layout is keyed by the distribution's own suite name.
+REPO_SUITE="$(anvil_repo_suite "$SUITE")"
 GNUPG="$ROOT/dist/gnupg"
 
 mkdir -p "$DIST"
@@ -77,13 +84,13 @@ echo "webkit api: $(anvil_webkit_api "$SUITE")"
 echo "glibc floor: $(anvil_glibc_floor "$SUITE")"
 
 echo "== tests =="
-ANVIL_SUITE="$SUITE" "$ROOT/scripts/test.sh"
+ANVIL_TARGET="$SUITE" "$ROOT/scripts/test.sh"
 
 echo "== release build =="
-ANVIL_SUITE="$SUITE" ANVIL_BUILD_DIR="$BUILD" "$ROOT/scripts/build.sh" release
+ANVIL_TARGET="$SUITE" ANVIL_BUILD_DIR="$BUILD" "$ROOT/scripts/build.sh" release
 
 echo "== stage =="
-ANVIL_SUITE="$SUITE" ANVIL_BUILD_DIR="$BUILD" "$ROOT/scripts/stage-deb.sh" "$STAGE"
+ANVIL_TARGET="$SUITE" ANVIL_BUILD_DIR="$BUILD" "$ROOT/scripts/stage-deb.sh" "$STAGE"
 "$ROOT/scripts/gen-sbom.py" "$STAGE" "$DIST/sbom.json"
 install -Dm644 "$DIST/sbom.json" "$STAGE/usr/share/doc/anvil/sbom.json"
 
@@ -169,21 +176,21 @@ echo "== glibc floor =="
 
 echo "== apt repository ($SUITE) =="
 rm -rf "$REPO/pool" "$REPO/dists"
-mkdir -p "$REPO/pool/main/a/anvil" "$REPO/dists/$SUITE/main/binary-amd64"
+mkdir -p "$REPO/pool/main/a/anvil" "$REPO/dists/$REPO_SUITE/main/binary-amd64"
 cp "$DEB" "$REPO/pool/main/a/anvil/"
 (
     cd "$REPO"
     dpkg-scanpackages --multiversion pool/main/a/anvil \
-        > "dists/$SUITE/main/binary-amd64/Packages"
-    gzip -9 -kf "dists/$SUITE/main/binary-amd64/Packages"
+        > "dists/$REPO_SUITE/main/binary-amd64/Packages"
+    gzip -9 -kf "dists/$REPO_SUITE/main/binary-amd64/Packages"
     apt-ftparchive \
         -o APT::FTPArchive::Release::Origin="Anvil" \
         -o APT::FTPArchive::Release::Label="Anvil IDE" \
-        -o APT::FTPArchive::Release::Suite="$SUITE" \
-        -o APT::FTPArchive::Release::Codename="$SUITE" \
+        -o APT::FTPArchive::Release::Suite="$REPO_SUITE" \
+        -o APT::FTPArchive::Release::Codename="$REPO_SUITE" \
         -o APT::FTPArchive::Release::Architectures="amd64" \
         -o APT::FTPArchive::Release::Components="main" \
-        release "dists/$SUITE" > "dists/$SUITE/Release"
+        release "dists/$REPO_SUITE" > "dists/$REPO_SUITE/Release"
 )
 
 mkdir -p "$GNUPG"
@@ -195,9 +202,9 @@ if ! GNUPGHOME="$GNUPG" gpg --batch --list-secret-keys --with-colons 2>/dev/null
 fi
 
 GNUPGHOME="$GNUPG" gpg --batch --yes --armor --detach-sign \
-    -o "$REPO/dists/$SUITE/Release.gpg" "$REPO/dists/$SUITE/Release"
+    -o "$REPO/dists/$REPO_SUITE/Release.gpg" "$REPO/dists/$REPO_SUITE/Release"
 GNUPGHOME="$GNUPG" gpg --batch --yes --clearsign \
-    -o "$REPO/dists/$SUITE/InRelease" "$REPO/dists/$SUITE/Release"
+    -o "$REPO/dists/$REPO_SUITE/InRelease" "$REPO/dists/$SUITE/Release"
 if [ ! -f "$ROOT/dist/anvil-test-key.asc" ]; then
     GNUPGHOME="$GNUPG" gpg --armor --export \
         "Anvil Test Signing Key" > "$ROOT/dist/anvil-test-key.asc"
@@ -205,10 +212,10 @@ if [ ! -f "$ROOT/dist/anvil-test-key.asc" ]; then
 fi
 
 GNUPGHOME="$GNUPG" gpg --batch --verify \
-    "$REPO/dists/$SUITE/Release.gpg" "$REPO/dists/$SUITE/Release"
-GNUPGHOME="$GNUPG" gpg --batch --verify "$REPO/dists/$SUITE/InRelease"
+    "$REPO/dists/$REPO_SUITE/Release.gpg" "$REPO/dists/$REPO_SUITE/Release"
+GNUPGHOME="$GNUPG" gpg --batch --verify "$REPO/dists/$REPO_SUITE/InRelease"
 gpgv --keyring "$ROOT/dist/anvil-test-key.gpg" \
-    "$REPO/dists/$SUITE/Release.gpg" "$REPO/dists/$SUITE/Release"
+    "$REPO/dists/$REPO_SUITE/Release.gpg" "$REPO/dists/$REPO_SUITE/Release"
 
 "$ROOT/scripts/write-checksums.sh" "$DIST"
 
@@ -219,7 +226,7 @@ echo "== verify =="
 # Strict by default for a release: a capability that could not be checked is a
 # failure, not a note in a log nobody reads. GUI smoke is excluded because
 # smoke-deb.sh runs it separately under its own Xvfb.
-ANVIL_SUITE="$SUITE" ANVIL_SKIP_GUI_SMOKE=1 ANVIL_STRICT_VERIFY="${ANVIL_STRICT_VERIFY:-1}" \
+ANVIL_TARGET="$SUITE" ANVIL_SKIP_GUI_SMOKE=1 ANVIL_STRICT_VERIFY="${ANVIL_STRICT_VERIFY:-1}" \
     "$ROOT/scripts/verify-deb.sh" "$DEB"
 
 cat <<SUMMARY

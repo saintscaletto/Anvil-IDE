@@ -15,6 +15,28 @@
 
 ANVIL_ROOTFS_MIRROR="${ANVIL_APT_MIRROR:-http://archive.ubuntu.com/ubuntu}"
 
+# Namespace flags for a build sandbox, printed as a single line.
+#
+# `--unshare-all` includes `--unshare-net`, and creating a network namespace
+# fails on GitHub Actions runners with "bwrap: loopback: Failed RTM_NEWADDR:
+# Operation not permitted". A build sandbox does not need a private network, so
+# the net namespace is used only where the kernel actually allows it. The probe
+# runs once per process and is cached.
+anvil_bwrap_namespaces() {
+    if [ -n "${ANVIL_BWRAP_NS_CACHE:-}" ]; then
+        printf '%s' "$ANVIL_BWRAP_NS_CACHE"
+        return 0
+    fi
+    local flags="--unshare-user --unshare-pid --unshare-ipc --unshare-uts --unshare-cgroup-try"
+    if bwrap --unshare-net --dev-bind / / --die-with-parent true >/dev/null 2>&1; then
+        flags="$flags --unshare-net"
+    else
+        echo "rootfs: network namespaces are not available here; sharing the host network" >&2
+    fi
+    ANVIL_BWRAP_NS_CACHE="$flags"
+    printf '%s' "$flags"
+}
+
 # Validate the mirror before it reaches a sources.list line: a space or a
 # newline would append a second, unvalidated repository entry.
 anvil_rootfs_validate_mirror() {
@@ -39,30 +61,34 @@ anvil_rootfs_validate_mirror() {
 # Packages needed to configure, build, test, package, verify and smoke-test
 # Anvil for one release. Keep this list aligned with packaging/debian/control.
 anvil_rootfs_packages() {
-    local suite="$1"
-    if anvil_is_repack_target "$suite"; then
+    local target="$1"
+    if anvil_is_repack_target "$target"; then
         # No compiler: this userland only assembles and verifies a package from
         # binaries built elsewhere. binutils provides readelf/objdump/ldd inputs,
         # dpkg-dev provides dpkg-shlibdeps for this release's dependency names.
+        # Package names differ between Astra releases (Debian 9 vs Debian 10
+        # naming), so the essentials are shared and the differences are added
+        # per target.
         cat <<'EOF'
 base-files base-passwd bash dash coreutils sed grep findutils tar gzip diffutils
-perl libc-bin dpkg apt libpam-runtime
-libc6 libgcc1 libstdc++6
+perl libc-bin dpkg apt
+libc6 libstdc++6
 binutils dpkg-dev python3-minimal
 libwebkit2gtk-4.0-37 libjavascriptcoregtk-4.0-18 libgtk-3-0
 fontconfig libglib2.0-0 libcairo2 libpango-1.0-0
 xvfb xauth fonts-dejavu-core libgl1-mesa-dri desktop-file-utils
 gnupg gpgv ca-certificates xz-utils
 EOF
+        # Both Astra releases ship the Debian 9-era `libgcc1` name; the
+        # libgcc-s1 rename arrived later than Astra 1.7.
+        printf 'libgcc1 libpam-runtime\n' 
         return 0
     fi
     local webkit
-    webkit="$(anvil_webkit_api "$suite")"
-    local compiler_pkgs=()
-    if [ "$suite" = focal ]; then
+    webkit="$(anvil_webkit_api "$target")"
+    local compiler_pkgs=(g++ gcc)
+    if [ "$target" = ubuntu_20_04 ]; then
         compiler_pkgs=(g++-10 gcc-10)
-    else
-        compiler_pkgs=(g++ gcc)
     fi
     cat <<EOF
 base-files base-passwd bash dash coreutils sed grep findutils tar gzip diffutils
@@ -86,21 +112,10 @@ EOF
 # dpkg-shlibdeps and a smoke test) and is marked explicitly with [trusted=yes]
 # rather than silently disabling verification for everything.
 anvil_rootfs_write_sources() {
-    local work="$1" suite="$2"
-    local url apt_suite
-    url="$(anvil_apt_url "$suite")"
-    apt_suite="$(anvil_apt_suite "$suite")"
-    if anvil_is_repack_target "$suite"; then
-        cat > "$work/sources.list" <<EOF
-deb [trusted=yes] $url $apt_suite main contrib non-free
-EOF
-    else
-        cat > "$work/sources.list" <<EOF
-deb $url $apt_suite main universe
-deb $url $apt_suite-updates main universe
-deb $url $apt_suite-security main universe
-EOF
-    fi
+    local work="$1" target="$2"
+    # The list lives in distro.sh so a target's repositories are described in
+    # one place; Astra 1.7 needs three of them.
+    anvil_apt_sources "$target" > "$work/sources.list"
 }
 
 _rootfs_apt() {
@@ -201,8 +216,9 @@ EOF
     # ordering is not resolvable for a first unpack, so --force-depends is
     # used and followed by configure passes; a build rootfs does not need
     # services (systemd, dbus) to start, and those failures are expected.
+    # shellcheck disable=SC2046
     bwrap --bind "$root" / --dev /dev --proc /proc --tmpfs /tmp \
-        --bind "$work/debs" /debs --unshare-all --uid 0 --gid 0 \
+        --bind "$work/debs" /debs $(anvil_bwrap_namespaces) --uid 0 --gid 0 \
         --setenv PATH /usr/sbin:/usr/bin:/sbin:/bin \
         --setenv DEBIAN_FRONTEND noninteractive \
         /bin/bash -c '
@@ -249,12 +265,13 @@ anvil_rootfs_run() {
     # namespace and make apt, dpkg and gettext print translated output, which
     # any script that parses their text (apt-cache policy, for one) then
     # silently fails to understand.
+    # shellcheck disable=SC2046
     bwrap --bind "$root" / --dev /dev --proc /proc --tmpfs /tmp \
         --ro-bind "$repo" /src \
         --bind "$repo/build" /src/build \
         --bind "$repo/dist" /src/dist \
         "${mounts[@]}" \
-        --unshare-all --uid 0 --gid 0 --clearenv \
+        $(anvil_bwrap_namespaces) --uid 0 --gid 0 --clearenv \
         --setenv PATH /usr/sbin:/usr/bin:/sbin:/bin \
         --setenv HOME /root \
         --setenv LANG C.UTF-8 \

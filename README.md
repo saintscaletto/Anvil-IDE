@@ -4,7 +4,7 @@
 
 A C++-first desktop IDE with a native C++ core, clangd intelligence, and the
 footprint of a lightweight editor. No Electron, no bundled Chromium, no
-telemetry. **0.0.3 · Apache-2.0 · Ubuntu 20.04–26.04 and Astra Linux 2.12**
+telemetry. **0.0.3 · Apache-2.0 · Ubuntu 20.04–26.04 · Astra Linux 1.7 and 2.12**
 
 ![Anvil IDE — welcome screen, dark theme](docs/screenshots/0.0.2/welcome.png)
 
@@ -136,11 +136,16 @@ detection, an output channel, security status, and a full settings modal.
 
 One package per Ubuntu LTS release, built inside that release:
 
+Every package names the system it is for, so a downloaded file is
+self-describing:
+
 ```bash
-# Ubuntu 20.04 / 22.04 / 24.04 / 26.04 — pick yours
-sudo apt install ./anvil_0.0.3-1_focal_amd64.deb
-# Astra Linux 2.12 (Orel)
-sudo apt install ./anvil_0.0.3-1astra1_amd64.deb
+sudo apt install ./anvil_0.0.3-1_ubuntu_20_04_amd64.deb   # Ubuntu 20.04
+sudo apt install ./anvil_0.0.3-1_ubuntu_22_04_amd64.deb   # Ubuntu 22.04
+sudo apt install ./anvil_0.0.3-1_ubuntu_24_04_amd64.deb   # Ubuntu 24.04
+sudo apt install ./anvil_0.0.3-1_ubuntu_26_04_amd64.deb   # Ubuntu 26.04
+sudo apt install ./anvil_0.0.3-1_astra_1_7_amd64.deb      # Astra Linux 1.7
+sudo apt install ./anvil_0.0.3-1_astra_2_12_amd64.deb     # Astra Linux 2.12
 anvil ~/src/my-project
 ```
 
@@ -156,12 +161,12 @@ Arch provide. It is a fallback, not a supported matrix: the command line and
 `anvil-core --self-test` are verified on Debian 12; the GUI is verified on the
 four Ubuntu releases only.
 
-**Astra Linux 2.12 (Orel) is supported.** Its WebKitGTK 2.18 predates several
-features Monaco uses, so the UI bundle is rewritten at build time (regular
-expressions) and shimmed at runtime (`ResizeObserver`, `queueMicrotask`,
-`MediaQueryList` listeners, `AbortController`, …). The package is assembled from
-binaries built on Ubuntu 20.04, because Astra's GCC 6.3 cannot build the C++20
-core. Verified end to end: install, run, GUI handshake, remove.
+**Astra Linux 1.7 (Smolensk) and 2.12 (Orel) are supported.** Neither ships a
+C++20 compiler, so their packages are assembled from binaries built on Ubuntu
+20.04. Astra 2.12's WebKitGTK 2.18 required the UI bundle to be rewritten at
+build time (regular expressions) and shimmed at runtime (`ResizeObserver`,
+`queueMicrotask`, `MediaQueryList` listeners, `AbortController`, …); 1.7 ships
+WebKitGTK 2.36 and needs less of that.
 
 apt pulls in the recommended runtime: `bubblewrap`, `clangd-18`, `gdb` or
 `lldb`, `git`, `cmake`, `ninja-build`.
@@ -276,9 +281,9 @@ including the definition of 1.0, is [`PROJECT.md`](PROJECT.md).
 ./scripts/test-clangd.sh           # real clangd: hover, definition, completion
 ./scripts/build.sh release         # release binaries + UI bundle
 ./scripts/build-deb.sh             # this release's .deb, SBOM, signed APT repo
-./scripts/smoke-deb.sh dist/focal/anvil_0.0.3-1_amd64.deb --suite focal
+./scripts/smoke-deb.sh dist/ubuntu_20_04/anvil_0.0.3-1_ubuntu_20_04_amd64.deb
 ./scripts/build-tarball.sh         # non-Debian fallback
-./scripts/check-glibc-symbols.sh focal build/release/shell/anvil
+./scripts/check-glibc-symbols.sh ubuntu_20_04 build/release/shell/anvil
 ./scripts/bench-compare.sh         # Anvil vs VS Code (needs Xvfb + code)
 ```
 

@@ -1,141 +1,218 @@
 #!/usr/bin/env bash
-# Shared metadata for the supported Ubuntu LTS matrix (IMP-016).
+# Shared metadata for the supported platform matrix (IMP-016).
 #
-# Sourced, never executed. Every script that has to know "which release am I
-# building for, and what does that release provide" uses these helpers instead
+# Sourced, never executed. Every script that has to know "which platform am I
+# building for, and what does that platform provide" uses these helpers instead
 # of hardcoding a codename, a glibc version or a WebKit API.
+#
+# A *target* is named after the operating system and its version, because that
+# is what a user installs and what an artifact belongs to:
+#
+#   ubuntu_20_04  ubuntu_22_04  ubuntu_24_04  ubuntu_26_04
+#   astra_1_7     astra_2_12
+#
+# Ubuntu codenames (focal, jammy, …) and Astra codenames (smolensk, orel) are
+# accepted as input aliases, because apt and the distributions themselves use
+# them, but they never appear in an artifact path or file name.
 #
 # shellcheck shell=bash
 
-# Codename -> Ubuntu release, in ascending order. Keep this list as the single
-# source of truth; scripts/build-distro-matrix.sh and CI read it from here.
-ANVIL_MATRIX_CODENAMES=(focal jammy noble resolute)
+# Native build targets, oldest first. These compile inside their own userland.
+ANVIL_NATIVE_TARGETS=(ubuntu_20_04 ubuntu_22_04 ubuntu_24_04 ubuntu_26_04)
 
-# Targets that receive an Anvil package but cannot build one natively.
-#
-# Astra Linux 2.12 (Orel) is Debian 9-based: glibc 2.24, GCC 6.3 (no C++20,
-# no std::jthread), WebKitGTK 2.18. The tree cannot be compiled there, so the
-# Astra package is assembled from binaries built on Ubuntu 20.04 — whose glibc
-# floor (2.17) and library sonames are older than Astra's — and its dependency
-# names are generated inside an Astra userland. This is a supported packaging
-# target, not a build target.
-ANVIL_REPACK_CODENAMES=(astra)
-
-anvil_matrix_is_supported() {
-    local candidate="$1" name
-    for name in "${ANVIL_MATRIX_CODENAMES[@]}"; do
-        [ "$name" = "$candidate" ] && return 0
-    done
-    return 1
-}
-
-# Accept either a codename (focal) or a version (20.04) and return the
-# codename. Prints nothing for anything else.
-anvil_codename_of() {
-    case "$1" in
-        focal|20.04|20.04.*)     printf 'focal\n' ;;
-        jammy|22.04|22.04.*)     printf 'jammy\n' ;;
-        noble|24.04|24.04.*)     printf 'noble\n' ;;
-        resolute|26.04|26.04.*)  printf 'resolute\n' ;;
-        astra|2.12|2.12.*|orel)  printf 'astra\n' ;;
-        *) return 1 ;;
-    esac
-}
-
-# True for targets that are packaged but not compiled on their own distro.
-anvil_is_repack_target() {
-    local candidate="$1" name
-    for name in "${ANVIL_REPACK_CODENAMES[@]}"; do
-        [ "$name" = "$candidate" ] && return 0
-    done
-    return 1
-}
+# Repack targets: a package is produced, but the tree cannot be compiled there.
+# Astra 1.7 is Debian 10-based (glibc 2.28, GCC 8.3) and Astra 2.12 is
+# Debian 9-based (glibc 2.24, GCC 6.3); neither ships a C++20 compiler with
+# std::jthread. The packages are assembled from binaries built on Ubuntu 20.04,
+# whose glibc floor (2.17) is older than both, and their dependency names come
+# from dpkg-shlibdeps inside the Astra userland.
+ANVIL_REPACK_TARGETS=(astra_1_7 astra_2_12)
 
 # Every target that produces an artifact, native builds first.
 anvil_all_targets() {
-    printf '%s\n' "${ANVIL_MATRIX_CODENAMES[@]}" "${ANVIL_REPACK_CODENAMES[@]}"
+    printf '%s\n' "${ANVIL_NATIVE_TARGETS[@]}" "${ANVIL_REPACK_TARGETS[@]}"
 }
 
+anvil_matrix_is_supported() {
+    local candidate="$1" name
+    for name in "${ANVIL_NATIVE_TARGETS[@]}"; do
+        [ "$name" = "$candidate" ] && return 0
+    done
+    return 1
+}
+
+# Accept a target id, a codename or a version and return the target id.
+# Prints nothing and fails for anything else.
+anvil_target_of() {
+    case "$1" in
+        ubuntu_20_04|ubuntu-20.04|focal|20.04|20.04.*)      printf 'ubuntu_20_04\n' ;;
+        ubuntu_22_04|ubuntu-22.04|jammy|22.04|22.04.*)      printf 'ubuntu_22_04\n' ;;
+        ubuntu_24_04|ubuntu-24.04|noble|24.04|24.04.*)      printf 'ubuntu_24_04\n' ;;
+        ubuntu_26_04|ubuntu-26.04|resolute|26.04|26.04.*)   printf 'ubuntu_26_04\n' ;;
+        astra_1_7|astra-1.7|smolensk|1.7|1.7.*|1.7_x86-64)  printf 'astra_1_7\n' ;;
+        astra_2_12|astra-2.12|orel|2.12|2.12.*)             printf 'astra_2_12\n' ;;
+        *) return 1 ;;
+    esac
+}
+
+# Historical name kept so older call sites keep working.
+anvil_codename_of() {
+    anvil_target_of "$@"
+}
+
+anvil_is_repack_target() {
+    local candidate="$1" name
+    for name in "${ANVIL_REPACK_TARGETS[@]}"; do
+        [ "$name" = "$candidate" ] && return 0
+    done
+    return 1
+}
+
+anvil_is_astra() {
+    case "$1" in astra_*) return 0 ;; *) return 1 ;; esac
+}
+
+# "20.04", "1.7", "2.12".
 anvil_release_version() {
     case "$1" in
-        focal)    printf '20.04\n' ;;
-        jammy)    printf '22.04\n' ;;
-        noble)    printf '24.04\n' ;;
-        resolute) printf '26.04\n' ;;
-        astra)    printf '2.12\n' ;;
+        ubuntu_20_04) printf '20.04\n' ;;
+        ubuntu_22_04) printf '22.04\n' ;;
+        ubuntu_24_04) printf '24.04\n' ;;
+        ubuntu_26_04) printf '26.04\n' ;;
+        astra_1_7)    printf '1.7\n' ;;
+        astra_2_12)   printf '2.12\n' ;;
         *) return 1 ;;
     esac
 }
 
-# The oldest glibc that may appear in a binary built for this release. A
-# binary built inside the release itself must not exceed it; a newer one may.
+# The distribution name that owns the target.
+anvil_distro_name() {
+    case "$1" in
+        astra_*) printf 'Astra Linux\n' ;;
+        ubuntu_*) printf 'Ubuntu\n' ;;
+        *) return 1 ;;
+    esac
+}
+
+# Ubuntu codename, used only where a codename is genuinely required (the apt
+# suite and the archive layout). Fails for Astra, which has its own suites.
+anvil_ubuntu_codename() {
+    case "$1" in
+        ubuntu_20_04) printf 'focal\n' ;;
+        ubuntu_22_04) printf 'jammy\n' ;;
+        ubuntu_24_04) printf 'noble\n' ;;
+        ubuntu_26_04) printf 'resolute\n' ;;
+        *) return 1 ;;
+    esac
+}
+
+# The oldest glibc a binary for this target may require.
 anvil_glibc_floor() {
     case "$1" in
-        focal)    printf '2.31\n' ;;
-        jammy)    printf '2.35\n' ;;
-        noble)    printf '2.39\n' ;;
-        resolute) printf '2.43\n' ;;
-        astra)    printf '2.24\n' ;;
+        ubuntu_20_04) printf '2.31\n' ;;
+        ubuntu_22_04) printf '2.35\n' ;;
+        ubuntu_24_04) printf '2.39\n' ;;
+        ubuntu_26_04) printf '2.43\n' ;;
+        astra_1_7)    printf '2.28\n' ;;
+        astra_2_12)   printf '2.24\n' ;;
         *) return 1 ;;
     esac
 }
 
-# Ubuntu 20.04 ships webkit2gtk-4.0; every later release ships 4.1.
+# WebKitGTK SDK: Ubuntu 20.04 and both Astra releases ship 4.0; 22.04+ ship 4.1.
 anvil_webkit_api() {
     case "$1" in
-        focal|astra) printf '4.0\n' ;;
-        jammy|noble|resolute) printf '4.1\n' ;;
+        ubuntu_22_04|ubuntu_24_04|ubuntu_26_04) printf '4.1\n' ;;
+        ubuntu_20_04|astra_1_7|astra_2_12)      printf '4.0\n' ;;
         *) return 1 ;;
     esac
 }
 
-# The compiler that provides C++20 (std::jthread) on each release. Focal's
-# default GCC 9 cannot build the tree; g++-10 is in focal/universe.
+# The compiler that provides C++20 (std::jthread) for a native build. Ubuntu
+# 20.04's default GCC 9 cannot build the tree; g++-10 is in focal/universe.
 anvil_default_compiler() {
     case "$1" in
-        focal) printf 'g++-10\n' ;;
-        *)     printf 'g++\n' ;;
+        ubuntu_20_04) printf 'g++-10\n' ;;
+        *)            printf 'g++\n' ;;
     esac
 }
 
 # Ubuntu 23.10 and later restrict unprivileged user namespaces through
 # AppArmor. 24.04 is the first LTS where the bwrap profile is required; on
-# 20.04 and 22.04 it would be a dead file.
+# older releases and on Astra it would be a dead file.
 anvil_needs_userns_apparmor() {
     case "$1" in
-        noble|resolute) return 0 ;;
-        # Astra enforces its own mandatory access control (Parsec) and does not
-        # use the Ubuntu unprivileged-userns restriction this profile lifts.
+        ubuntu_24_04|ubuntu_26_04) return 0 ;;
         *) return 1 ;;
     esac
 }
 
-# Where the release's package indexes live, and the suite name inside them.
+# The Debian version is the same for every platform: it describes the
+# software. The platform is part of the artifact *file name* (see
+# anvil_package_filename), so two platforms are distinguishable by name without
+# inventing version strings that differ only by distribution.
+anvil_package_revision() {
+    printf '1\n'
+}
+
+# Artifact file name for a package: anvil_<version>_<target>_<arch>.deb.
+# The target is spelled out (ubuntu_24_04, astra_1_7) so a downloaded file says
+# which system it is for without opening it.
+anvil_package_filename() {
+    local target="$1" version="$2"
+    printf 'anvil_%s_%s_amd64.deb\n' "$version" "$target"
+}
+
+# Suite name inside the local APT repository we generate. It is our own layout,
+# so it uses the target id rather than a distribution codename.
+anvil_repo_suite() {
+    printf '%s\n' "$1"
+}
+
+# Full "deb" lines for the target's package indexes.
+anvil_apt_sources() {
+    local target="$1"
+    case "$target" in
+        ubuntu_*)
+            local codename
+            codename="$(anvil_ubuntu_codename "$target")" || return 1
+            printf 'deb http://archive.ubuntu.com/ubuntu %s main universe\n' "$codename"
+            printf 'deb http://archive.ubuntu.com/ubuntu %s-updates main universe\n' "$codename"
+            printf 'deb http://archive.ubuntu.com/ubuntu %s-security main universe\n' "$codename"
+            ;;
+        astra_1_7)
+            # Astra 1.7 (Smolensk) ships three repositories: base, main and
+            # extended. All three are needed for a dev toolchain.
+            local base='https://dl.astralinux.ru/astra/frozen/1.7_x86-64/1.7.2'
+            local suite='1.7_x86-64'
+            printf 'deb [trusted=yes] %s/repository-base %s main\n' "$base" "$suite"
+            printf 'deb [trusted=yes] %s/repository-main %s main non-free contrib\n' "$base" "$suite"
+            printf 'deb [trusted=yes] %s/repository-extended %s main\n' "$base" "$suite"
+            ;;
+        astra_2_12)
+            printf 'deb [trusted=yes] https://dl.astralinux.ru/astra/stable/2.12_x86-64/repository orel main contrib non-free\n'
+            ;;
+        *) return 1 ;;
+    esac
+}
+
+# Kept for callers that only need a primary URL and suite.
 anvil_apt_url() {
     case "$1" in
-        astra) printf 'https://dl.astralinux.ru/astra/stable/2.12_x86-64/repository\n' ;;
-        *)     printf 'http://archive.ubuntu.com/ubuntu\n' ;;
+        astra_2_12) printf 'https://dl.astralinux.ru/astra/stable/2.12_x86-64/repository\n' ;;
+        astra_1_7)  printf 'https://dl.astralinux.ru/astra/frozen/1.7_x86-64/1.7.2/repository-main\n' ;;
+        *)          printf 'http://archive.ubuntu.com/ubuntu\n' ;;
     esac
 }
 
 anvil_apt_suite() {
     case "$1" in
-        astra) printf 'orel\n' ;;
-        *)     printf '%s\n' "$1" ;;
+        astra_2_12) printf 'orel\n' ;;
+        astra_1_7)  printf '1.7_x86-64\n' ;;
+        *)          anvil_ubuntu_codename "$1" ;;
     esac
 }
 
-# The Debian revision suffix, so an Astra package never collides with an
-# Ubuntu one and sorts above the plain -1.
-anvil_package_revision() {
-    case "$1" in
-        astra) printf '1astra1\n' ;;
-        *)     printf '1\n' ;;
-    esac
-}
-
-# The release this machine is, resolved through /etc/os-release. Returns 1 and
-# prints nothing on anything outside the supported matrix.
 # Reads /etc/os-release by parsing key=value lines instead of sourcing it.
 # Sourcing would execute whatever the file contains under this process's
 # identity; the file is root-owned system data, but a build script has no
@@ -159,49 +236,70 @@ anvil_os_release_value() {
     return 1
 }
 
-anvil_host_codename() {
-    local id version codename
+# The target this machine is, resolved through /etc/os-release. Returns 1 on
+# anything outside the matrix.
+anvil_host_target() {
+    local id="" version="" codename="" resolved
     id="$(anvil_os_release_value ID || true)"
     version="$(anvil_os_release_value VERSION_ID || true)"
     codename="$(anvil_os_release_value UBUNTU_CODENAME || true)"
     [ -n "$codename" ] || codename="$(anvil_os_release_value VERSION_CODENAME || true)"
-    [ "$id" = "ubuntu" ] || return 1
-    if [ -n "$codename" ] && anvil_matrix_is_supported "$codename"; then
-        printf '%s\n' "$codename"
-        return 0
-    fi
-    anvil_codename_of "$version"
+
+    case "$id" in
+        ubuntu)
+            if [ -n "$codename" ]; then
+                resolved="$(anvil_target_of "$codename" 2>/dev/null || true)"
+                if [ -n "$resolved" ]; then
+                    printf '%s\n' "$resolved"
+                    return 0
+                fi
+            fi
+            anvil_target_of "$version"
+            ;;
+        astra)
+            # Astra reports ID=astra and VERSION_ID=1.7 or 2.12.
+            anvil_target_of "$version"
+            ;;
+        *) return 1 ;;
+    esac
 }
 
-# Resolve the target suite: an explicit override wins, otherwise the host.
-# Fails loudly instead of silently falling back to "noble".
-anvil_resolve_suite() {
-    local requested="${ANVIL_SUITE:-${ANVIL_CODENAME:-}}"
+# Historical name kept so older call sites keep working.
+anvil_host_codename() {
+    anvil_host_target
+}
+
+# Resolve the target: an explicit override wins, otherwise the host. Fails
+# loudly instead of silently falling back to a default.
+anvil_resolve_target() {
+    local requested="${ANVIL_TARGET:-${ANVIL_SUITE:-}}"
     if [ -n "$requested" ]; then
         local resolved
-        resolved="$(anvil_codename_of "$requested")" || {
-            printf 'error: unsupported release %s (supported: %s)\n' \
-                "$requested" "${ANVIL_MATRIX_CODENAMES[*]}" >&2
+        resolved="$(anvil_target_of "$requested")" || {
+            printf 'error: unsupported target %s (supported: %s)\n' \
+                "$requested" "$(anvil_all_targets | tr '\n' ' ')" >&2
             return 1
         }
         printf '%s\n' "$resolved"
         return 0
     fi
     local host
-    if host="$(anvil_host_codename)"; then
+    if host="$(anvil_host_target)"; then
         printf '%s\n' "$host"
         return 0
     fi
-    printf 'error: cannot detect a supported Ubuntu release; set ANVIL_SUITE=%s\n' \
-        "${ANVIL_MATRIX_CODENAMES[*]}" >&2
+    printf 'error: cannot detect a supported target; set ANVIL_TARGET to one of: %s\n' \
+        "$(anvil_all_targets | tr '\n' ' ')" >&2
     return 1
 }
 
-# Human-readable label used in reports and messages.
+anvil_resolve_suite() {
+    anvil_resolve_target
+}
+
+# Human-readable label, e.g. "Ubuntu 24.04 (ubuntu_24_04)".
 anvil_release_label() {
-    local codename="$1"
-    case "$codename" in
-        astra) printf 'Astra Linux %s (Orel)\n' "$(anvil_release_version "$codename")" ;;
-        *)     printf 'Ubuntu %s (%s)\n' "$(anvil_release_version "$codename")" "$codename" ;;
-    esac
+    local target="$1"
+    printf '%s %s (%s)\n' "$(anvil_distro_name "$target")" \
+        "$(anvil_release_version "$target")" "$target"
 }

@@ -26,7 +26,7 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 
 DEB="${1:?usage: smoke-deb.sh <package.deb> [--suite <codename>] [--no-install]}"
 shift || true
-SUITE="${ANVIL_SUITE:-}"
+SUITE="${ANVIL_TARGET:-${ANVIL_SUITE:-}}"
 DO_INSTALL=1
 # Installing needs uid 0. Inside the matrix runner that is a mapped root in a
 # user namespace; on a developer's machine it is not. Rather than failing in
@@ -36,14 +36,16 @@ if [ "$(id -u)" != "0" ]; then
 fi
 while [ "$#" -gt 0 ]; do
     case "$1" in
-        --suite) SUITE="${2:?--suite needs a codename}"; shift 2 ;;
+        --suite) SUITE="${2:?--suite needs a target}"; shift 2 ;;
         --no-install) DO_INSTALL=0; shift ;;
         --install) DO_INSTALL=1; shift ;;
         *) echo "error: unknown argument $1" >&2; exit 1 ;;
     esac
 done
 if [ -z "$SUITE" ]; then
-    SUITE="$(anvil_resolve_suite)"
+    SUITE="$(anvil_resolve_target)"
+else
+    SUITE="$(anvil_target_of "$SUITE" 2>/dev/null || printf '%s' "$SUITE")"
 fi
 
 pass() { printf '  [ok] %s\n' "$1"; }

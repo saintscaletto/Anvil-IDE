@@ -8,7 +8,8 @@
 #
 # Usage:
 #   scripts/build-distro-matrix.sh                 # all four releases
-#   scripts/build-distro-matrix.sh focal noble     # a subset (codename or 20.04)
+#   scripts/build-distro-matrix.sh ubuntu_24_04 astra_1_7   # a subset
+#   (ubuntu_24_04, 24.04 and noble are accepted as aliases)
 #   scripts/build-distro-matrix.sh --driver rootfs # force the no-root path
 #
 # Drivers:
@@ -42,11 +43,11 @@ while [ "$#" -gt 0 ]; do
         -h|--help) sed -n '2,30p' "$0"; exit 0 ;;
         -*) echo "error: unknown option $1" >&2; exit 1 ;;
         *)
-            codename="$(anvil_codename_of "$1")" || {
-                echo "error: unsupported release '$1' (supported: $(anvil_all_targets | tr '\n' ' '))" >&2
+            target="$(anvil_target_of "$1")" || {
+                echo "error: unsupported target '$1' (supported: $(anvil_all_targets | tr '\n' ' '))" >&2
                 exit 1
             }
-            RELEASES+=("$codename")
+            RELEASES+=("$target")
             shift
             ;;
     esac
@@ -142,7 +143,7 @@ container_build() {
     "$CONTAINER" run --rm \
         -v "$ROOT":/src:rw \
         -v "$LOG_DIR":/logs:rw \
-        -e ANVIL_SUITE="$suite" \
+        -e ANVIL_TARGET="$suite" \
         -e ANVIL_SKIP_SMOKE="${ANVIL_SKIP_SMOKE:-0}" \
         -e DEBIAN_FRONTEND=noninteractive \
         --shm-size=512m \
@@ -175,7 +176,7 @@ rootfs_build() {
     # another release is not reusable and would fail loudly (or worse, quietly
     # link against the wrong libraries).
     ANVIL_SKIP_SMOKE="${ANVIL_SKIP_SMOKE:-0}" \
-    ANVIL_SUITE="$suite" \
+    ANVIL_TARGET="$suite" \
     ANVIL_SKIP_UI=1 anvil_rootfs_run "$rootfs" "$ROOT" -- /bin/bash -lc "
         set -euo pipefail
         cd /src
@@ -203,12 +204,12 @@ rootfs_build() {
 
 host_build() {
     local suite="$1"
-    ANVIL_SUITE="$suite" ANVIL_SKIP_SMOKE="${ANVIL_SKIP_SMOKE:-0}" \
+    ANVIL_TARGET="$suite" ANVIL_SKIP_SMOKE="${ANVIL_SKIP_SMOKE:-0}" \
         ANVIL_BUILD_DIR="$ROOT/build/matrix/$suite/release" \
         ANVIL_TEST_BUILD_DIR="$ROOT/build/matrix/$suite/tests" \
         "$ROOT/scripts/build-deb.sh" 2>&1 | tee "$LOG_DIR/$suite.log"
     if [ "${ANVIL_SKIP_SMOKE:-0}" != 1 ]; then
-        ANVIL_SUITE="$suite" "$ROOT/scripts/smoke-deb.sh" dist/"$suite"/anvil_*.deb \
+        ANVIL_TARGET="$suite" "$ROOT/scripts/smoke-deb.sh" dist/"$suite"/anvil_*.deb \
             --suite "$suite" 2>&1 | tee -a "$LOG_DIR/$suite.log"
     fi
 }
@@ -225,7 +226,7 @@ for suite in "${RELEASES[@]}"; do
         # A repack target cannot build the tree; its script assembles the
         # package from portable binaries and runs the UI gate itself.
         ANVIL_SKIP_SMOKE="${ANVIL_SKIP_SMOKE:-0}" \
-            "$ROOT/scripts/build-astra.sh" 2>&1 | tee "$LOG_DIR/$suite.log"
+            "$ROOT/scripts/build-astra.sh" --target "$suite" 2>&1 | tee "$LOG_DIR/$suite.log"
     elif [ "$DRIVER" = container ]; then
         container_build "$suite"
     elif [ "$DRIVER" = rootfs ]; then

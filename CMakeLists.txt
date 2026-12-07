@@ -60,6 +60,14 @@ target_link_options(anvil_hardening INTERFACE
 
 if(ANVIL_STATIC_LIBSTDCXX)
     target_link_options(anvil_hardening INTERFACE -static-libstdc++ -static-libgcc)
+    # A statically linked libstdc++ must not export its symbols from the
+    # executable. WebKitGTK is a C++ shared library: when the executable also
+    # defines libstdc++ symbols, the loader binds WebKit's internal calls to the
+    # older static copy, and the process aborts with std::bad_alloc during GTK
+    # initialisation (observed on Astra 1.7 with WebKitGTK 2.36).
+    if(NOT APPLE)
+        target_link_options(anvil_hardening INTERFACE -Wl,--exclude-libs,ALL)
+    endif()
 endif()
 
 if(ANVIL_DEV_MODE)

@@ -17,6 +17,8 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 # shellcheck source=scripts/lib/distro.sh
 . "$ROOT/scripts/lib/distro.sh"
+# shellcheck source=scripts/lib/rootfs.sh
+. "$ROOT/scripts/lib/rootfs.sh"
 
 SUITE=""
 ROOTFS=""
@@ -64,7 +66,7 @@ RUN
 
 OUTPUT="$(bwrap --bind "$ROOTFS" / --dev /dev --proc /proc --tmpfs /tmp --tmpfs /dev/shm \
     --bind "$BUILD" /opt/anvil --ro-bind "$PROBE" /probe --bind "$WORK/run.sh" /run.sh \
-    --unshare-all --uid 0 --gid 0 --clearenv \
+    $(anvil_bwrap_namespaces) --uid 0 --gid 0 --clearenv \
     --setenv PATH /usr/sbin:/usr/bin:/sbin:/bin \
     /bin/bash /run.sh 2>&1 || true)"
 

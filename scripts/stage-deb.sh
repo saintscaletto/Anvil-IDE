@@ -2,7 +2,7 @@
 # Stage the installable tree for one Ubuntu release.
 #
 # Usage: stage-deb.sh <target-root>
-# Environment: ANVIL_SUITE (codename) selects the release the package is for;
+# Environment: ANVIL_TARGET selects the release the package is for;
 #              ANVIL_BUILD_DIR points at the build tree that was produced there.
 set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -13,9 +13,11 @@ TARGET="${1:?usage: stage-deb.sh <target-root>}"
 BUILD="${ANVIL_BUILD_DIR:-$ROOT/build/release}"
 UI="$ROOT/apps/desktop/dist"
 
-SUITE="${ANVIL_SUITE:-}"
+SUITE="${ANVIL_TARGET:-${ANVIL_SUITE:-}}"
 if [ -z "$SUITE" ]; then
-    SUITE="$(anvil_resolve_suite)"
+    SUITE="$(anvil_resolve_target)"
+else
+    SUITE="$(anvil_target_of "$SUITE" 2>/dev/null || printf '%s' "$SUITE")"
 fi
 
 if [ ! -x "$BUILD/shell/anvil" ] || [ ! -x "$BUILD/core/anvil-core" ]; then

@@ -12,8 +12,8 @@
 | Owner | Project author |
 | Repository | `github.com/saintscaletto/anvilide` |
 | Working branch | `devel/0.0.3` (0.0.3 released) |
-| Current artifact | `dist/<codename>/anvil_0.0.3-1_amd64.deb` (focal, jammy, noble, resolute) |
-| Target platform | Ubuntu 20.04, 22.04, 24.04, 26.04 LTS, x86_64 |
+| Current artifact | `dist/<target>/anvil_0.0.3-1_<target>_amd64.deb` for the six targets |
+| Target platform | Ubuntu 20.04–26.04 LTS, Astra Linux 1.7 and 2.12, x86_64 |
 | License | Apache-2.0 (bundled Monaco/React/Zustand are MIT) |
 
 ---
@@ -611,7 +611,7 @@ knows what comes next.
 |---|---|---|---|
 | **0.0.1** | Phase 1 MVP | C++ editing, clangd intelligence, sandbox, `.deb` | Shipped 2026-11-13 |
 | **0.0.2** | Personalization + dependency intelligence + Git | IMP-001, IMP-002, IMP-004, IMP-006, IMP-007, IMP-008, IMP-009, IMP-010 (§7.6) | Shipped 2026-12-04 |
-| **0.0.3** | Distribution support | IMP-016: install and run on Ubuntu 20.04, 22.04, 24.04, 26.04 and Astra Linux 2.12 | Shipped 2026-12-06 |
+| **0.0.3** | Distribution support | IMP-016: install and run on Ubuntu 20.04, 22.04, 24.04, 26.04 and Astra Linux 1.7, 2.12 | Shipped 2026-12-06 |
 | **0.0.4** | A complete Git client + navigation | IMP-011 (local + network Git), IMP-014 (credentials), IMP-012 (navigation) | Planned |
 | **0.0.5** | Speed and languages | Performance L-01…L-03, Rust/Python through the LSP manager | Planned |
 | **0.0.6** | Agent + interface refresh | IMP-003 Codewhale with IMP-013 access modes, IMP-015 UI overhaul | Planned |
@@ -926,8 +926,8 @@ Windows, macOS.
 Exit criteria:
 
 - `anvil_0.0.3-1_*.deb` installs and starts on Ubuntu 20.04, 22.04, 24.04,
-  26.04 **and Astra Linux 2.12**, verified by a scripted smoke test in the
-  target userland for each.
+  26.04 **and Astra Linux 1.7 and 2.12**, verified by a scripted smoke test in
+  the target userland for each.
 - `anvil --version`, `anvil-core --self-test`, and a GUI smoke pass on all four.
 - The dependency list on each release resolves with `apt-get install -s`.
 - No `GLIBC_*` symbol newer than the target release; checked by a script.
@@ -1224,6 +1224,44 @@ best-effort in `postinst` (`|| true`).
 under `ANVIL_STRICT_VERIFY=1` (the default for `build-deb.sh` and CI).
 Verified: the noble package validates with the real parser inside its own
 userland, strict mode, no skipped capability.
+
+---
+
+### BUG-006 — the Astra 1.7 package aborted in GTK initialisation
+
+- Status: FIXED (0.0.3)
+- Severity: P1 for the Astra target
+- Area: build, packaging
+- Found in: 0.0.3
+- Environment: Astra Linux 1.7 (Smolensk), WebKitGTK 2.36, portable binaries
+
+**Steps to reproduce**
+1. `scripts/build-astra.sh --target astra_1_7`
+2. The UI gate starts the shell in the Astra userland and it aborts.
+
+**Expected**
+`SMOKE_OK`, as on 2.12.
+
+**Actual**
+```
+terminate called after throwing an instance of 'std::bad_alloc'
+  what():  std::bad_alloc
+```
+
+**Root cause**
+The Ubuntu 20.04 build links libstdc++ statically (`-static-libstdc++`) so the
+package does not demand a newer runtime than the target provides. A static
+libstdc++ exports its symbols from the executable by default. WebKitGTK is a
+C++ shared library, so the loader bound WebKit's own internal libstdc++ calls
+to the older static copy embedded in `anvil`, and GTK init threw.
+
+Astra 2.12 did not show this because its WebKitGTK 2.18 was built against a
+compatible ABI; 1.7's 2.36 was not.
+
+**Fix**
+`-Wl,--exclude-libs,ALL` for static-libstdc++ builds, so the executable exports
+nothing from the static archive. Verified: the UI gate reports `SMOKE_OK` on
+Astra 1.7 and the install/run/remove smoke test passes.
 
 ---
 
@@ -2243,8 +2281,8 @@ reported separately if a WebKit feature is missing.
 ### 10.2. Definition of done
 
 **Platform policy (owner decision, 2026-12-06).** Every release ships for every
-platform the project supports: Ubuntu 20.04, 22.04, 24.04, 26.04 and Astra
-Linux 2.12 as packages, plus the `tar.gz` fallback. A release is not done until
+platform the project supports: Ubuntu 20.04, 22.04, 24.04, 26.04, Astra Linux
+1.7 and Astra Linux 2.12 as packages, plus the `tar.gz` fallback. A release is not done until
 `scripts/build-distro-matrix.sh` has produced an artifact for each of them and
 each artifact passed its gate (tests, `verify-deb.sh`, install/run/remove, GUI
 handshake, workspace-allowlist E2E). Support is never dropped silently: if a
@@ -2347,13 +2385,15 @@ A change needs an explicit security note in the PR/summary and tests when it:
 
 ### 0.0.3 — 2026-12-06 (released)
 
-Packages: `dist/focal/`, `dist/jammy/`, `dist/noble/`, `dist/resolute/`, each
+Packages: `dist/ubuntu_20_04/`, `dist/ubuntu_22_04/`, `dist/ubuntu_24_04/`,
+`dist/ubuntu_26_04/`, `dist/astra_1_7/`, `dist/astra_2_12/`, each
 with `anvil_0.0.3-1_amd64.deb`, `sbom.json`, a signed APT repository for that
 suite and `SHA256SUMS`. Release notes: `docs/releases/v0.0.3.md`.
 
 Delivered:
 
-- **Astra Linux 2.12 (Orel) support.** A fifth package, assembled from portable
+- **Astra Linux 1.7 (Smolensk) and 2.12 (Orel) support.** Two packages,
+  assembled from portable
   binaries and gated on the UI actually opening in an Astra userland. Monaco
   needed build-time regex rewriting and six runtime shims for WebKitGTK 2.18.
 - **IMP-016 Distribution support.** One `.deb` per Ubuntu LTS release, each

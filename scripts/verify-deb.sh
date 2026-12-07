@@ -9,9 +9,14 @@ DEB="${1:?usage: verify-deb.sh <package.deb>}"
 EXTRACT="$(mktemp -d /tmp/anvil-deb-XXXXXX)"
 trap 'rm -rf "$EXTRACT"' EXIT
 
-SUITE="${ANVIL_SUITE:-}"
+SUITE="${ANVIL_TARGET:-${ANVIL_SUITE:-}}"
 if [ -z "$SUITE" ]; then
-    SUITE="$(anvil_resolve_suite)"
+    SUITE="$(anvil_resolve_target)"
+else
+    SUITE="$(anvil_target_of "$SUITE")" || {
+        echo "error: unsupported target '$SUITE'" >&2
+        exit 1
+    }
 fi
 
 pass() { printf '  [ok] %s\n' "$1"; }
@@ -236,7 +241,7 @@ else
         fail "libgtk-3-0 is not in Depends on $(anvil_release_label "$SUITE")"
 fi
 case "$SUITE" in
-    focal|jammy)
+    ubuntu_20_04|ubuntu_22_04|astra_1_7|astra_2_12)
         if echo "$DEPENDS" | grep -q 't64'; then
             fail "time64 dependency names cannot resolve on $(anvil_release_label "$SUITE")"
         fi
@@ -244,7 +249,7 @@ case "$SUITE" in
 esac
 pass "dependency names match the target release"
 
-APT_DIST="$ROOT/dist/$SUITE/apt/dists/$SUITE"
+APT_DIST="$ROOT/dist/$SUITE/apt/dists/$(anvil_repo_suite "$SUITE")"
 if [ -d "$APT_DIST" ]; then
     gpgv --keyring "$ROOT/dist/anvil-test-key.gpg" \
         "$APT_DIST/Release.gpg" \

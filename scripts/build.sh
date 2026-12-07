@@ -15,22 +15,27 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 MODE="${1:-release}"
 BUILD_DIR="${ANVIL_BUILD_DIR:-$ROOT/build/$MODE}"
 
-SUITE="${ANVIL_SUITE:-}"
+SUITE="${ANVIL_TARGET:-${ANVIL_SUITE:-}}"
 if [ -z "$SUITE" ]; then
-    if ! SUITE="$(anvil_host_codename)"; then
-        echo "error: this is not a supported Ubuntu release." >&2
-        echo "Build inside one of: ${ANVIL_MATRIX_CODENAMES[*]}, or run scripts/build-distro-matrix.sh." >&2
+    if ! SUITE="$(anvil_host_target)"; then
+        echo "error: this is not a supported platform." >&2
+        echo "Build inside one of: $(anvil_all_targets | tr '\n' ' '), or run scripts/build-distro-matrix.sh." >&2
         exit 1
     fi
+else
+    SUITE="$(anvil_target_of "$SUITE")" || {
+        echo "error: unsupported target '$SUITE'" >&2
+        exit 1
+    }
 fi
 if ! anvil_matrix_is_supported "$SUITE"; then
-    echo "error: ANVIL_SUITE=$SUITE is not in the supported matrix (${ANVIL_MATRIX_CODENAMES[*]})" >&2
+    echo "error: ANVIL_TARGET=$SUITE is not in the supported matrix ($(anvil_all_targets | tr '\n' ' '))" >&2
     exit 1
 fi
 
 WEBKIT="$(anvil_webkit_api "$SUITE")"
 case "$SUITE" in
-    focal)
+    ubuntu_20_04)
         # Ubuntu 20.04 ships no C++20 compiler by default and its libstdc++ is
         # older than what the language needs, so the package carries the
         # runtime statically instead of demanding a newer libstdc++6.
