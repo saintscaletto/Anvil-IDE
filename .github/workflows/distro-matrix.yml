@@ -127,11 +127,21 @@ jobs:
         env:
           ANVIL_TARGET: ${{ matrix.target }}
         run: ./scripts/build-astra.sh --target ${{ matrix.target }}
+      - name: Verify artifact checksums
+        shell: bash
+        run: |
+          cd "dist/${{ matrix.target }}"
+          sha256sum -c SHA256SUMS
+
       - uses: actions/upload-artifact@v4
         with:
           name: anvil-${{ matrix.target }}
+          # anvil-*.tar.gz is built by the ubuntu_20_04 job; SHA256SUMS in that
+          # directory lists it, so an artifact that omits it ships a checksum
+          # file that cannot be verified.
           path: |
             dist/${{ matrix.target }}/anvil_*.deb
+            dist/${{ matrix.target }}/anvil-*.tar.gz
             dist/${{ matrix.target }}/SHA256SUMS
             dist/${{ matrix.target }}/sbom.json
           retention-days: 14
@@ -251,6 +261,13 @@ jobs:
           CC: gcc-10
           CXX: g++-10
         run: ./scripts/build-tarball.sh
+
+      # A SHA256SUMS that does not match the files beside it is worse than none.
+      - name: Verify artifact checksums
+        shell: bash
+        run: |
+          cd "dist/${{ matrix.target }}"
+          sha256sum -c SHA256SUMS
 
       - name: Upload package
         uses: actions/upload-artifact@v4

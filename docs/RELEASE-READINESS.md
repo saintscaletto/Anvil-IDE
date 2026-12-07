@@ -64,9 +64,18 @@ requested package has a candidate before extracting, instead of failing deep
 inside dpkg. The next run is the one that counts.
 
 **Action:** nothing open here. Read any future run with
-`./scripts/ci-status.sh --failed` (see 2.2).
+`./scripts/ci-status.sh --failed` (see 2.3).
 
-### 2.2 Reading CI without a browser
+### 2.2 Artifact checksums travel with the artifacts
+
+The build is not byte-reproducible, so a hash written into a document does not
+survive a rebuild. Each `dist/<target>/` directory gets a `SHA256SUMS` generated
+from the files beside it, and CI uploads that file together with the package
+(including the `tar.gz` for `ubuntu_20_04`, which the checksum file lists).
+Verify a download with `sha256sum -c SHA256SUMS`; the release notes therefore
+publish names and sizes, not hashes.
+
+### 2.3 Reading CI without a browser
 
 `gh` is authenticated in this environment with `repo` and `workflow` scopes, so
 CI can be inspected from the terminal — by a person or an agent:
