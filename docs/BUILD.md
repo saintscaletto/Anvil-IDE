@@ -497,7 +497,8 @@ If user namespaces are blocked entirely (containers, some hardened kernels, a
 distribution that grants nothing), the language server is refused rather than
 run unsandboxed, and Security Status shows the exact reason from
 `anvil-core --self-test`. Anvil's own profile is what grants it namespace creation; it is loaded by
-`postinst` and removed on purge. A hardened site can tighten it through
+`postinst` and unloaded by `prerm` on remove or upgrade, and the conffile is
+deleted on purge. A hardened site can tighten it through
 `/etc/apparmor.d/local/anvil`.
 
 If bwrap is denied even with Anvil's profile loaded, the distribution's own

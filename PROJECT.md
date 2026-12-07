@@ -1707,13 +1707,16 @@ Anvil-specific: it took down the desktop.
 - `postinst` removes the profile left by 0.0.4-1 (`apparmor_parser -R`), deletes
   the file, and **reloads the distribution's own** `bwrap-userns-restrict` /
   `bwrap` profile so `/usr/bin/bwrap` is governed by system policy again.
-  `postrm` does the same on purge for an installation that was never upgraded.
+- `prerm` unloads Anvil's own profile on remove and upgrade, so a removed Anvil
+  leaves no kernel policy behind; the conffile stays until purge, as Debian
+  expects. `postrm` removes it on purge for an install that was never upgraded.
 - The shell no longer resolves its window icon by name
   (`gtk_window_set_icon_name`), which is the one themed-icon lookup Anvil
   controlled; it loads a packaged PNG and continues if that fails. A binary
   gate in `verify-deb.sh` keeps the symbol from returning.
-- `smoke-deb.sh` snapshots `/etc/apparmor.d/*bwrap*` and the loaded `aa-status`
-  entries before installing and fails if either changed.
+- `smoke-deb.sh` snapshots every system profile under `/etc/apparmor.d` and the
+  loaded `aa-status` entries before installing, and fails if the package
+  changed or dropped any of them.
 - CI's "allow bwrap user namespaces" step is now explicitly a **runner** fix:
   it reloads the distribution profile, or writes the canonical minimal one, and
   never installs a file from this repository.
