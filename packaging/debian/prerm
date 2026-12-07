@@ -1,5 +1,13 @@
 #!/bin/sh
 set -e
 
-# Anvil has no long-running system service. Nothing to stop.
+# Anvil has no long-running system service. What it does have is an AppArmor
+# profile for its own binaries, and a loaded profile outlives the files it
+# refers to. Unload it whenever the package is removed or upgraded, so a
+# removed Anvil leaves no kernel policy behind. The conffile itself stays until
+# purge, as Debian expects for anything an administrator may have edited.
+if [ -f /etc/apparmor.d/anvil ] && command -v apparmor_parser >/dev/null 2>&1; then
+    apparmor_parser -R /etc/apparmor.d/anvil >/dev/null 2>&1 || true
+fi
+
 exit 0

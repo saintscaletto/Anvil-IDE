@@ -313,7 +313,15 @@ if [ "$DO_INSTALL" = "1" ] && command -v dpkg >/dev/null 2>&1; then
     }
     [ ! -e /usr/bin/anvil ] || fail "anvil still installed after removal"
     [ ! -e /usr/lib/anvil/anvil-core ] || fail "anvil-core still installed after removal"
-    pass "dpkg -r removes the package"
+    [ ! -e /usr/lib/anvil/anvil-git-credential ] ||
+        fail "the credential helper is still installed after removal"
+    # The AppArmor profile must not stay loaded once its binaries are gone.
+    if command -v aa-status >/dev/null 2>&1; then
+        if aa-status 2>/dev/null | grep -q 'anvil-core'; then
+            fail "the AppArmor profile is still loaded after removal"
+        fi
+    fi
+    pass "dpkg -r removes the package and unloads its profile"
 fi
 
 echo "PASS: $DEB on $(anvil_release_label "$SUITE")"
