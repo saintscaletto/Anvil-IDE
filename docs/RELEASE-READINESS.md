@@ -28,7 +28,14 @@ These run in `scripts/build-distro-matrix.sh`, `scripts/test.sh`,
 Each item below is a gap in the automation, with the reason and the exact
 action. None of them is hidden by a passing script.
 
-### 2.1 CI has run, and it failed on this revision
+### 2.1 CI is green on this revision
+
+Run `47770002757` on `devel/0.0.3` succeeded on GitHub: `ui-gates`,
+`lsp-clangd`, four Ubuntu jobs and both Astra jobs. Six package artifacts
+(`anvil-ubuntu_20_04`, `-ubuntu_22_04`, `-ubuntu_24_04`, `-ubuntu_26_04`,
+`-astra_1_7`, `-astra_2_12`) and per-job logs were uploaded.
+
+Earlier failures and their fixes (kept for the record):
 
 A run happens on every push. The last full run before this change failed for
 four environment reasons, all now fixed in the workflow:
@@ -40,8 +47,8 @@ four environment reasons, all now fixed in the workflow:
 | Astra: `bwrap: loopback: Failed RTM_NEWADDR` | `--unshare-all` creates a net namespace that GitHub runners forbid | `anvil_bwrap_namespaces` negotiates the namespaces |
 | all Ubuntu jobs: no artifact | the matrix key was the codename, the scripts expect a target id | matrix key is `ubuntu_24_04` etc. |
 
-**Action:** after the next push, read the result with
-`./scripts/ci-status.sh --failed` (see 2.9). Every job must be green.
+**Action:** nothing open here. Read any future run with
+`./scripts/ci-status.sh --failed` (see 2.9).
 
 ### 2.9 Reading CI without a browser
 
