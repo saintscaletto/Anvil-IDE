@@ -225,10 +225,21 @@ unsandboxed fallback.
   with a pass-through (`clean=cat`, `smudge=cat`, `required=false`) before
   staging. A repository that defines a `process` filter is refused with
   `PermissionDenied` rather than executed.
-- 0.0.2 exposes only local operations: status, diff, stage, unstage, commit.
-  Network Git (clone, fetch, pull, push, remotes) is scheduled for 0.0.4 with
-  IMP-014 and will be explicit, foreground, and confirmed; there is no
-  background fetch, polling, or automatic retry.
+- 0.0.4 adds local operations (branches, hunk staging, history, blame, stash,
+  merge/rebase, discard) and network operations. Every one of them goes through
+  the same spawn helper and the same hardening keys; nothing was special-cased.
+- `git clone` runs outside an open workspace by design: it starts in the
+  chosen destination's parent directory and creates one entry there. The
+  destination comes from the native folder dialog, never from a typed path,
+  and must be absolute, must not contain `..`, and must be empty or absent.
+- `git/applySelection` feeds a patch to `git apply --cached` over stdin, so no
+  shell and no temporary file is involved. The patch is built from the selected
+  line ids only, and is rejected when the diff fingerprint changed between
+  display and apply.
+- `git/discard` is the only operation that destroys worktree content. It is
+  reachable only from a confirmation dialog that names the exact files, and
+  uses `git checkout --` for tracked files and `git clean -f -d` for untracked
+  ones.
 - Paths are workspace-relative and validated by the shared path validator.
   Output is bounded (4 MiB, 5000 status entries, 512 KiB diff), and every spawn
   is written to the audit log with the subcommand, exit code, and workspace.
@@ -239,7 +250,7 @@ unsandboxed fallback.
   `.git/index`; a future release should wrap it in bubblewrap with a writable
   `.git` and a read-only worktree.
 
-### 4.7b. Network Git and credentials (planned, 0.0.4)
+### 4.7b. Network Git and credentials (shipped in 0.0.4)
 
 - The only outbound path from Anvil is Git, and only on an explicit,
   user-confirmed action naming the remote and refspec. No background fetch, no
@@ -261,6 +272,54 @@ unsandboxed fallback.
   credential or a fragment of one.
 - If the user chooses `libsecret` and it is unavailable, the operation fails
   closed; there is no plaintext fallback.
+
+**Implementation notes (0.0.4).**
+
+- libsecret is **not linked**: `core/src/security/secrets.cpp` dlopens
+  `libsecret-1.so.0` and resolves `secret_password_{lookup,store,clear}_sync`
+  at runtime. This is what lets one package work on Astra and 20.04 userlands
+  that ship no Secret Service, and it keeps the build free of a
+  libsecret-1-dev requirement. When the library or a symbol is missing,
+  `git_libsecret_available()` is false and the keyring mode is refused with
+  `KeyringUnavailable`.
+- The only process that reads or writes the keyring is
+  `/usr/lib/anvil/anvil-git-credential`, installed beside `anvil-core`. Git
+  invokes it as a credential helper
+  (`credential.helper=<path>`, preceded by an empty helper value so the user's
+  helper cannot also answer). Its argv is fixed by Git's helper protocol, and
+  it never prints a secret except the `get` response Git itself requested.
+- Anvil's core never receives the secret in the network path. The core can
+  receive a token from the UI only in the explicit dialog
+  (`git/credentialStore`), and it wipes its local copies with
+  `secrets::wipe()` after the keyring write. The reply to the UI carries a
+  boolean, never the value.
+- `git.credentialMode=prompt` does not make Anvil ask on Git's behalf: Git
+  still runs with `GIT_TERMINAL_PROMPT=0` and `GIT_ASKPASS=/bin/true`. The
+  dialog appears only after a transport failure that looks like an exhausted
+  credential path, and the action is retried by the user, not automatically.
+- `SSH_AUTH_SOCK` and `XDG_RUNTIME_DIR` are passed to network spawns only.
+  They are paths, not secrets. Anvil never reads `~/.ssh`.
+- Force-push uses `--force-with-lease` and requires its own checkbox; a plain
+  `--force` is never issued.
+
+### 4.7c. Code navigation and rename (0.0.4)
+
+- The outline and Go to Symbol in File return whatever clangd answered, bounded
+  to 5000 entries, flattened with a depth and a 1-based line. Navigation itself
+  starts no process.
+- Go to Symbol in Workspace reads source files lexically. It walks at most 4000
+  files of at most 1 MiB, skips `.git`, `build`, `node_modules`, `target` and
+  similar directories, and never executes project content. It is a name index,
+  not a parser, and it is documented as such: results can include a declaration
+  that a compiler would reject.
+- Rename is a two-call flow. `lsp/renamePreview` turns clangd's WorkspaceEdit
+  into a per-file preview and returns each file's current mtime;
+  `lsp/renameApply` re-validates every path through the workspace jail, checks
+  every mtime, renders every file in memory, and only then writes with the
+  atomic temp-file + fsync + rename path. A stale file or an out-of-range or
+  overlapping edit aborts before the first write, so a rename is never
+  half-applied. Paths outside the workspace are refused by the jail, and the
+  workspace edit file count, edit count, and text sizes are bounded.
 
 ### 4.8. Resource exhaustion
 

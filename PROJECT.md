@@ -6,13 +6,13 @@
 
 | Field | Value |
 |---|---|
-| File version | 2.4 |
-| Applies to | Anvil IDE **0.0.3** (released) |
+| File version | 2.5 |
+| Applies to | Anvil IDE **0.0.4** (in development on `devel/0.0.4`) |
 | Last updated | 2026-12-07 |
 | Owner | Project author |
-| Repository | `github.com/saintscaletto/anvilide` |
-| Working branch | `main` (0.0.3 released) |
-| Current artifact | `dist/<target>/anvil_0.0.3-1_<target>_amd64.deb` for the six targets |
+| Repository | `github.com/saintscaletto/Anvil-IDE` |
+| Working branch | `devel/0.0.4`; `main` holds the released 0.0.3 |
+| Current artifact | 0.0.3 on `main`: `dist/<target>/anvil_0.0.3-1_<target>_amd64.deb` for the six targets |
 | Target platform | Ubuntu 20.04–26.04 LTS, Astra Linux 1.7 and 2.12, x86_64 |
 | License | Apache-2.0 (bundled Monaco/React/Zustand are MIT) |
 
@@ -30,8 +30,10 @@
   automatic include resolution, Git panel, VS Code benchmarks.
 - **Released:** 0.0.3 — one `.deb` per Ubuntu LTS release (20.04, 22.04, 24.04,
   26.04), each built inside its own userland; `tar.gz` fallback; CI matrix.
-- **Next:** 0.0.4 — a complete Git client plus code navigation; 0.0.5 — speed
-  and more languages; 0.0.6 — Codewhale agent and an interface refresh (§7.10).
+- **In development:** 0.0.4 — a complete Git client (local and network) with
+  credentials, plus code navigation (IMP-011, IMP-014, IMP-012) on
+  `devel/0.0.4`; 0.0.5 — speed and more languages; 0.0.6 — Codewhale agent and
+  an interface refresh (§7.10).
 - **Roadmap:** §7 — global plan with per-item status for Phase 1–4, release
   map, cross-cutting workstreams, and the definition of 1.0.
 - **Your two backlog fields:** §8 Bugs and §9 Improvements. Add entries with
@@ -240,10 +242,21 @@ typed validator in `core/src/ipc/validate.cpp`.
 | LSP requests | `lsp/hover`, `lsp/completion`, `lsp/definition`, `lsp/references`, `lsp/documentSymbols`, `lsp/signatureHelp`, `lsp/rename`, `lsp/format` |
 | LSP control | `lsp/restart`, `lsp/status` |
 | Security | `security/status` |
-| Git (read-only) | `git/branch` |
+| Git status | `git/branch`, `git/status`, `git/branches`, `git/operation`-level state in `git/status` |
+| Git diff | `git/diff` (unified), `git/fileDiff` (structured, per line id), `git/fileContent` (head or index side) |
+| Git index | `git/stage`, `git/unstage`, `git/applySelection` (hunk/line), `git/commit`, `git/discard` |
+| Git history | `git/log`, `git/show`, `git/blame` |
+| Git branches | `git/switch`, `git/branchDelete` |
+| Git stash | `git/stashList`, `git/stashPush`, `git/stashApply`, `git/stashDrop` |
+| Git operations | `git/merge`, `git/rebase`, `git/abort`, `git/continue` |
+| Git remotes | `git/remotes`, `git/remoteAdd`, `git/remoteRemove`, `git/remoteRename` |
+| Git network | `git/fetch`, `git/pull`, `git/push`, `git/clone` |
+| Git credentials | `git/credentialStatus`, `git/credentialStore`, `git/credentialErase` |
+| Navigation | `lsp/documentSymbols`, `lsp/renamePreview`, `lsp/renameApply`, `workspace/symbols` |
 | Cancel | `request/cancel` (notification) |
 
-Core → UI events: `lsp:status`, `lsp:diagnostics`, `lsp:unresolvedIncludes`,
+Core → UI events: `git:changed` (a branch switch, stage, merge, fetch or push
+that the UI must reflect), `lsp:status`, `lsp:diagnostics`, `lsp:unresolvedIncludes`,
 `lsp:log`, `lsp:message`,
 `lsp:progress`, `fs:changed`, `fs:rescan`, `fs:watchUnavailable`.
 
@@ -351,6 +364,7 @@ metadata in 0.0.1 except files the user creates.
 | `ui.fontFamily` | string | `""` (system sans) | Validated family name |
 | `ui.fontSize` | int | 11–18, default 12 | Scales UI chrome via `--ui-font-size` |
 | `ui.language` | string | `auto` | `auto`, `en`, `ru` |
+| `git.credentialMode` | string | `helper` | `helper`, `libsecret`, `prompt`; see IMP-014 |
 
 New settings must be added in three places: defaults and validation in
 `core/src/settings.cpp`, IPC validation in `core/src/ipc/validate.cpp`, and the
@@ -1355,6 +1369,90 @@ Astra 2.12 with WebKitGTK 2.18.
 
 ---
 
+### BUG-007 — the Git status panel never refreshed after a file changed
+
+- Status: FIXED (0.0.4)
+- Severity: P2
+- Area: ui (SCM panel), stores
+- Found in: 0.0.3
+- Environment: every supported system
+
+**Steps to reproduce**
+1. Open a Git repository with a clean tree.
+2. Edit a tracked file in the editor and save it.
+3. Look at the Source Control panel without pressing anything.
+
+**Expected**
+The file appears under Changes, as IMP-011 requires ("status within one
+second of an external file change").
+
+**Actual**
+The panel still showed the tree as it was when the panel first mounted. The
+`fs:changed` notification was delivered to the workspace and editor stores
+only; the Git store refreshed once, on workspace open.
+
+**Resolution (0.0.4)**
+`useGitStore.noteFsActivity()` is called from the `fs:changed` bridge event and
+coalesces a burst of events into one `git/status` read 250 ms later. A checkout
+that touches hundreds of files therefore produces one status call, not
+hundreds, and the panel reflects the change well inside the one-second bound.
+Verified by the UI build, the typecheck gate and the GUI smoke test; the
+timing itself is a property of the 250 ms debounce and was not measured
+against a live inotify burst on every target.
+
+---
+
+### BUG-008 — an untracked file showed an empty diff
+
+- Status: FIXED (0.0.4)
+- Severity: P2
+- Area: core (Git), ui
+- Found in: 0.0.3
+- Environment: every supported system, any Git version
+
+**Steps to reproduce**
+1. Create a new file in a clean repository.
+2. Press "Show diff" on it in the Source Control panel.
+
+**Expected**
+A diff that shows the file as added.
+
+**Actual**
+"git diff -- <path>" prints nothing for a path with no index entry, so the diff
+modal was empty and its empty-state text blamed a binary file.
+
+**Resolution (0.0.4)**
+`read_git_diff` falls back to `git diff --no-index --no-ext-diff -- /dev/null
+<path>` when the plain diff is empty and the file exists. The structured diff
+marks the file `untracked`, and the diff editor shows the whole file on the
+right side and an empty left side. Regression test: `Git.UntrackedFileHasADiff`.
+
+---
+
+### BUG-009 — a workspace below the repository root was reported as "not a Git repository"
+
+- Status: WONTFIX (documented limitation in 0.0.4)
+- Severity: P3
+- Area: core (Git), UI copy
+- Found in: 0.0.4
+- Environment: every supported system
+
+**Steps to reproduce**
+1. Open a subdirectory of a Git repository as the workspace.
+2. The Source Control panel reports "no repository".
+
+**Actual**
+`run_git` requires `<workspace>/.git` to exist.
+
+**Resolution (0.0.4)**
+This is deliberate, not an oversight: the workspace is the path jail, and Git
+operations on a parent repository would touch files outside it. Making the
+workspace a repository root is a documented requirement in the panel's
+no-repository message and in the README limitations. Revisiting it would
+require an owner decision on a second jail root.
+
+---
+
 ## 9. Improvements
 
 <!-- BEGIN OWNER IMPROVEMENTS -->
@@ -1910,7 +2008,7 @@ states that explicitly.
 
 ### IMP-011 — Complete Git workflow
 
-- **Status:** PLANNED (0.0.4)
+- **Status:** DONE (0.0.4, on `devel/0.0.4`; not yet released)
 - **Area:** core Git service, UI SCM panel, diff editor, security
 - **Why:** IMP-009 gave status, stage, unstage, commit, and a unified diff. The
   owner wants a fully working Git client, and scheduled it as the top priority
@@ -1974,7 +2072,7 @@ the status shows ahead/behind only after a fetch the user triggered.
 
 ### IMP-012 — Code navigation
 
-- **Status:** PLANNED (0.0.4)
+- **Status:** DONE (0.0.4, on `devel/0.0.4`; not yet released)
 - **Area:** UI outline/symbols, Monaco providers, core LSP methods
 - **Why:** navigation is the second half of the 0.0.4 theme. `lsp/documentSymbols`
   and `lsp/rename` exist in core but have no UI.
@@ -2026,7 +2124,7 @@ a denial is visible and audited; switching down cancels pending requests.
 
 ### IMP-014 — Git credentials and network policy
 
-- **Status:** PLANNED (0.0.4, required by IMP-011)
+- **Status:** DONE (0.0.4, on `devel/0.0.4`; not yet released)
 - **Area:** core, credential storage, settings, UI confirmation, threat model
 - **Why:** network Git (clone/fetch/pull/push) needs credentials. PROJECT.md
   §2.1.6 requires libsecret via D-Bus and forbids secrets in JSON or logs, so
@@ -2379,6 +2477,64 @@ A change needs an explicit security note in the PR/summary and tests when it:
 | 0.0.2~pre3 | 2026-12-04 | Compile-database reliability pre-release | BUG-001 fix: large databases, pass-through, external DB path; 71 tests | `anvil_0.0.2~pre3-1_amd64.deb` |
 | 0.0.2 | 2026-12-04 | Personalization + dependency intelligence + Git | IMP-001/002/004/006/007/008/009/010; six themes; Git panel; VS Code benchmarks | `anvil_0.0.2-1_amd64.deb` |
 | 0.0.3 | 2026-12-07 | Distribution support: six systems (Ubuntu 20.04–26.04, Astra 1.7 and 2.12) | IMP-016; one `.deb` per target built in its own userland; `tar.gz` fallback; glibc symbol gate; CI matrix | `dist/<target>/anvil_0.0.3-1_<target>_amd64.deb` |
+
+### 0.0.4 — in development on `devel/0.0.4` (not released)
+
+Theme: **“Work in the editor, not around it.”** Delivers IMP-011 (complete Git
+client), IMP-014 (credentials and network policy) and IMP-012 (code
+navigation). Version, Debian changelog and AppStream metadata are at 0.0.4;
+`main` still carries the released 0.0.3 until the owner merges.
+
+Delivered on the branch:
+
+- **Local Git.** Branch list, switch, create and delete with confirmation;
+  detached HEAD and an unborn branch reported honestly; an in-progress merge,
+  rebase or cherry-pick is surfaced with Continue and Abort.
+- **Hunk- and line-level staging.** `git/fileDiff` returns a structured diff
+  with a stable id per line and an FNV-1a fingerprint of the patch;
+  `git/applySelection` rebuilds a patch for exactly the selected lines and
+  applies it with `git apply --cached`. A selection whose fingerprint no longer
+  matches is refused with a conflict instead of being applied to the wrong
+  text. The worktree is never rewritten.
+- **Side-by-side diff editor.** Monaco `createDiffEditor` over the two real
+  sides of the file (`HEAD`/index on the left, the working copy on the right),
+  with a hunk list above it and per-hunk and all-hunk actions.
+- **History and blame.** `git/log`, `git/show` for a commit patch, and
+  `git/blame --line-porcelain` rendered as gutter annotations at the end of
+  each changed block.
+- **Stash.** Save, list, apply, pop and drop.
+- **Merge and rebase** with explicit confirmation, a conflict list that opens
+  the conflicted file, and abort/continue.
+- **Network Git.** `git/fetch`, `git/pull`, `git/push` and `git/clone`, plus
+  remote list/add/remove/rename. Every action names the exact command, remote
+  and refspec in a confirmation dialog and runs in the foreground only; there
+  is no background fetch, polling or retry. Force-push uses
+  `--force-with-lease` and is a separate, explicit checkbox.
+- **Credentials (IMP-014).** `git.credentialMode` is `helper` (Git's own
+  configuration, the default), `libsecret` or `prompt`. The last two point
+  `credential.helper` at `anvil-git-credential`, an installed binary that
+  speaks the Git credential protocol and is the only process that touches the
+  keyring. libsecret is loaded with `dlopen`, so the package keeps working on
+  systems with no Secret Service, where the mode is refused rather than
+  downgraded to plaintext. Remote URLs with embedded credentials are rejected
+  before spawn; the audit log records remote, refspec, direction and exit code
+  but never a credential.
+- **Code navigation (IMP-012).** Outline panel from `lsp/documentSymbols`
+  (flattened with a depth in core so the UI needs no LSP knowledge), Go to
+  Symbol in File (`Ctrl+Shift+O`) and in Workspace (`Ctrl+T`), rename with a
+  preview of every file and line it will change, and project-wide references
+  grouped by file (the 0.0.2 dialog, now reachable from the outline).
+  Rename renders every file in memory and checks every mtime before the first
+  write, so a stale file aborts the whole rename instead of half-applying it.
+- **Workspace symbol index.** `workspace/symbols` reads declarations lexically
+  over a bounded walk (4000 files, 1 MiB each, build directories skipped). It
+  needs no compiler, is identical on every supported system, and never
+  executes project content; file-local navigation still uses clangd.
+- **Bugs found and fixed:** BUG-007 (Git panel never refreshed on a file
+  change), BUG-008 (untracked file had an empty diff). BUG-009 is recorded as
+  a documented limitation, not a defect.
+- Tests: 101/101 on the development machine, including 13 new Git tests,
+  5 workspace-edit tests, 3 symbol-index tests and the new validator cases.
 
 ### 0.0.1 — 2026-11-13
 

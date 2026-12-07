@@ -9,7 +9,26 @@ This file lists everything that must be true before Anvil is published as a
 what only a human on real hardware can confirm. It exists so a release is not
 declared ready on the strength of a green script alone.
 
-Last reviewed: 2026-12-07 (0.0.3).
+Last reviewed: 2026-12-07 (0.0.3 released; 0.0.4 in development on
+`devel/0.0.4`).
+
+## 0. 0.0.4 in development — what this branch proves
+
+Nothing in §1 counts as 0.0.4 evidence until the matrix has run on the merged
+commit. On `devel/0.0.4` the following was verified on the development machine
+(Ubuntu 26.04, GCC 15.2):
+
+| Area | Evidence |
+|---|---|
+| Unit | 101/101, including hunk/line staging in both directions, stale-selection rejection, branches, stash, merge conflicts, blame, workspace-edit atomicity, symbol index and the new validators |
+| Credentials | `anvil-git-credential` store → lookup → erase → lookup against a live gnome-keyring over D-Bus |
+| UI | typecheck, build, `check:compat`, `check:contrast`, `check:i18n` |
+| Package | `build-deb.sh` on 26.04: `verify-deb.sh` PASS, `smoke-deb.sh` PASS with the GUI handshake under Xvfb |
+| Not verified | the six-target matrix, a root install/remove cycle (no root here), real HTTPS/SSH pushes to a network remote |
+
+The remaining 0.0.4 work before a release decision: run
+`scripts/build-distro-matrix.sh` (or the CI matrix after the merge), and confirm
+the four items in §3 that still need a human.
 
 ## 1. Proven by the repository
 
@@ -20,7 +39,7 @@ These run in `scripts/build-distro-matrix.sh`, `scripts/test.sh`,
 | Area | Check |
 |---|---|
 | Build | One package per platform; `-Werror`, LTO, PIE, RELRO, NX stack, no RPATH |
-| Unit | 79/79 C++ tests, including path jail, sandbox argv, seccomp, redaction, descriptor hygiene |
+| Unit | 101/101 C++ tests, including path jail, sandbox argv, seccomp, redaction, descriptor hygiene, hunk staging and workspace-edit atomicity |
 | LSP | Real clangd: hover, go-to-definition into a project header, completion |
 | Shell | Workspace allowlist (`/etc` rejected, CLI workspace accepted), GUI handshake |
 | Package | Metadata, layout, dependency names from `dpkg-shlibdeps`, glibc floor, setuid/device/symlink-escape gates, AppStream, desktop entry, signed APT repo |

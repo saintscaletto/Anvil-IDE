@@ -7,6 +7,7 @@ footprint of a lightweight editor. No Electron, no bundled Chromium, no
 telemetry. **0.0.3 · Apache-2.0 · Ubuntu 20.04–26.04 · Astra Linux 1.7 and 2.12**
 
 **Download:** [Anvil IDE 0.0.3 release](https://github.com/saintscaletto/Anvil-IDE/releases/tag/v0.0.3)
+— 0.0.4 is in development on `devel/0.0.4` (see [What 0.0.4 adds](#what-004-adds)).
 — one `.deb` per system, a `tar.gz` fallback, `SHA256SUMS`, and the source.
 
 ![Anvil IDE — welcome screen, dark theme](docs/screenshots/0.0.2/welcome.png)
@@ -90,18 +91,36 @@ resolve without a single setting:
 |---|---|
 | ![Unresolved headers banner](docs/screenshots/0.0.2/pending-include-banner.png) | ![Resolved](docs/screenshots/0.0.2/auto-deps-resolved.png) |
 
-### A Git client in the sidebar
+### A complete Git client in the sidebar
 
-Branch, ahead/behind, staged and changed files, per-file and bulk
-stage/unstage, commit with a message, and a unified diff viewer — without
-leaving the editor.
+Branch list, switch, create and delete; staged, changed and conflicted files;
+per-file and bulk stage/unstage; commit with a message; a side-by-side diff
+editor with hunk- and line-level staging; history, per-file blame; stash; merge
+and rebase with conflict handling — without leaving the editor.
 
 ![Git panel](docs/screenshots/0.0.2/git-panel.png)
 
 Repository hooks, fsmonitor, external diff drivers, textconv, commit signing,
 and clean/smudge filters cannot execute; a repository that defines a process
-filter is refused. 0.0.2 is local-only: clone, fetch, pull, and push land in
-0.0.4 together with credential handling.
+filter is refused.
+
+### Git over the network, on your terms
+
+Clone, fetch, pull, push and remote management. Every network action is
+explicit: it names the exact command, remote and refspec in a confirmation
+dialog, runs in the foreground, and never retries on its own. There is no
+background fetch, no polling, no telemetry.
+
+Credentials stay out of Anvil: Git uses its own configured credential helper, or
+Anvil's helper writes the token to the system keyring through the Secret Service
+and Anvil never sees it again. Remote URLs with embedded credentials are
+refused.
+
+### Navigation that keeps up
+
+A symbol outline for the open file, Go to Symbol in File (`Ctrl+Shift+O`) and in
+Workspace (`Ctrl+T`), rename with a preview of every line it will change, and
+references grouped by file.
 
 ### Make it yours
 
@@ -231,19 +250,24 @@ automatic include resolution, Git panel, benchmarks.
 inside its own userland, plus a `tar.gz` fallback and a CI matrix that builds
 every target on every push.
 
-**0.0.4 — a complete Git client + navigation (next).**
+### What 0.0.4 adds
 
-- Local Git: branch switching and creation, hunk-level staging and unstaging,
-  side-by-side diff editor, history and blame, stash, merge/rebase with explicit
-  confirmation, and conflict resolution.
+0.0.4 is in development on `devel/0.0.4` and is not released yet. Its theme is
+*work in the editor, not around it*:
+
+- Local Git: branch switching, creation and deletion; hunk- and line-level
+  staging and unstaging in a side-by-side diff editor; history and blame;
+  stash; merge/rebase with explicit confirmation and conflict resolution;
+  status refreshed from the file watcher.
 - **Network Git:** clone, fetch, pull, push, and remote management. Every
   network action is explicit, foreground, and confirmed with its exact
   remote/refspec; there is no background fetch.
-- **Credentials done properly:** Git's credential helper or libsecret through
-  D-Bus. Anvil never sees a password, never writes a token to JSON or logs, and
-  refuses URLs with embedded credentials.
-- Code navigation: symbol outline, Go to Symbol in File and Workspace,
-  rename-symbol UI, and reference search across the project.
+- **Credentials done properly:** Git's credential helper, or libsecret through
+  D-Bus when it is present. Anvil never receives a password on the network
+  path, never writes a token to JSON or logs, and refuses URLs with embedded
+  credentials.
+- Navigation: symbol outline, Go to Symbol in File and Workspace, rename with a
+  preview, and reference search grouped by file.
 
 **0.0.5 — speed and breadth.**
 
@@ -267,8 +291,11 @@ including the definition of 1.0, is [`PROJECT.md`](PROJECT.md).
 - Startup is above the 500 ms goal; memory is already below the 300 MiB target.
 - No build/run, debugger, integrated terminal, plugin SDK, or AI yet. Those
   panels state their phase instead of pretending to work.
-- Git is local-only — no clone/fetch/pull/push, branch switching,
-  merge/rebase, or hunk staging yet. All of that is 0.0.4.
+- Git requires the workspace to be the repository root; opening a subdirectory
+  of a repository reports no repository instead of operating on files above the
+  workspace.
+- Anvil never fetches in the background, so ahead/behind counts change only
+  after a fetch you triggered.
 - 20.04 is ESM-only since April 2025: the package installs and runs, but
   Canonical no longer ships free security updates for that release.
 - The 20.04 package links libstdc++ statically (about 1.5 MB) so it does not
@@ -280,11 +307,11 @@ including the definition of 1.0, is [`PROJECT.md`](PROJECT.md).
 
 ```bash
 ./scripts/build-distro-matrix.sh   # every .deb, each in its own release
-./scripts/test.sh                  # 79 core/security/integration tests
+./scripts/test.sh                  # 101 core/security/integration tests
 ./scripts/test-clangd.sh           # real clangd: hover, definition, completion
 ./scripts/build.sh release         # release binaries + UI bundle
 ./scripts/build-deb.sh             # this release's .deb, SBOM, signed APT repo
-./scripts/smoke-deb.sh dist/ubuntu_20_04/anvil_0.0.3-1_ubuntu_20_04_amd64.deb
+./scripts/smoke-deb.sh dist/ubuntu_20_04/anvil_0.0.4-1_ubuntu_20_04_amd64.deb
 ./scripts/build-tarball.sh         # non-Debian fallback
 ./scripts/check-glibc-symbols.sh ubuntu_20_04 build/release/shell/anvil
 ./scripts/bench-compare.sh         # Anvil vs VS Code (needs Xvfb + code)

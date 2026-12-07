@@ -1,4 +1,4 @@
-# Building Anvil 0.0.3
+# Building Anvil 0.0.4
 
 ## Supported platforms
 
@@ -8,13 +8,13 @@ line, but never appear in a path or a file name.
 
 | System | Target | Package | WebKitGTK | glibc floor |
 |---|---|---|---|---|
-| Ubuntu 20.04 LTS | `ubuntu_20_04` | `dist/ubuntu_20_04/anvil_0.0.3-1_ubuntu_20_04_amd64.deb` | 4.0 | 2.31 |
-| Ubuntu 22.04 LTS | `ubuntu_22_04` | `dist/ubuntu_22_04/anvil_0.0.3-1_ubuntu_22_04_amd64.deb` | 4.1 | 2.35 |
-| Ubuntu 24.04 LTS | `ubuntu_24_04` | `dist/ubuntu_24_04/anvil_0.0.3-1_ubuntu_24_04_amd64.deb` | 4.1 | 2.39 |
-| Ubuntu 26.04 LTS | `ubuntu_26_04` | `dist/ubuntu_26_04/anvil_0.0.3-1_ubuntu_26_04_amd64.deb` | 4.1 | 2.43 |
-| Astra Linux 1.7 (Smolensk) | `astra_1_7` | `dist/astra_1_7/anvil_0.0.3-1_astra_1_7_amd64.deb` | 4.0 | 2.28 (repack) |
-| Astra Linux 2.12 (Orel) | `astra_2_12` | `dist/astra_2_12/anvil_0.0.3-1_astra_2_12_amd64.deb` | 4.0 | 2.24 (repack) |
-| Debian 12+, Fedora, Arch | — | `dist/ubuntu_20_04/anvil-0.0.3-ubuntu_20_04-x86_64.tar.gz` | 4.0 | 2.31 |
+| Ubuntu 20.04 LTS | `ubuntu_20_04` | `dist/ubuntu_20_04/anvil_0.0.4-1_ubuntu_20_04_amd64.deb` | 4.0 | 2.31 |
+| Ubuntu 22.04 LTS | `ubuntu_22_04` | `dist/ubuntu_22_04/anvil_0.0.4-1_ubuntu_22_04_amd64.deb` | 4.1 | 2.35 |
+| Ubuntu 24.04 LTS | `ubuntu_24_04` | `dist/ubuntu_24_04/anvil_0.0.4-1_ubuntu_24_04_amd64.deb` | 4.1 | 2.39 |
+| Ubuntu 26.04 LTS | `ubuntu_26_04` | `dist/ubuntu_26_04/anvil_0.0.4-1_ubuntu_26_04_amd64.deb` | 4.1 | 2.43 |
+| Astra Linux 1.7 (Smolensk) | `astra_1_7` | `dist/astra_1_7/anvil_0.0.4-1_astra_1_7_amd64.deb` | 4.0 | 2.28 (repack) |
+| Astra Linux 2.12 (Orel) | `astra_2_12` | `dist/astra_2_12/anvil_0.0.4-1_astra_2_12_amd64.deb` | 4.0 | 2.24 (repack) |
+| Debian 12+, Fedora, Arch | — | `dist/ubuntu_20_04/anvil-0.0.4-ubuntu_20_04-x86_64.tar.gz` | 4.0 | 2.31 |
 | Other architectures, Windows, macOS | — | not planned | | |
 
 One source tree produces every package. Each is configured, compiled, tested,
@@ -67,7 +67,7 @@ Force one with `--driver rootfs` (or `ANVIL_DRIVER=rootfs`).
 Outputs:
 
 ```
-dist/ubuntu_20_04/anvil_0.0.3-1_ubuntu_20_04_amd64.deb
+dist/ubuntu_20_04/anvil_0.0.4-1_ubuntu_20_04_amd64.deb
 dist/ubuntu_20_04/sbom.json
 dist/ubuntu_20_04/apt/          signed local APT repository for this target
 dist/ubuntu_20_04/SHA256SUMS
@@ -110,7 +110,7 @@ sudo apt install build-essential cmake ninja-build pkg-config \
 
 ./scripts/build.sh release       # release binaries + UI bundle
 ./scripts/build-deb.sh           # package for this target only
-./scripts/verify-deb.sh dist/ubuntu_24_04/anvil_0.0.3-1_ubuntu_24_04_amd64.deb
+./scripts/verify-deb.sh dist/ubuntu_24_04/anvil_0.0.4-1_ubuntu_24_04_amd64.deb
 ```
 
 On Ubuntu 20.04 the compiler is `g++-10` (the default GCC 9 has no
@@ -252,7 +252,7 @@ and copies it into each package. Pass `ANVIL_REBUILD_UI=1` to force a rebuild.
 ## Package smoke test
 
 ```bash
-./scripts/smoke-deb.sh dist/ubuntu_20_04/anvil_0.0.3-1_ubuntu_20_04_amd64.deb \
+./scripts/smoke-deb.sh dist/ubuntu_20_04/anvil_0.0.4-1_ubuntu_20_04_amd64.deb \
     --suite ubuntu_20_04
 ```
 
@@ -358,12 +358,19 @@ published. glibc is forward-compatible, never backward: an artifact built on
 ```
 
 Produces `dist/ubuntu_20_04/anvil-<version>-ubuntu_20_04-x86_64.tar.gz` with
-`bin/anvil`, `bin/anvil-core`, `share/anvil/ui/` and the documentation. The shell
+`bin/anvil`, `bin/anvil-core`, `bin/anvil-git-credential`, `share/anvil/ui/` and
+the documentation. The shell
 finds the core next to its own binary and the UI two levels up, so the directory
 can be unpacked anywhere. The archive is deterministic (`--sort=name`,
 `--owner=0 --group=0`, fixed mtime) and is re-extracted and executed as part of
 the script. spdlog is compiled in, so no distribution's `libspdlog` soname
 decides whether it starts.
+
+`anvil-git-credential` is Git's credential helper: Git invokes it directly, it
+speaks the credential protocol on stdin/stdout, and it is the only component
+that talks to the secret service. libsecret is resolved with `dlopen`, so the
+archive runs on a system without it; the keyring credential mode then reports
+that it is unavailable instead of falling back to a plaintext file.
 
 ## E2E and screenshots
 

@@ -122,6 +122,8 @@ fi
 INSTALLED_SIZE="$(du -sk "$STAGE/usr" | awk '{print $1}')"
 
 mkdir -p "$STAGE/DEBIAN"
+# libsecret is loaded with dlopen, so it is Suggests rather than Depends: without
+# it the keyring credential mode is refused and Git's own helper still works.
 cat > "$STAGE/DEBIAN/control" <<CONTROL
 Package: anvil
 Version: $VERSION
@@ -130,7 +132,7 @@ Priority: optional
 Architecture: $ARCH
 Depends: $DEPS
 Recommends: bubblewrap, clangd-18 | clangd, gdb | lldb, git, cmake, ninja-build
-Suggests: clangd, rust-analyzer, python3-pylsp
+Suggests: clangd, rust-analyzer, python3-pylsp, libsecret-1-0
 Installed-Size: $INSTALLED_SIZE
 Maintainer: Anvil IDE Authors <anvil@localhost>
 Homepage: https://anvil.dev
