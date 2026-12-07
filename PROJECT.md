@@ -2706,6 +2706,16 @@ Delivered on the branch:
 - **Bugs found and fixed:** BUG-007 (Git panel never refreshed on a file
   change), BUG-008 (untracked file had an empty diff). BUG-009 is recorded as
   a documented limitation, not a defect.
+- **Two real end-to-end gates added and green:** `scripts/test-nav-clangd.sh`
+  (outline, references, rename to disk, stale-payload conflict, clangd rejecting
+  an invalid name) and `scripts/test-git-network.sh` (HTTPS push through the
+  keyring with Basic auth enforced by the server, wrong-token failure, retry,
+  token-leak scan, erase). CI runs both in the `lsp-clangd` job.
+- **Bugs found and fixed by those gates:** BUG-012 (`settings/set` rejected
+  `git.credentialMode`, so the keyring mode was unreachable), BUG-013 (network
+  spawns did not pass `DBUS_SESSION_BUS_ADDRESS`, so the helper could not read
+  the keyring and every authenticated push failed), BUG-014 (credential status
+  claimed a keyring from the library alone; `helperAvailable` was hard-coded).
 - Tests: 101/101 on the development machine, including 13 new Git tests,
   5 workspace-edit tests, 3 symbol-index tests and the new validator cases.
 
