@@ -4,10 +4,9 @@
 
 A C++-first desktop IDE with a native C++ core, clangd intelligence, and the
 footprint of a lightweight editor. No Electron, no bundled Chromium, no
-telemetry. **0.0.3 · Apache-2.0 · Ubuntu 20.04–26.04 · Astra Linux 1.7 and 2.12**
+telemetry. **0.0.4 · Apache-2.0 · Ubuntu 20.04–26.04 · Astra Linux 1.7 and 2.12**
 
-**Download:** [Anvil IDE 0.0.3 release](https://github.com/saintscaletto/Anvil-IDE/releases/tag/v0.0.3)
-— 0.0.4 is in development on `devel/0.0.4` (see [What 0.0.4 adds](#what-004-adds)).
+**Download:** [Anvil IDE 0.0.4 release](https://github.com/saintscaletto/Anvil-IDE/releases/tag/v0.0.4)
 — one `.deb` per system, a `tar.gz` fallback, `SHA256SUMS`, and the source.
 
 ![Anvil IDE — welcome screen, dark theme](docs/screenshots/0.0.2/welcome.png)
@@ -43,8 +42,9 @@ Anvil takes a third path: **C++ intelligence is the product, not a plugin.**
 Measured on the same machine and display, VS Code 1.142 with extensions
 disabled and a fresh profile. Full methodology and caveats:
 [`docs/benchmarks-vscode.md`](docs/benchmarks-vscode.md). These are the 0.0.2
-figures: 0.0.3 changed packaging and portability, not the runtime, and the
-numbers have not been re-measured for it.
+figures: 0.0.3 changed packaging and portability and 0.0.4 added features
+without touching the editor/LSP hot path, but neither has been re-measured —
+re-measurement is 0.0.5 work.
 
 | | **Anvil 0.0.2** | VS Code 1.142 |
 |---|---|---|
@@ -162,12 +162,12 @@ One package per supported system, and every file name states which system it is
 for:
 
 ```bash
-sudo apt install ./anvil_0.0.3-1_ubuntu_20_04_amd64.deb   # Ubuntu 20.04
-sudo apt install ./anvil_0.0.3-1_ubuntu_22_04_amd64.deb   # Ubuntu 22.04
-sudo apt install ./anvil_0.0.3-1_ubuntu_24_04_amd64.deb   # Ubuntu 24.04
-sudo apt install ./anvil_0.0.3-1_ubuntu_26_04_amd64.deb   # Ubuntu 26.04
-sudo apt install ./anvil_0.0.3-1_astra_1_7_amd64.deb      # Astra Linux 1.7
-sudo apt install ./anvil_0.0.3-1_astra_2_12_amd64.deb     # Astra Linux 2.12
+sudo apt install ./anvil_0.0.4-5_ubuntu_20_04_amd64.deb   # Ubuntu 20.04
+sudo apt install ./anvil_0.0.4-5_ubuntu_22_04_amd64.deb   # Ubuntu 22.04
+sudo apt install ./anvil_0.0.4-5_ubuntu_24_04_amd64.deb   # Ubuntu 24.04
+sudo apt install ./anvil_0.0.4-5_ubuntu_26_04_amd64.deb   # Ubuntu 26.04
+sudo apt install ./anvil_0.0.4-5_astra_1_7_amd64.deb      # Astra Linux 1.7
+sudo apt install ./anvil_0.0.4-5_astra_2_12_amd64.deb     # Astra Linux 2.12
 anvil ~/src/my-project
 ```
 
@@ -176,7 +176,7 @@ on 20.04 and 22.04, `libgtk-3-0t64` on 24.04 and 26.04, `libspdlog1` vs
 `libspdlog1.12-fmt9` — because it is packaged inside that system by
 `dpkg-shlibdeps`, not by a hardcoded list. x86_64.
 
-Other distributions: untar the `anvil-0.0.3-ubuntu_20_04-x86_64.tar.gz` fallback
+Other distributions: untar the `anvil-0.0.4-ubuntu_20_04-x86_64.tar.gz` fallback
 and run `bin/anvil`. It carries no `libspdlog` dependency (spdlog is compiled in)
 and needs only glibc ≥ 2.31, GTK 3 and WebKitGTK 4.0 — which Debian 12, Fedora
 and Arch provide. It is a fallback, not a supported matrix: the command line,
@@ -252,10 +252,9 @@ automatic include resolution, Git panel, benchmarks.
 inside its own userland, plus a `tar.gz` fallback and a CI matrix that builds
 every target on every push.
 
-### What 0.0.4 adds
-
-0.0.4 is in development on `devel/0.0.4` and is not released yet. Its theme is
-*work in the editor, not around it*:
+**0.0.4 — released 2026-12-08.** Theme: *work in the editor, not around it*.
+A complete Git client with network operations and credential handling, plus
+code navigation:
 
 - Local Git: branch switching, creation and deletion; hunk- and line-level
   staging and unstaging in a side-by-side diff editor; history and blame;
@@ -344,7 +343,7 @@ sudo rm -f /etc/apparmor.d/anvil
 
 ```bash
 ./scripts/build-distro-matrix.sh   # every .deb, each in its own release
-./scripts/test.sh                  # 101 core/security/integration tests
+./scripts/test.sh                  # 102 core/security/integration tests
 ./scripts/test-clangd.sh           # real clangd: hover, definition, completion
 ./scripts/test-nav-clangd.sh       # real clangd: outline, references, rename
 ./scripts/test-git-network.sh      # HTTPS push via the keyring, no token leak

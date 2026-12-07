@@ -42,6 +42,13 @@ Description: Fast, lightweight C++ IDE with a native core
  WebKitGTK view. Language servers run in a bubblewrap sandbox with
  seccomp, without network access and with a read-only workspace.
  .
+ The Git client covers branches, hunk- and line-level staging, a
+ side-by-side diff, history, blame, stash, merge and rebase, and
+ explicit network operations. Credentials are held by the system
+ keyring through Git's credential-helper protocol; Anvil never stores
+ a password. Code navigation adds an outline, symbol search and
+ rename with a preview.
+ .
  Rust, Python, and other languages are intended to be supported through
- the Language Server Protocol in a future release. Anvil 0.0.1 focuses
- on C and C++.
+ the Language Server Protocol in a future release. Anvil focuses on C
+ and C++.

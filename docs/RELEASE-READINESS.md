@@ -1,42 +1,44 @@
 # Release readiness — what automation cannot prove
 
-> **0.0.3 is released (2026-12-07).** Everything in §1 and §2 is green for all
+> **0.0.4 is released (2026-12-08).** Everything in §1 and §2 is green for all
 > six targets. §3 lists what a human should still confirm on real hardware;
-> those items were open at release time and are not claimed as done.
+> those items were open at release time and are not claimed as done. Benchmarks
+> are deferred to 0.0.5 by the owner: that release is the performance work, and
+> re-measuring 0.0.4 now would measure the same runtime the 0.0.2 numbers
+> already describe.
 
 This file lists everything that must be true before Anvil is published as a
 **stable** release, marking what the automation in this repository proves and
 what only a human on real hardware can confirm. It exists so a release is not
 declared ready on the strength of a green script alone.
 
-Last reviewed: 2026-12-07 (0.0.3 released; 0.0.4 in development on
-`devel/0.0.4`).
+Last reviewed: 2026-12-08 (0.0.4 released).
 
-## 0a. 0.0.4-1 damaged the desktop; 0.0.4-2 fixes it
+## 0a. Withdrawn pre-releases
 
-**Do not install 0.0.4-1.** It shipped an AppArmor profile attached to
-`/usr/bin/bwrap`. AppArmor allows one profile per executable, so it displaced
-the distribution's own profile, broke sandboxed image loaders, and made every
-GTK application abort on its first themed icon (BUG-016).
+**Do not install 0.0.4-1, 0.0.4-2 or 0.0.4-3.** Only **0.0.4-5** is the release.
 
-0.0.4-2 ships policy only for its own three binaries, refuses to build or verify
-a package that attaches to anything else, removes the old profile on upgrade,
-and reloads the distribution's profile. The shell also stopped resolving its
-window icon by name, which was the one themed-icon lookup Anvil controlled.
+| Revision | Defect |
+|---|---|
+| 0.0.4-1 | Shipped an AppArmor profile attached to `/usr/bin/bwrap`, displacing the distribution's profile and breaking sandboxed image loaders for the whole desktop (BUG-016) |
+| 0.0.4-2 | Fixed the bwrap scope but confined the GTK shell as well, so the WebKit process tree inherited the label (BUG-019) |
+| 0.0.4-3 | Standard headers did not resolve, because `--query-driver` was never passed to clangd (BUG-018) |
+| 0.0.4-4 | Fixed the shutdown ordering and narrowed the profile; rename still accepted a non-identifier name on clangd 11 (BUG-020) |
+| **0.0.4-5** | **Released** |
 
-## 0. 0.0.4 in development — what this branch proves
+## 0. 0.0.4 — what was verified before the release
 
-Nothing in §1 counts as 0.0.4 evidence until the matrix has run on the merged
-commit. On `devel/0.0.4` the following was verified on the development machine
-(Ubuntu 26.04, GCC 15.2):
+The matrix below ran on the development machine (Ubuntu 26.04) and, for every
+Ubuntu target, inside that target's own userland. The same gates run again in
+CI on the merged commit (§2.1).
 
 | Area | Evidence |
 |---|---|
-| Unit | 101/101, including hunk/line staging in both directions, stale-selection rejection, branches, stash, merge conflicts, blame, workspace-edit atomicity, symbol index and the new validators |
+| Unit | 102/102, including hunk/line staging in both directions, stale-selection rejection, branches, stash, merge conflicts, blame, workspace-edit atomicity, symbol index and the new validators |
 | Credentials | `anvil-git-credential` store → lookup → erase → lookup against a live gnome-keyring over D-Bus |
 | UI | typecheck, build, `check:compat`, `check:contrast`, `check:i18n` |
 | Package | `build-deb.sh` on 26.04: `verify-deb.sh` PASS, `smoke-deb.sh` PASS with the GUI handshake under Xvfb |
-| Matrix | all six targets built and gated with the rootfs driver: 101/101 and `smoke-deb.sh` PASS on all four Ubuntu releases; `SMOKE_OK` plus install/run/remove inside both Astra userlands |
+| Matrix | all six targets built and gated with the rootfs driver: 102/102 and `smoke-deb.sh` PASS on all four Ubuntu releases; `SMOKE_OK` plus install/run/remove inside both Astra userlands |
 | Navigation | `scripts/test-nav-clangd.sh` PASS, sandboxed, against clangd 18: outline, references, rename to disk, stale-payload conflict, invalid name refused |
 | Network Git | `scripts/test-git-network.sh` PASS against a real HTTPS remote with Basic auth: push received, fetch, wrong token refused, retry, 56-file token scan clean, erase |
 | Navigation on Astra | `scripts/test-nav-clangd.sh` PASS on Astra Linux 1.7 against its own clangd 11 (`AstraLinuxSE clangd version 11.0.1-2`, taken from the Astra repository): outline, references across three files, rename preview and apply to disk, stale-payload conflict. Astra 2.12 is not covered: its Python is 3.5 and the harness targets 3.6+ |
@@ -45,8 +47,7 @@ commit. On `devel/0.0.4` the following was verified on the development machine
 | Shutdown | the WebKit web process is gone before the shell process exits, measured with `/proc/<pid>/exe` polling; `--e2e-quit-after` exercises the real close path |
 | Not verified | a root install/remove cycle on a real desktop, an SSH push to a network remote, the CI matrix after the merge, and the Git-refresh measurement on Astra — its build userland has no `git` (only a Recommends) and 2.12 has Python 3.5, so the harness cannot run there; the watcher is the same inotify code and the Astra human check covers it |
 
-The remaining 0.0.4 work before a release decision: the CI matrix on the merged
-commit, and the four items in §3 that still need a human.
+What CI re-proves on the merge, and what still needs a human: §2.1 and §3.
 
 ## 1. Proven by the repository
 
@@ -58,7 +59,7 @@ These run in `scripts/build-distro-matrix.sh`, `scripts/test.sh`,
 | Area | Check |
 |---|---|
 | Build | One package per platform; `-Werror`, LTO, PIE, RELRO, NX stack, no RPATH |
-| Unit | 101/101 C++ tests, including path jail, sandbox argv, seccomp, redaction, descriptor hygiene, hunk staging and workspace-edit atomicity |
+| Unit | 102/102 C++ tests, including path jail, sandbox argv, seccomp, redaction, descriptor hygiene, hunk staging and workspace-edit atomicity |
 | LSP | Real clangd: hover, go-to-definition into a project header, completion |
 | Shell | Workspace allowlist (`/etc` rejected, CLI workspace accepted), GUI handshake |
 | Package | Metadata, layout, dependency names from `dpkg-shlibdeps`, glibc floor, setuid/device/symlink-escape gates, AppStream, desktop entry, signed APT repo |
@@ -156,20 +157,23 @@ project symbol, jump to a definition in a header, and confirm the status bar
 reports the sandbox as active. On Astra, also confirm the editor is not blank
 (the whole reason for the build-time downlevelling).
 
-### 3.3 Benchmarks for 0.0.3
+### 3.3 Benchmarks — deferred to 0.0.5 by owner decision
 
-`README.md` and `docs/benchmarks.md` still quote 0.0.2 numbers.
+`README.md` and `docs/benchmarks.md` still quote 0.0.2 numbers, and the README
+says so. 0.0.3 changed packaging and 0.0.4 added features without touching the
+startup or LSP hot path, so the numbers describe roughly the same runtime —
+but they are not measurements of these builds.
 
-**Action:** run `./scripts/bench-compare.sh` on the reference machine for the
-0.0.3 build and update both documents. Startup and memory are the two numbers
-users compare against VS Code.
+**Decision (owner, 2026-12-08):** no re-measurement for 0.0.3 or 0.0.4. 0.0.5
+is the performance release (lazy Monaco, `anvil://`, clangd index tuning) and
+`./scripts/bench-compare.sh` runs there against the same reference machine.
 
 ### 3.4 Upgrade and removal from a real 0.0.2 install
 
 The scripts test a clean install and a removal. They do not test upgrading
 from the shipped 0.0.2 package, which is the path existing users will take.
 
-**Action:** on 24.04 with 0.0.2 installed, `apt install ./anvil_0.0.3-1_amd64.deb`,
+**Action:** on 24.04 with 0.0.3 installed, `apt install ./anvil_0.0.4-5_amd64.deb`,
 confirm settings, recent projects and open tabs survive, then
 `apt remove --purge anvil` and confirm `~/.config/anvil` is left intact (by
 design) and no `/etc/apparmor.d/anvil-bwrap` remains. Upgrading from 0.0.4-1
@@ -203,7 +207,7 @@ Structural checks replace it in this environment.
 **Action:** run `lintian` on each `.deb` where it is installed and triage the
 output. `verify-deb.sh` runs it automatically when present.
 
-## 4. Gate used for 0.0.3
+## 4. Gate used for 0.0.4
 
 | Gate | State |
 |---|---|
@@ -212,7 +216,7 @@ output. `verify-deb.sh` runs it automatically when present.
 | Tag `v0.0.3` and GitHub release with every package | done |
 | Real desktop on each of the six targets (§3.1) | open, by owner decision |
 | Interactive clangd on a real project (§3.2) | open, by owner decision |
-| Benchmarks for 0.0.3 (§3.3) | open, by owner decision |
+| Benchmarks (§3.3) | deferred to 0.0.5 by owner decision |
 | Upgrade from a 0.0.2 install (§3.4) | open, by owner decision |
 | Production signing key (§3.5) | needed only for an APT repository, not for these release files |
 

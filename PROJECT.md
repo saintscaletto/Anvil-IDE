@@ -6,13 +6,13 @@
 
 | Field | Value |
 |---|---|
-| File version | 2.5 |
-| Applies to | Anvil IDE **0.0.4** (in development on `devel/0.0.4`) |
-| Last updated | 2026-12-07 |
+| File version | 2.6 |
+| Applies to | Anvil IDE **0.0.4** (released 2026-12-08) |
+| Last updated | 2026-12-08 |
 | Owner | Project author |
 | Repository | `github.com/saintscaletto/Anvil-IDE` |
-| Working branch | `devel/0.0.4`; `main` holds the released 0.0.3 |
-| Current artifact | 0.0.3 on `main`: `dist/<target>/anvil_0.0.3-1_<target>_amd64.deb` for the six targets |
+| Working branch | `main` (0.0.4 released) |
+| Current artifact | `dist/<target>/anvil_0.0.4-5_<target>_amd64.deb` for the six targets, plus the `tar.gz` fallback |
 | Target platform | Ubuntu 20.04–26.04 LTS, Astra Linux 1.7 and 2.12, x86_64 |
 | License | Apache-2.0 (bundled Monaco/React/Zustand are MIT) |
 
@@ -30,10 +30,10 @@
   automatic include resolution, Git panel, VS Code benchmarks.
 - **Released:** 0.0.3 — one `.deb` per Ubuntu LTS release (20.04, 22.04, 24.04,
   26.04), each built inside its own userland; `tar.gz` fallback; CI matrix.
-- **In development:** 0.0.4 — a complete Git client (local and network) with
-  credentials, plus code navigation (IMP-011, IMP-014, IMP-012) on
-  `devel/0.0.4`; 0.0.5 — speed and more languages; 0.0.6 — Codewhale agent and
-  an interface refresh (§7.10).
+- **Released:** 0.0.4 — a complete Git client (local and network), credentials
+  through the keyring, and code navigation (IMP-011, IMP-014, IMP-012).
+- **Next:** 0.0.5 — speed and more languages; 0.0.6 — Codewhale agent and an
+  interface refresh (§7.10).
 - **Roadmap:** §7 — global plan with per-item status for Phase 1–4, release
   map, cross-cutting workstreams, and the definition of 1.0.
 - **Your two backlog fields:** §8 Bugs and §9 Improvements. Add entries with
@@ -959,7 +959,7 @@ Exit criteria:
 - Static libstdc++ on the 20.04 variant enlarges the package and is a deliberate
   trade-off.
 
-#### 0.0.4 — complete Git + code navigation (implemented on `devel/0.0.4`, not released)
+#### 0.0.4 — complete Git + code navigation (shipped 2026-12-08)
 
 Theme: **“Work in the editor, not around it.”**
 
@@ -998,7 +998,7 @@ Exit criteria:
 
 Status on 2026-12-07 (commit `5de059b` and later): implemented and verified
 locally, and the full matrix is green. `build-distro-matrix.sh` built all six
-targets; each Ubuntu release ran 101/101 tests in its own userland, `PASS` from
+targets; each Ubuntu release ran 102/102 tests in its own userland, `PASS` from
 `verify-deb.sh` and `smoke-deb.sh` (dependencies resolve, `dpkg -i`,
 `--version`, `--self-test`, GUI `SMOKE_OK`, `dpkg -r`). Both Astra userlands
 reached `SMOKE_OK` and were installed, run and removed cleanly. The `tar.gz`
@@ -3000,15 +3000,16 @@ A change needs an explicit security note in the PR/summary and tests when it:
 | 0.0.2~pre3 | 2026-12-04 | Compile-database reliability pre-release | BUG-001 fix: large databases, pass-through, external DB path; 71 tests | `anvil_0.0.2~pre3-1_amd64.deb` |
 | 0.0.2 | 2026-12-04 | Personalization + dependency intelligence + Git | IMP-001/002/004/006/007/008/009/010; six themes; Git panel; VS Code benchmarks | `anvil_0.0.2-1_amd64.deb` |
 | 0.0.3 | 2026-12-07 | Distribution support: six systems (Ubuntu 20.04–26.04, Astra 1.7 and 2.12) | IMP-016; one `.deb` per target built in its own userland; `tar.gz` fallback; glibc symbol gate; CI matrix | `dist/<target>/anvil_0.0.3-1_<target>_amd64.deb` |
+| 0.0.4 | 2026-12-08 | Work in the editor, not around it | IMP-011 complete Git client (local + network), IMP-014 credentials via the keyring, IMP-012 code navigation; BUG-007…020 fixed | `dist/<target>/anvil_0.0.4-5_<target>_amd64.deb` |
 
-### 0.0.4 — in development on `devel/0.0.4` (not released)
+### 0.0.4 — 2026-12-08 (released)
 
 Theme: **“Work in the editor, not around it.”** Delivers IMP-011 (complete Git
 client), IMP-014 (credentials and network policy) and IMP-012 (code
-navigation). Version, Debian changelog and AppStream metadata are at 0.0.4;
-`main` still carries the released 0.0.3 until the owner merges.
+navigation). Released from `main` as **package revision 0.0.4-5**; the four
+earlier revisions were withdrawn (§8 BUG-016, BUG-019, BUG-018, BUG-020).
 
-Delivered on the branch:
+Delivered in this release:
 
 - **Local Git.** Branch list, switch, create and delete with confirmation;
   detached HEAD and an unborn branch reported honestly; an in-progress merge,
@@ -3070,7 +3071,7 @@ Delivered on the branch:
   spawns did not pass `DBUS_SESSION_BUS_ADDRESS`, so the helper could not read
   the keyring and every authenticated push failed), BUG-014 (credential status
   claimed a keyring from the library alone; `helperAvailable` was hard-coded).
-- Tests: 101/101 on the development machine, including 13 new Git tests,
+- Tests: 102/102 on the development machine, including 13 new Git tests,
   5 workspace-edit tests, 3 symbol-index tests and the new validator cases.
 
 ### 0.0.1 — 2026-11-13

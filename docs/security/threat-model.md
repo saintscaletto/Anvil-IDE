@@ -1,8 +1,10 @@
-# Anvil IDE — threat model (v0.0.3)
+# Anvil IDE — threat model (v0.0.4)
 
-Status: implemented reference for the 0.0.3 release (`devel/0.0.3`), which adds
-distribution support without widening the trust boundary.
-Last reviewed: 2026-12-07.
+Status: implemented reference for the 0.0.4 release, which adds Git writes,
+network Git, credentials, and code navigation. It widens the outbound path
+(Git only, explicit and foreground) and the set of processes Anvil spawns (a
+credential helper), so §4.7, §4.7b and §4.7c are the sections to read first.
+Last reviewed: 2026-12-08.
 
 ## 1. Scope
 

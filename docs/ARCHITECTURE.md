@@ -1,4 +1,4 @@
-# Anvil architecture (0.0.3)
+# Anvil architecture (0.0.4)
 
 ## 1. Components
 
@@ -151,7 +151,9 @@ validator in `core/src/ipc/validate.cpp`; tests live in
 - Strict CSP, local assets only, no network, no remote navigation, no
   telemetry.
 - Audit log in JSON Lines under the user's config directory.
-- No secrets are stored in 0.0.1, 0.0.2, or 0.0.3.
+- Through 0.0.3, no secrets were stored at all. From 0.0.4, Git credentials
+  live in the system keyring through libsecret; Anvil itself never persists
+  one, and nothing secret reaches settings, logs, or the audit log.
 
 See `docs/security/threat-model.md` for the full analysis.
 
@@ -180,7 +182,7 @@ See `docs/security/threat-model.md` for the full analysis.
   payloads are bounded.
 - Release builds use LTO, `-Os`/`-O2`, `--gc-sections`, and stripped binaries.
 
-## 7. Deliberate omissions (unchanged through 0.0.3)
+## 7. Deliberate omissions (unchanged through 0.0.4)
 
 - Build/run integration, PTY terminal, DAP, Git writes, AI, plugins, and
   auto-update are not implemented. Their panels and the run configuration
