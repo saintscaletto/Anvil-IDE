@@ -151,6 +151,7 @@ export function ScmPanel() {
   const diff = useGitStore((state) => state.diff);
   const branches = useGitStore((state) => state.branches);
   const commits = useGitStore((state) => state.commits);
+  const commitPath = useGitStore((state) => state.commitPath);
   const stashes = useGitStore((state) => state.stashes);
   const remotes = useGitStore((state) => state.remotes);
   const blame = useGitStore((state) => state.blame);
@@ -740,9 +741,22 @@ export function ScmPanel() {
             {section === "history" ? (
               <div className="scm-section">
                 <div className="scm-section-header">
-                  <span>{t("scm.historyAll")}</span>
+                  <span>
+                    {commitPath
+                      ? t("scm.historyForFile", { path: basename(commitPath) })
+                      : t("scm.historyAll")}
+                  </span>
                   {commits.length > 0 ? (
                     <span className="scm-count">{commits.length}</span>
+                  ) : null}
+                  {commitPath ? (
+                    <button
+                      type="button"
+                      className="text-button"
+                      onClick={() => void loadLog(null)}
+                    >
+                      {t("scm.showAllHistory")}
+                    </button>
                   ) : null}
                 </div>
                 {commits.map((entry) => (
@@ -1010,6 +1024,20 @@ export function ScmPanel() {
           className="scm-diff-modal"
           footer={
             <>
+              <button
+                type="button"
+                className="secondary-button"
+                onClick={() => {
+                  // Per-file history: close the diff, switch to the history
+                  // tab and ask for this path only.
+                  const path = diff.path;
+                  closeDiff();
+                  setSection("history");
+                  void loadLog(path);
+                }}
+              >
+                {t("scm.fileHistory")}
+              </button>
               <button
                 type="button"
                 className="secondary-button"

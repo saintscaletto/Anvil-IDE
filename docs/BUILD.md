@@ -225,6 +225,34 @@ assuming them (BUG-005: clangd 10 exited on `--enable-config`, which arrived in
 every Ubuntu target, CI has a dedicated `lsp-clangd` job, and `PROJECT.md` §10.2
 lists it in the definition of done.
 
+## Code navigation with a real clangd
+
+```bash
+./scripts/test-nav-clangd.sh
+```
+
+The 0.0.4 navigation features use clangd's `documentSymbol`, `references` and
+`rename`, plus the core's own workspace-edit writer. The fake server cannot
+prove that path, so this script drives it the same way the UI does:
+
+- `lsp/documentSymbols` returns symbols with name, kind, depth and line, and the
+  project's `Engine` class is among them;
+- `lsp/references` resolves `Engine` across `include/engine.h`, `src/engine.cpp`
+  and `src/main.cpp`;
+- `lsp/renamePreview` lists every affected file with its edit count, current
+  mtime and before/after lines;
+- `lsp/renameApply` rewrites every listed file on disk;
+- a second apply of the same payload is refused with a conflict (`-32008`),
+  because the files changed since the preview;
+- a rename clangd itself rejects (`1not-an-identifier`) returns a JSON-RPC
+  error instead of being silently ignored.
+
+The fixture is copied to a temporary directory and its compile database is
+regenerated for the copy, because the checked-in one records the build
+machine's absolute path.
+
+CI runs this in the same `lsp-clangd` job as `test-clangd.sh`.
+
 `ANVIL_TEST_BUILD_DIR` selects the debug build tree (default `build/tests`).
 
 ## UI checks

@@ -254,7 +254,9 @@ export interface RenameFilePayload {
 
 export interface GitCredentialStatus {
   mode: "helper" | "libsecret" | "prompt";
+  /** The installed `anvil-git-credential` binary exists and is executable. */
   helperAvailable: boolean;
+  helperPath?: string;
   /** A Secret Service answers on D-Bus (not merely "the library is installed"). */
   libsecretAvailable: boolean;
   libsecretLibrary: boolean;

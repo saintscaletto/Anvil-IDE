@@ -8,6 +8,7 @@
 #include <cerrno>
 #include <chrono>
 #include <cstdio>
+#include <cstring>
 #include <cstdlib>
 #include <filesystem>
 #include <set>
@@ -67,6 +68,22 @@ std::string git_executable() {
     return *resolved;
 }
 
+// A session bus address is only ever accepted in its private unix form. The
+// address is what libsecret needs to find the Secret Service; anything else
+// (tcp:, nonce-tcp:, an abstract name from a different namespace) could point
+// the credential helper at a bus Anvil did not mean to trust.
+bool is_private_bus_address(const char* address) {
+    constexpr const char* kUnixPath = "unix:path=/";
+    if (std::strncmp(address, kUnixPath, std::strlen(kUnixPath)) != 0) return false;
+    for (const char* cursor = address; *cursor != '\0'; ++cursor) {
+        const unsigned char code = static_cast<unsigned char>(*cursor);
+        if (code < 0x20 || code == 0x7f || *cursor == '\n' || *cursor == '\r') {
+            return false;
+        }
+    }
+    return true;
+}
+
 // A private, explicit environment. No inherited variables reach Git, so an
 // Anvil session cannot leak tokens through it. HOME is kept because Git needs
 // the user's identity for commits; repository configuration is read from the
@@ -101,6 +118,17 @@ std::vector<std::string> git_environment(bool network) {
         if (const char* runtime = std::getenv("XDG_RUNTIME_DIR");
             runtime != nullptr && *runtime == '/') {
             env.push_back(std::string("XDG_RUNTIME_DIR=") + runtime);
+        }
+        // The credential helper is spawned by *Git*, a child of this process,
+        // so it inherits this environment and nothing else. Without the session
+        // bus address libsecret cannot reach org.freedesktop.secrets at all:
+        // the helper would exit 1 and the push would fail with "could not read
+        // Username". The value is a socket address, not a secret, and only the
+        // private unix transport is accepted so this cannot become a way to
+        // redirect credentials to another machine's bus.
+        if (const char* bus = std::getenv("DBUS_SESSION_BUS_ADDRESS");
+            bus != nullptr && is_private_bus_address(bus)) {
+            env.push_back(std::string("DBUS_SESSION_BUS_ADDRESS=") + bus);
         }
     }
     return env;

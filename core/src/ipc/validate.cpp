@@ -500,6 +500,15 @@ SettingsSet parse_settings_set(const Json& params) {
                 throw ApiError(ErrorCode::InvalidParams, "Invalid lsp.clangdArgs entry");
             }
         }
+    } else if (out.key == "git.credentialMode") {
+        if (!out.value.is_string()) {
+            throw ApiError(ErrorCode::InvalidParams, "git.credentialMode must be a string");
+        }
+        const std::string mode = out.value.get<std::string>();
+        if (mode != "helper" && mode != "libsecret" && mode != "prompt") {
+            throw ApiError(ErrorCode::InvalidParams,
+                           "git.credentialMode must be helper, libsecret or prompt");
+        }
     } else {
         throw ApiError(ErrorCode::InvalidParams, "Unknown setting: " + out.key);
     }

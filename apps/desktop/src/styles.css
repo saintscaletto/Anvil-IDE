@@ -1476,6 +1476,67 @@ kbd {
 }
 
 
+
+/* Line-level staging inside a hunk */
+.scm-hunk-block {
+  border-bottom: 1px solid var(--border);
+}
+
+.scm-hunk-block:last-child {
+  border-bottom: none;
+}
+
+.scm-line-check {
+  flex-shrink: 0;
+  accent-color: var(--accent);
+}
+
+.scm-hunk-lines {
+  max-height: 28vh;
+  overflow: auto;
+  background: var(--bg-primary);
+  border-top: 1px solid var(--border);
+}
+
+.scm-hunk-line {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  padding: 0 9px 0 14px;
+  font-family: var(--font-code);
+  font-size: calc(var(--ui-font-size) * 10 / 12);
+  line-height: 1.5;
+  cursor: pointer;
+  white-space: pre;
+}
+
+.scm-hunk-line-ctx {
+  cursor: default;
+  opacity: 0.7;
+}
+
+/* Theme tokens, not color-mix(): WebKitGTK 2.18 has no color-mix(), and a
+   declaration it cannot parse would leave the line unstyled on Astra. */
+.scm-hunk-line-add {
+  background: var(--success-bg);
+}
+
+.scm-hunk-line-del {
+  background: var(--error-bg);
+}
+
+.scm-line-sign {
+  width: 8px;
+  flex-shrink: 0;
+  color: var(--text-muted);
+}
+
+.scm-line-text {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
 /* Outline, symbol picker and rename preview */
 .outline-filter {
   padding: 7px 10px;

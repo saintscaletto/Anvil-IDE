@@ -154,6 +154,26 @@ TEST(Validate, WorkspaceAndSettings) {
               }),
               ErrorCode::InvalidParams);
 
+    // A setting that exists in Settings but not in this allow-list is inert:
+    // settings/set rejects it with "Unknown setting" and the UI silently keeps
+    // the old value (BUG-012). Every mode the product supports must round-trip.
+    for (const char* mode : {"helper", "libsecret", "prompt"}) {
+        EXPECT_EQ(validate::parse_settings_set(
+                      Json{{"key", "git.credentialMode"}, {"value", mode}})
+                      .value.get<std::string>(),
+                  mode);
+    }
+    EXPECT_EQ(error_code([] {
+                  validate::parse_settings_set(
+                      Json{{"key", "git.credentialMode"}, {"value", "plaintext"}});
+              }),
+              ErrorCode::InvalidParams);
+    EXPECT_EQ(error_code([] {
+                  validate::parse_settings_set(
+                      Json{{"key", "git.credentialMode"}, {"value", 1}});
+              }),
+              ErrorCode::InvalidParams);
+
     for (const char* theme : {"auto", "dark", "light", "high-contrast", "monokai",
                               "dracula", "nord"}) {
         EXPECT_EQ(validate::parse_settings_set(Json{{"key", "ui.theme"}, {"value", theme}})

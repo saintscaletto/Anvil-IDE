@@ -859,8 +859,12 @@ struct Server::Impl {
         }
         if (method == "git/credentialStatus") {
             ipc::validate::parse_no_params(params);
+            const std::string helper = git_credential_helper_path();
+            const bool helper_available =
+                ::access(helper.c_str(), X_OK) == 0;
             return Json{{"mode", settings.git_credential_mode()},
-                        {"helperAvailable", true},
+                        {"helperAvailable", helper_available},
+                        {"helperPath", helper},
                         {"libsecretLibrary", git_libsecret_available()},
                         {"libsecretAvailable", secrets::service_reachable()}};
         }

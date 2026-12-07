@@ -1524,6 +1524,98 @@ the shipped binaries match the current sources.
 
 ---
 
+### BUG-012 — `git.credentialMode` could not be changed over IPC
+
+- Status: FIXED (0.0.4)
+- Severity: P1 for IMP-014 (the feature was unreachable from the UI)
+- Area: core (IPC validation), settings
+- Found in: 0.0.4
+- Environment: every supported system
+
+**Steps to reproduce**
+1. `settings/set` with `{"key": "git.credentialMode", "value": "libsecret"}`.
+
+**Expected**
+The setting is stored and the next network operation uses the keyring.
+
+**Actual**
+`InvalidParams: Unknown setting: git.credentialMode`. The key existed in
+`Settings` (defaults, `is_known_key`, `validate_assignment`) but not in the
+allow-list inside `ipc::validate::parse_settings_set`, whose final `else`
+rejects anything it does not recognise. A test that asserted the round trip —
+mode set, then read back through `git/credentialStatus` — caught it; the unit
+tests did not, because they exercise `Settings` directly and never go through
+the IPC validator.
+
+**Resolution (0.0.4)**
+The validator accepts `helper | libsecret | prompt` and rejects anything else
+with a message naming the three values. This is exactly the third-place rule in
+§3.7 (defaults in `settings.cpp`, IPC validation in `validate.cpp`, typed UI
+store): a setting added to only two of the three places is inert.
+
+---
+
+### BUG-013 — the credential helper could not reach the keyring
+
+- Status: FIXED (0.0.4)
+- Severity: P1 for IMP-014 on every desktop
+- Area: core (Git spawn environment)
+- Found in: 0.0.4
+- Environment: any system where the Secret Service is reached through the
+  session bus (that is, every normal desktop)
+
+**Steps to reproduce**
+1. Set `git.credentialMode = libsecret` and store a token.
+2. Push to an HTTPS remote that requires authentication.
+
+**Expected**
+Git authenticates through `anvil-git-credential`.
+
+**Actual**
+`git push` failed with `remote: authentication required`. The core spawns Git
+with a private, explicit environment, and that list did not include
+`DBUS_SESSION_BUS_ADDRESS`. Git's credential helper is a grandchild of the core
+(core -> git -> helper) and inherits only that environment, so libsecret found
+no bus, the helper exited 1, Git fell through to `/bin/true` as its askpass and
+sent an empty credential.
+
+**Resolution (0.0.4)**
+Network spawns now pass `DBUS_SESSION_BUS_ADDRESS`, and only in its private
+unix form (`unix:path=/...`), so the address cannot redirect credentials to a
+bus on another machine. It is an address, not a secret, so the "no inherited
+environment" rule stands: the value is copied deliberately, not leaked. Verified
+by `scripts/test-git-network.sh`, which asserts that the helper reads the token
+under exactly the environment the core constructs for Git.
+
+---
+
+### BUG-014 — the credential status claimed a keyring it could not reach
+
+- Status: FIXED (0.0.4)
+- Severity: P2
+- Area: core (secrets), UI (settings)
+- Found in: 0.0.4
+- Environment: Astra Linux 1.7 and 2.12 userlands, minimal servers
+
+**Steps to reproduce**
+1. On a system with `libsecret-1.so.0` installed but no running Secret Service,
+   open Settings and choose a keyring credential mode.
+
+**Expected**
+The UI says the keyring is unavailable.
+
+**Actual**
+`git/credentialStatus` reported `libsecretAvailable: true`, because it only
+checked that the library loaded.
+
+**Resolution (0.0.4)**
+`secrets::service_reachable()` performs one probe lookup and reports a `GError`
+as unreachable. The status now carries `libsecretLibrary` (the library loaded)
+and `libsecretAvailable` (a service answered), and the settings dialog explains
+which of the two is missing.
+
+---
+
 ## 9. Improvements
 
 <!-- BEGIN OWNER IMPROVEMENTS -->

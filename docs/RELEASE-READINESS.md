@@ -33,7 +33,8 @@ commit, and the four items in §3 that still need a human.
 ## 1. Proven by the repository
 
 These run in `scripts/build-distro-matrix.sh`, `scripts/test.sh`,
-`scripts/test-clangd.sh`, `scripts/test-e2e.sh`, `scripts/verify-deb.sh` and
+`scripts/test-clangd.sh`, `scripts/test-nav-clangd.sh`, `scripts/test-e2e.sh`,
+`scripts/verify-deb.sh` and
 `scripts/smoke-deb.sh`, locally and in CI:
 
 | Area | Check |

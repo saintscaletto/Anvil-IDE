@@ -87,6 +87,29 @@ jobs:
           ANVIL_TARGET: ubuntu_24_04
           ANVIL_LSP_CORE: ${{ github.workspace }}/build/tests/core/anvil-core
         run: ./scripts/test-clangd.sh
+      # Navigation is a separate gate: the outline, references and rename go
+      # through clangd's documentSymbol/references/rename and through the
+      # core's workspace-edit writer, none of which the hover test touches.
+      - name: Real clangd - outline, references and rename (IMP-012)
+        env:
+          ANVIL_NAV_CLANGD: /usr/bin/clangd-18
+          ANVIL_NAV_CORE: ${{ github.workspace }}/build/tests/core/anvil-core
+        run: ./scripts/test-nav-clangd.sh
+      # IMP-014 needs a real Secret Service. The runner has no desktop
+      # session, so one is started in a private session bus: dbus-run-session
+      # owns the bus, gnome-keyring is unlocked with an empty password, and the
+      # core stores and reads the token exactly as it would on a desktop.
+      - name: Network Git and credentials (IMP-014)
+        env:
+          ANVIL_GIT_CORE: ${{ github.workspace }}/build/tests/core/anvil-core
+          ANVIL_GIT_HELPER: ${{ github.workspace }}/build/tests/core/anvil-git-credential
+        run: |
+          sudo apt-get install -y -qq --no-install-recommends \
+            gnome-keyring libsecret-1-0 dbus-x11 openssl
+          dbus-run-session -- bash -euo pipefail -c '
+            eval "$(printf "\n" | gnome-keyring-daemon --unlock --components=secrets)"
+            ./scripts/test-git-network.sh
+          '
 
   # Astra is a repack target: the package is assembled from portable binaries
   # and its UI gate runs inside an Astra userland. It runs on the host runner

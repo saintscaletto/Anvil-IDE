@@ -295,12 +295,20 @@ function SettingsModal() {
         </label>
         <div className="setting-note">{t("settings.credentialNote")}</div>
         {values["git.credentialMode"] !== "helper" && credentials ? (
-          <div className={`setting-note${credentials.libsecretAvailable ? "" : " warning"}`}>
-            {credentials.libsecretAvailable
-              ? t("settings.credentialKeyringReady")
-              : credentials.libsecretLibrary
-                ? t("settings.credentialKeyringNoService")
-                : t("settings.credentialKeyringMissing")}
+          <div
+            className={`setting-note${
+              credentials.libsecretAvailable && credentials.helperAvailable
+                ? ""
+                : " warning"
+            }`}
+          >
+            {!credentials.helperAvailable
+              ? t("settings.credentialHelperMissing")
+              : credentials.libsecretAvailable
+                ? t("settings.credentialKeyringReady")
+                : credentials.libsecretLibrary
+                  ? t("settings.credentialKeyringNoService")
+                  : t("settings.credentialKeyringMissing")}
           </div>
         ) : null}
       </section>
