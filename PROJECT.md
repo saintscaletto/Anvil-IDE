@@ -1842,7 +1842,9 @@ it passed on **every** Ubuntu target with that target's own clangd: 10 on 20.04,
 names, the bare-name resolution and the trusted-directory rule. Both Astra
 userlands still reach `SMOKE_OK`; they ship no clangd, and an older one installed
 by hand is protected from an unsupported `--query-driver` by the capability
-probe.
+probe. The shipped Astra cores (spdlog compiled in, so they run anywhere) also
+pass the standard-library probe directly, and the shipped Ubuntu 26.04 core
+passes it against clangd 18 — the exact reporter configuration.
 
 ---
 
