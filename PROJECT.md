@@ -991,7 +991,12 @@ Exit criteria:
 - No new P0/P1 bug; tests, UI gates, E2E, and `.deb` verification pass on every
   supported Ubuntu release from 0.0.3.
 
-Status on 2026-12-07 (commit `9e5d3a0` and later): implemented and verified
+> **0.0.4-1 is withdrawn (BUG-016).** It shipped an AppArmor profile attached
+> to `/usr/bin/bwrap`, which displaced the distribution's profile and broke
+> every GTK application on the machine. The first usable package is
+> **0.0.4-2**; see §8 BUG-016 before installing anything from this branch.
+
+Status on 2026-12-07 (commit `5de059b` and later): implemented and verified
 locally, and the full matrix is green. `build-distro-matrix.sh` built all six
 targets; each Ubuntu release ran 101/101 tests in its own userland, `PASS` from
 `verify-deb.sh` and `smoke-deb.sh` (dependencies resolve, `dpkg -i`,

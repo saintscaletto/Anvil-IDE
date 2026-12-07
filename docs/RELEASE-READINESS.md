@@ -12,6 +12,18 @@ declared ready on the strength of a green script alone.
 Last reviewed: 2026-12-07 (0.0.3 released; 0.0.4 in development on
 `devel/0.0.4`).
 
+## 0a. 0.0.4-1 damaged the desktop; 0.0.4-2 fixes it
+
+**Do not install 0.0.4-1.** It shipped an AppArmor profile attached to
+`/usr/bin/bwrap`. AppArmor allows one profile per executable, so it displaced
+the distribution's own profile, broke sandboxed image loaders, and made every
+GTK application abort on its first themed icon (BUG-016).
+
+0.0.4-2 ships policy only for its own three binaries, refuses to build or verify
+a package that attaches to anything else, removes the old profile on upgrade,
+and reloads the distribution's profile. The shell also stopped resolving its
+window icon by name, which was the one themed-icon lookup Anvil controlled.
+
 ## 0. 0.0.4 in development — what this branch proves
 
 Nothing in §1 counts as 0.0.4 evidence until the matrix has run on the merged
@@ -27,6 +39,7 @@ commit. On `devel/0.0.4` the following was verified on the development machine
 | Matrix | all six targets built and gated with the rootfs driver: 101/101 and `smoke-deb.sh` PASS on all four Ubuntu releases; `SMOKE_OK` plus install/run/remove inside both Astra userlands |
 | Navigation | `scripts/test-nav-clangd.sh` PASS, sandboxed, against clangd 18: outline, references, rename to disk, stale-payload conflict, invalid name refused |
 | Network Git | `scripts/test-git-network.sh` PASS against a real HTTPS remote with Basic auth: push received, fetch, wrong token refused, retry, 56-file token scan clean, erase |
+| AppArmor | the package ships policy only for its own binaries; the profile parses with both target parsers (4.0 on 24.04, 5.0 on 26.04); install/`--self-test`/purge verified inside the 26.04 userland; `verify-deb.sh` and `smoke-deb.sh` assert no foreign attachment and no change to system profiles |
 | Not verified | a root install/remove cycle on a real desktop, an SSH push to a network remote, the CI matrix after the merge |
 
 The remaining 0.0.4 work before a release decision: the CI matrix on the merged
