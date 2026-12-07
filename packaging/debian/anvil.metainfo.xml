@@ -33,6 +33,11 @@
   </categories>
   <icon type="stock">anvil</icon>
   <releases>
+    <release version="0.0.4" date="2026-12-07" type="stable">
+      <description>
+        <p>A complete Git client with branch switching, hunk staging, a side-by-side diff editor, history, blame, stash, merge and conflict resolution, plus explicit network operations, and code navigation with an outline, Go to Symbol and rename.</p>
+      </description>
+    </release>
     <release version="0.0.3" date="2026-12-07" type="stable">
       <description>
         <p>One package per supported system: Ubuntu 20.04, 22.04, 24.04 and 26.04, plus Astra Linux 1.7 and 2.12.</p>

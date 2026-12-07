@@ -1,3 +1,18 @@
+anvil (0.0.4-1) unstable; urgency=medium
+
+  * Anvil IDE 0.0.4: work in the editor, not around it (IMP-011, IMP-014,
+    IMP-012). A complete Git client: branch switching and creation, hunk- and
+    line-level staging, a side-by-side diff editor, history and blame, stash,
+    merge and rebase with explicit confirmation and conflict resolution.
+  * Network Git: clone, fetch, pull, push and remote management, every action
+    explicit, foreground and confirmed with its remote and refspec.
+  * Credentials follow Git's configured helper; libsecret through D-Bus is
+    used when present and never falls back to plaintext.
+  * Code navigation: symbol outline, Go to Symbol in file and workspace,
+    rename with a preview, and project-wide references grouped by file.
+
+ -- Anvil IDE Authors <anvil@localhost>  Mon, 07 Dec 2026 20:44:54 +0300
+
 anvil (0.0.3-1) unstable; urgency=medium
 
   * Anvil IDE 0.0.3: one project, six systems (IMP-016): Ubuntu 20.04,
