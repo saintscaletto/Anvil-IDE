@@ -1927,6 +1927,38 @@ from the owner on the real desktop is the remaining evidence.
 
 ---
 
+### BUG-020 — rename accepted a name that is not an identifier
+
+- Status: FIXED (0.0.4)
+- Severity: P2 (the user gets an uncompilable tree instead of a refusal)
+- Area: core (LSP rename)
+- Found in: 0.0.4, by `scripts/test-nav-clangd.sh` running against clangd 11 on
+  Astra Linux 1.7
+- Environment: Astra Linux 1.7 ships clangd 11; newer versions were already
+  covered by clangd's own validation
+
+**Steps to reproduce**
+1. Put the caret on `Engine` in a C++ file.
+2. Rename to `1not-an-identifier`.
+
+**Actual**
+On clangd 18 the server refuses and nothing changes. On clangd 11 the rename is
+accepted and applied, leaving files that no longer compile.
+
+**Root cause**
+Identifier validation of the new name was delegated entirely to the language
+server. clangd gained that check in a later release; the version shipped on
+Astra 1.7 does not have it.
+
+**Resolution (0.0.4)**
+`Manager::rename` validates the target itself — an identifier starts with a
+letter, an underscore or a non-ASCII byte, and continues with those plus digits.
+The check runs for both `lsp/rename` and `lsp/renamePreview`, so the behaviour is
+identical on every supported system and the message says what is wrong instead
+of the tree silently breaking.
+
+---
+
 ## 9. Improvements
 
 <!-- BEGIN OWNER IMPROVEMENTS -->

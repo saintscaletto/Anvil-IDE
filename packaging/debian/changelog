@@ -1,3 +1,14 @@
+anvil (0.0.4-5) unstable; urgency=medium
+
+  * Validate the target of a rename in Anvil instead of delegating it to the
+    language server. clangd 11, which Astra Linux 1.7 ships, accepts a name
+    such as "1not-an-identifier" and applies the edit, leaving a tree that no
+    longer compiles; newer clangd versions refuse it. The check now runs for
+    lsp/rename and lsp/renamePreview on every system, so the two behave the
+    same and the error names the problem.
+
+ -- Anvil IDE Authors <anvil@localhost>  Tue, 08 Dec 2026 01:05:00 +0300
+
 anvil (0.0.4-4) unstable; urgency=medium
 
   * Stop confining the shell with AppArmor. The profile existed to grant

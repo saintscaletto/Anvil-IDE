@@ -880,7 +880,34 @@ Json Manager::signature_help(const ipc::validate::LspPosition& params, const Can
         token, kHoverTimeoutMs);
 }
 
+namespace {
+
+// clangd validates a rename target itself, but not every version does: clangd 11
+// (Astra Linux 1.7) accepts "1not-an-identifier" and applies the edit, which
+// leaves the file uncompilable. The check belongs to Anvil so the behaviour is
+// the same on every supported system, and so the user gets a clear message
+// instead of a broken tree.
+bool is_identifier_like(const std::string& name) {
+    if (name.empty() || name.size() > 512) return false;
+    const auto is_start = [](unsigned char c) {
+        return std::isalpha(c) != 0 || c == '_' || c >= 0x80;
+    };
+    const auto is_part = [](unsigned char c) {
+        return std::isalnum(c) != 0 || c == '_' || c >= 0x80;
+    };
+    if (!is_start(static_cast<unsigned char>(name.front()))) return false;
+    return std::all_of(name.begin() + 1, name.end(),
+                       [&](char c) { return is_part(static_cast<unsigned char>(c)); });
+}
+
+}  // namespace
+
 Json Manager::rename(const ipc::validate::LspRename& params, const CancelToken* token) {
+    if (!is_identifier_like(params.new_name)) {
+        throw ApiError(ErrorCode::InvalidParams,
+                       "A new name must be a valid identifier: letters, digits and "
+                       "underscore, not starting with a digit");
+    }
     const std::string family = language_family_for_path(params.path);
     if (family.empty()) throw ApiError(ErrorCode::Unsupported, "Unsupported document language");
     const auto state = ensure_started(family);

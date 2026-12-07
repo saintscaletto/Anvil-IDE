@@ -181,8 +181,9 @@ anvil_uses_time64_names() {
 #   3 — BUG-018: standard headers not resolving (query driver not passed).
 #   4 — BUG-019: the profile confined the shell too, and the shell quit before
 #       WebKit finished tearing down.
+#   5 — BUG-020: rename accepted a name that is not an identifier.
 anvil_package_revision() {
-    printf '4\n'
+    printf '5\n'
 }
 
 # Artifact file name for a package: anvil_<version>_<target>_<arch>.deb.
