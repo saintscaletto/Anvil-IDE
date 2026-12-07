@@ -311,6 +311,7 @@ including the definition of 1.0, is [`PROJECT.md`](PROJECT.md).
 ./scripts/test-clangd.sh           # real clangd: hover, definition, completion
 ./scripts/test-nav-clangd.sh       # real clangd: outline, references, rename
 ./scripts/test-git-network.sh      # HTTPS push via the keyring, no token leak
+                                   #   (--isolated starts its own keyring)
 ./scripts/build.sh release         # release binaries + UI bundle
 ./scripts/build-deb.sh             # this release's .deb, SBOM, signed APT repo
 ./scripts/smoke-deb.sh dist/ubuntu_20_04/anvil_0.0.4-1_ubuntu_20_04_amd64.deb

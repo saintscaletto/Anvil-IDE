@@ -38,7 +38,14 @@ int main(int argc, char** argv) {
 
     if (operation == "get") {
         const auto stored = anvil::secrets::lookup(protocol, host);
-        if (!stored.has_value()) return 1;
+        if (!stored.has_value()) {
+            // The reason goes to stderr, which Git forwards to the user; it is
+            // the difference between "no credential" and "your keyring is
+            // locked", and it never contains the secret itself.
+            const std::string& reason = anvil::secrets::last_error();
+            if (!reason.empty()) std::cerr << "anvil-git-credential: " << reason << "\n";
+            return 1;
+        }
         std::cout << "username=" << stored->username << "\n";
         std::cout << "password=" << stored->password << "\n";
         std::cout.flush();
@@ -49,7 +56,10 @@ int main(int argc, char** argv) {
         credential.username = fields.count("username") != 0 ? fields["username"] : "";
         credential.password = fields.count("password") != 0 ? fields["password"] : "";
         if (credential.password.empty()) return 1;
-        return anvil::secrets::store(protocol, host, credential) ? 0 : 1;
+        if (anvil::secrets::store(protocol, host, credential)) return 0;
+        const std::string& reason = anvil::secrets::last_error();
+        if (!reason.empty()) std::cerr << "anvil-git-credential: " << reason << "\n";
+        return 1;
     }
     if (operation == "erase") {
         return anvil::secrets::erase(protocol, host) ? 0 : 1;

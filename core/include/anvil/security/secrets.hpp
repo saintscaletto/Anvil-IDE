@@ -42,4 +42,9 @@ bool erase(const std::string& protocol, const std::string& host);
 // token before it is released.
 void wipe(std::string& value);
 
+// The last failure reason from store/erase/lookup on this thread, with the
+// GError text when the keyring gave one. Never contains a secret: libsecret
+// reports what went wrong with the collection, not what was in it.
+[[nodiscard]] const std::string& last_error();
+
 }  // namespace anvil::secrets

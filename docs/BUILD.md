@@ -256,8 +256,14 @@ CI runs this in the same `lsp-clangd` job as `test-clangd.sh`.
 ## Network Git and credentials
 
 ```bash
-./scripts/test-git-network.sh
+./scripts/test-git-network.sh --isolated   # private bus + fresh keyring
+./scripts/test-git-network.sh              # use the desktop session as-is
 ```
+
+`--isolated` starts a private session bus and an unlocked `gnome-keyring`
+inside it, which is what CI does. Use it when the desktop keyring has locked
+itself ("Cannot create an item in a locked collection"); that is normal in a
+long-lived session and says nothing about the product.
 
 This is the IMP-014 gate and it uses no fakes:
 
@@ -281,8 +287,13 @@ test repository, as an existing checkout already has it.
 
 The script needs a session bus with a Secret Service. It exits 2 with an
 explanation when there is none, because the gate cannot be honestly skipped.
-CI runs it inside `dbus-run-session` with `gnome-keyring-daemon --unlock`, the
-same way it was verified locally.
+CI runs it inside `dbus-run-session` with `gnome-keyring-daemon --unlock` — the
+same thing `--isolated` does — and that path was verified locally too.
+
+A failed keyring write is reported with libsecret's own reason
+(`anvil-git-credential: Cannot create an item in a locked collection`) rather
+than a bare exit code, so a locked keyring is distinguishable from a product
+defect.
 
 `ANVIL_TEST_BUILD_DIR` selects the debug build tree (default `build/tests`).
 

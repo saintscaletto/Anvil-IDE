@@ -83,6 +83,12 @@ Library& library() {
     return lib;
 }
 
+thread_local std::string g_last_error;
+
+void set_last_error(const std::string& message) {
+    g_last_error = message;
+}
+
 void release_error(GErrorLayout* error) {
     if (error != nullptr && library().error_free != nullptr) {
         library().error_free(error);
@@ -90,6 +96,8 @@ void release_error(GErrorLayout* error) {
 }
 
 }  // namespace
+
+const std::string& last_error() { return g_last_error; }
 
 bool available() {
     static const bool ready = library().ready;
@@ -121,6 +129,9 @@ std::optional<Credential> lookup(const std::string& protocol, const std::string&
     GErrorLayout* error = nullptr;
     char* raw = library().lookup(&g_schema, nullptr, &error, "protocol", protocol.c_str(),
                                  "server", host.c_str(), static_cast<const char*>(nullptr));
+    if (error != nullptr) {
+        set_last_error(error->message != nullptr ? error->message : "keyring lookup failed");
+    }
     release_error(error);
     if (raw == nullptr) return std::nullopt;
     std::string payload(raw);
@@ -151,10 +162,20 @@ bool store(const std::string& protocol, const std::string& host,
                                    protocol.c_str(), "server", host.c_str(),
                                    static_cast<const char*>(nullptr));
     const bool stored = ok != 0 && error == nullptr;
+    // The GError text names the D-Bus failure ("collection is locked", "no
+    // such object") and never contains the payload, so it is safe to log and
+    // is what turns an opaque "keyring refused" into something diagnosable.
+    const std::string failure =
+        error != nullptr && error->message != nullptr ? error->message : "";
+    if (!stored && failure.empty()) set_last_error("the keyring did not confirm the write");
+    if (!stored && !failure.empty()) set_last_error(failure);
     release_error(error);
     wipe(payload);
     logging::security_event("secrets.store",
-                            Json{{"host", host}, {"protocol", protocol}, {"ok", stored}});
+                            Json{{"host", host},
+                                 {"protocol", protocol},
+                                 {"ok", stored},
+                                 {"error", failure}});
     return stored;
 }
 
@@ -164,9 +185,15 @@ bool erase(const std::string& protocol, const std::string& host) {
     const int ok = library().clear(&g_schema, nullptr, &error, "protocol", protocol.c_str(),
                                    "server", host.c_str(), static_cast<const char*>(nullptr));
     const bool cleared = ok != 0 && error == nullptr;
+    const std::string failure =
+        error != nullptr && error->message != nullptr ? error->message : "";
+    if (!cleared) set_last_error(failure.empty() ? "the keyring did not confirm" : failure);
     release_error(error);
     logging::security_event("secrets.erase",
-                            Json{{"host", host}, {"protocol", protocol}, {"ok", cleared}});
+                            Json{{"host", host},
+                                 {"protocol", protocol},
+                                 {"ok", cleared},
+                                 {"error", failure}});
     return cleared;
 }
 
