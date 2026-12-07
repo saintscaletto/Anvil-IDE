@@ -183,7 +183,9 @@ anvil_apt_sources() {
         astra_1_7)
             # Astra 1.7 (Smolensk) ships three repositories: base, main and
             # extended. All three are needed for a dev toolchain.
-            local base='https://dl.astralinux.ru/astra/frozen/1.7_x86-64/1.7.2'
+            # ANVIL_ASTRA_17_BASE lets the caller point at a different point
+            # release when the default snapshot is unreachable.
+            local base="${ANVIL_ASTRA_17_BASE:-https://dl.astralinux.ru/astra/frozen/1.7_x86-64/1.7.2}"
             local suite='1.7_x86-64'
             printf 'deb [trusted=yes] %s/repository-base %s main\n' "$base" "$suite"
             printf 'deb [trusted=yes] %s/repository-main %s main non-free contrib\n' "$base" "$suite"
@@ -194,6 +196,15 @@ anvil_apt_sources() {
             ;;
         *) return 1 ;;
     esac
+}
+
+# Point releases of Astra 1.7, newest first, for callers that need a fallback
+# when one snapshot is unreachable from the network they run on.
+anvil_astra_17_bases() {
+    printf '%s\n' \
+        'https://dl.astralinux.ru/astra/frozen/1.7_x86-64/1.7.2' \
+        'https://dl.astralinux.ru/astra/frozen/1.7_x86-64/1.7.1' \
+        'https://dl.astralinux.ru/astra/frozen/1.7_x86-64/1.7.0'
 }
 
 # Kept for callers that only need a primary URL and suite.

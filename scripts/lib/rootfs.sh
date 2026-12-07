@@ -141,18 +141,25 @@ _rootfs_index_usable() {
 # occasionally slow enough to time out from a CI runner; a single timeout must
 # not fail a release build.
 _rootfs_update_with_retries() {
-    local work="$1" attempts="${ANVIL_APT_RETRIES:-4}" attempt=1
+    local work="$1" attempts="${ANVIL_APT_RETRIES:-6}" attempt=1
+    local log="$work/apt-update.log"
     while [ "$attempt" -le "$attempts" ]; do
-        _rootfs_apt "$work" update -qq >/dev/null 2>&1 || true
+        _rootfs_apt "$work" update >"$log" 2>&1 || true
         if _rootfs_index_usable "$work"; then
             [ "$attempt" -gt 1 ] && echo "apt: index usable after attempt $attempt" >&2
             return 0
         fi
-        echo "apt: index incomplete (attempt $attempt/$attempts); retrying" >&2
+        # Show why, not just that it failed: a wrong URL, a timeout and a
+        # signature problem need different fixes.
+        echo "apt: index incomplete (attempt $attempt/$attempts); apt said:" >&2
+        grep -E '^(W|E):' "$log" | tail -n 4 | sed 's/^/       /' >&2 || true
         attempt=$((attempt + 1))
-        [ "$attempt" -le "$attempts" ] && sleep $((attempt * 3))
+        [ "$attempt" -le "$attempts" ] && sleep $((attempt * 5))
     done
-    echo "error: package indexes could not be downloaded after $attempts attempts" >&2
+    {
+        echo "error: package indexes could not be downloaded after $attempts attempts" >&2
+        grep -E '^(W|E):' "$log" | tail -n 12 | sed 's/^/  /' >&2 || true
+    }
     return 1
 }
 
@@ -163,8 +170,9 @@ _rootfs_download_with_retries() {
     local work="$1"
     shift
     local attempts="${ANVIL_APT_RETRIES:-4}" attempt=1 package
+    local log="$work/apt-download.log"
     while [ "$attempt" -le "$attempts" ]; do
-        if _rootfs_apt "$work" -y --download-only install "$@" >/dev/null 2>&1; then
+        if _rootfs_apt "$work" -y --download-only install "$@" >"$log" 2>&1; then
             local missing=""
             for package in "$@"; do
                 if ! apt-cache -c "$work/apt.conf" show "$package" 2>/dev/null |
@@ -175,7 +183,8 @@ _rootfs_download_with_retries() {
             [ -z "$missing" ] && return 0
             echo "apt: no candidate for:$missing (attempt $attempt/$attempts)" >&2
         else
-            echo "apt: download failed (attempt $attempt/$attempts)" >&2
+            echo "apt: download failed (attempt $attempt/$attempts); apt said:" >&2
+            grep -E '^(W|E):' "$log" | tail -n 4 | sed 's/^/       /' >&2 || true
         fi
         attempt=$((attempt + 1))
         [ "$attempt" -le "$attempts" ] && sleep $((attempt * 3))
@@ -242,9 +251,38 @@ APT::Get::List-Cleanup "0";
 APT::Architecture "amd64";
 APT::Architectures { "amd64"; };
 Acquire::Languages "none";
+// A CI runner can reach a mirror slowly or not at all. Without explicit
+// timeouts apt waits its default 120 s per connection and the outer retry loop
+// burns its attempts on one stalled socket.
+Acquire::http::Timeout "20";
+Acquire::https::Timeout "20";
+Acquire::ftp::Timeout "20";
+Acquire::Retries "2";
 EOF
 
-    _rootfs_update_with_retries "$work"
+    # Astra 1.7 is served from several dated snapshots under the same release.
+    # A CI runner can fail to reach one snapshot while the others answer, and
+    # they are interchangeable for building a package against 1.7. Retry with the
+    # next snapshot before giving up.
+    if ! _rootfs_update_with_retries "$work" && [ "$suite" = astra_1_7 ]; then
+        while IFS= read -r base; do
+            [ "$base" = "${ANVIL_ASTRA_17_BASE:-https://dl.astralinux.ru/astra/frozen/1.7_x86-64/1.7.2}" ] && continue
+            echo "rootfs: retrying Astra 1.7 indexes from $base" >&2
+            # Stale partial lists from the previous snapshot must not be mixed
+            # with the new ones.
+            rm -f "$work"/lists/*Packages "$work"/lists/*Release "$work"/lists/*InRelease 2>/dev/null || true
+            ANVIL_ASTRA_17_BASE="$base" anvil_rootfs_write_sources "$work" "$suite"
+            if _rootfs_update_with_retries "$work"; then
+                ANVIL_ASTRA_17_BASE="$base"
+                export ANVIL_ASTRA_17_BASE
+                break
+            fi
+        done < <(anvil_astra_17_bases)
+    fi
+    _rootfs_index_usable "$work" || {
+        echo "error: no usable package index for $suite" >&2
+        return 1
+    }
     # shellcheck disable=SC2046
     _rootfs_download_with_retries "$work" $(anvil_rootfs_packages "$suite")
     : > "$root/var/lib/dpkg/status"
