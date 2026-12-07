@@ -51,7 +51,12 @@ function allowed(value) {
   if (!trimmed) return true;
   if (allowedText.has(trimmed)) return true;
   // Keyboard shortcuts and version chips are intentionally not translated.
-  if (/^(Ctrl|Shift|Alt|Meta|F\d+)(\+(Ctrl|Shift|Alt|Meta|Key[A-Z]|F\d+|[A-Z0-9]))*$/.test(trimmed)) {
+  // A shortcut may be a chord of two shortcuts (VS Code style, "Ctrl+K Ctrl+O"),
+  // so the pattern is applied per space-separated part.
+  const chordParts = trimmed.split(/\s+/);
+  const isShortcut = (value) =>
+    /^(Ctrl|Shift|Alt|Meta|F\d+)(\+(Ctrl|Shift|Alt|Meta|Key[A-Z]|F\d+|[A-Z0-9]))*$/.test(value);
+  if (chordParts.length > 0 && chordParts.every(isShortcut)) {
     return true;
   }
   if (/^v?\d+(\.\d+)*$/.test(trimmed)) return true;

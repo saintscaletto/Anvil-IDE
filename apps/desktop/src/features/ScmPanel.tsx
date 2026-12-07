@@ -146,7 +146,6 @@ const SECTIONS: Array<{ id: ScmSection; labelKey: MessageKey }> = [
 export function ScmPanel() {
   const { t } = useI18n();
   const root = useWorkspaceStore((state) => state.root);
-  const activePath = useEditorStore((state) => state.activePath);
   const status = useGitStore((state) => state.status);
   const loading = useGitStore((state) => state.loading);
   const diff = useGitStore((state) => state.diff);
@@ -1014,7 +1013,6 @@ export function ScmPanel() {
               <button
                 type="button"
                 className="secondary-button"
-                disabled={!activePath}
                 onClick={() => void loadBlame(diff.path)}
               >
                 {t("scm.showBlame")}

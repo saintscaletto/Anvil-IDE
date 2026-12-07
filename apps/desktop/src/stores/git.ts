@@ -257,10 +257,13 @@ export const useGitStore = create<GitState>((set, get) => ({
         api.gitFileContent(path, "head"),
         api.gitFileContent(path, "index"),
       ]);
-      // Unstaged: HEAD -> working copy. Staged: index -> working copy, so the
-      // right pane is always what the file will contain after a commit.
-      const left = staged ? index.text : head.text;
-      const right = await readWorktree(path);
+      // The panes must show the same pair of texts the diff and its hunk ids
+      // were computed from, or a hunk button would stage lines that are not
+      // the ones on screen:
+      //   unstaged: index -> working copy  (git diff)
+      //   staged:   HEAD -> index          (git diff --cached)
+      const left = staged ? head.text : index.text;
+      const right = staged ? index.text : await readWorktree(path);
       set({ diff: { path, staged, diff, left, right, binary: diff.binary } });
     } catch (error) {
       toastError(error);
