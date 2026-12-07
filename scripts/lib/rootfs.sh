@@ -254,30 +254,50 @@ Acquire::Languages "none";
 // A CI runner can reach a mirror slowly or not at all. Without explicit
 // timeouts apt waits its default 120 s per connection and the outer retry loop
 // burns its attempts on one stalled socket.
-Acquire::http::Timeout "20";
-Acquire::https::Timeout "20";
-Acquire::ftp::Timeout "20";
-Acquire::Retries "2";
+// A large index (Astra 2.12 main is ~4 MB compressed) needs more than a few
+// seconds on a slow runner; this is an inactivity timeout, not a total budget.
+Acquire::http::Timeout "120";
+Acquire::https::Timeout "120";
+Acquire::ftp::Timeout "120";
+Acquire::Retries "3";
 EOF
 
     # Astra 1.7 is served from several dated snapshots under the same release.
     # A CI runner can fail to reach one snapshot while the others answer, and
     # they are interchangeable for building a package against 1.7. Retry with the
     # next snapshot before giving up.
-    if ! _rootfs_update_with_retries "$work" && [ "$suite" = astra_1_7 ]; then
-        while IFS= read -r base; do
-            [ "$base" = "${ANVIL_ASTRA_17_BASE:-https://dl.astralinux.ru/astra/frozen/1.7_x86-64/1.7.2}" ] && continue
-            echo "rootfs: retrying Astra 1.7 indexes from $base" >&2
+    if ! _rootfs_index_usable "$work" && anvil_is_astra "$suite"; then
+        # Each Astra release is served from several interchangeable snapshots.
+        # A CI runner can fail to reach one while the others answer.
+        local -a bases=()
+        local primary=""
+        case "$suite" in
+            astra_1_7)
+                mapfile -t bases < <(anvil_astra_17_bases)
+                primary="${ANVIL_ASTRA_17_BASE:-${bases[0]}}"
+                ;;
+            astra_2_12)
+                mapfile -t bases < <(anvil_astra_212_bases)
+                primary="${ANVIL_ASTRA_212_BASE:-${bases[0]}}"
+                ;;
+        esac
+        local base
+        for base in "${bases[@]}"; do
+            [ "$base" = "$primary" ] && continue
+            echo "rootfs: retrying $(anvil_release_label "$suite") indexes from $base" >&2
             # Stale partial lists from the previous snapshot must not be mixed
             # with the new ones.
             rm -f "$work"/lists/*Packages "$work"/lists/*Release "$work"/lists/*InRelease 2>/dev/null || true
-            ANVIL_ASTRA_17_BASE="$base" anvil_rootfs_write_sources "$work" "$suite"
+            case "$suite" in
+                astra_1_7)  export ANVIL_ASTRA_17_BASE="$base" ;;
+                astra_2_12) export ANVIL_ASTRA_212_BASE="$base" ;;
+            esac
+            anvil_rootfs_write_sources "$work" "$suite"
             if _rootfs_update_with_retries "$work"; then
-                ANVIL_ASTRA_17_BASE="$base"
-                export ANVIL_ASTRA_17_BASE
+                echo "rootfs: using snapshot $base" >&2
                 break
             fi
-        done < <(anvil_astra_17_bases)
+        done
     fi
     _rootfs_index_usable "$work" || {
         echo "error: no usable package index for $suite" >&2

@@ -192,7 +192,10 @@ anvil_apt_sources() {
             printf 'deb [trusted=yes] %s/repository-extended %s main\n' "$base" "$suite"
             ;;
         astra_2_12)
-            printf 'deb [trusted=yes] https://dl.astralinux.ru/astra/stable/2.12_x86-64/repository orel main contrib non-free\n'
+            # ANVIL_ASTRA_212_BASE allows a different snapshot when the default
+            # mirror is unreachable from the network the build runs on.
+            local base="${ANVIL_ASTRA_212_BASE:-https://dl.astralinux.ru/astra/stable/2.12_x86-64/repository}"
+            printf 'deb [trusted=yes] %s orel main contrib non-free\n' "$base"
             ;;
         *) return 1 ;;
     esac
@@ -200,6 +203,14 @@ anvil_apt_sources() {
 
 # Point releases of Astra 1.7, newest first, for callers that need a fallback
 # when one snapshot is unreachable from the network they run on.
+anvil_astra_212_bases() {
+    printf '%s\n' \
+        'https://dl.astralinux.ru/astra/stable/2.12_x86-64/repository' \
+        'https://dl.astralinux.ru/astra/frozen/2.12_x86-64/2.12.46/repository' \
+        'https://dl.astralinux.ru/astra/frozen/2.12_x86-64/2.12.45/repository' \
+        'https://dl.astralinux.ru/astra/frozen/2.12_x86-64/2.12.44/repository'
+}
+
 anvil_astra_17_bases() {
     printf '%s\n' \
         'https://dl.astralinux.ru/astra/frozen/1.7_x86-64/1.7.2' \
