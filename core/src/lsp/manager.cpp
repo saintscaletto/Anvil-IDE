@@ -357,7 +357,15 @@ std::shared_ptr<Manager::State> Manager::ensure_started(const std::string& famil
             }
         }
         if (!drivers.empty()) {
-            arguments.push_back("--query-driver=" + strings::join(drivers, ","));
+            // Supported since clangd 9, but Astra ships no clangd and an older
+            // one installed by hand must not be handed a flag it would reject
+            // and exit on. The probe already exists for exactly this reason.
+            if (accepts("--query-driver")) {
+                arguments.push_back("--query-driver=" + strings::join(drivers, ","));
+            } else {
+                logging::warn(program + " does not support --query-driver; system "
+                              "include paths are left to the server's own detection");
+            }
         }
         if (!settings_.enable_project_config() && accepts("--enable-config")) {
             arguments.push_back("--enable-config=false");
@@ -379,7 +387,8 @@ std::shared_ptr<Manager::State> Manager::ensure_started(const std::string& famil
                       std::to_string(resolution.configured_include_roots.size()) +
                       " configured roots, " +
                       std::to_string(resolution.pending_include_roots.size()) +
-                      " pending roots)");
+                      " pending roots, " +
+                      std::to_string(drivers.size()) + " query driver(s))");
 
         security::SandboxSpec sandbox;
         sandbox.workspace = root;

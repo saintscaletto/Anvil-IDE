@@ -26,6 +26,13 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 
 CORE="${ANVIL_LSP_CORE:-$ROOT/build/tests/core/anvil-core}"
 CLANGD="${ANVIL_LSP_CLANGD:-clangd}"
+# Ubuntu ships the binary as clangd-18 and only creates `clangd` through the
+# alternatives system. Prefer the versioned name rather than failing a local
+# run on a machine where the alternatives link was never made.
+if [ "$CLANGD" = clangd ] && ! command -v clangd >/dev/null 2>&1 &&
+   command -v clangd-18 >/dev/null 2>&1; then
+    CLANGD=clangd-18
+fi
 
 fail() { printf '  [FAIL] %s\n' "$1" >&2; exit 1; }
 
@@ -62,12 +69,26 @@ FIXTURE="$WORK/sample_cpp"
 mkdir -p "$FIXTURE"
 cp -a "$SRC_FIXTURE/src" "$SRC_FIXTURE/include" "$SRC_FIXTURE/CMakeLists.txt" "$FIXTURE/"
 mkdir -p "$FIXTURE/build"
+# A file whose only dependency is the C++ standard library. Hovering
+# std::vector inside it is a positive check that libstdc++ was found: when
+# clangd has no system include paths the hover is empty and the parser reports
+# "'string' file not found" (BUG-018). Plain "no diagnostics" is not enough,
+# because clangd 10 publishes none for a clean file.
+cat > "$FIXTURE/src/stdprobe.cpp" <<'PROBE'
+#include <string>
+#include <vector>
+
+std::string media_probe() {
+    std::vector<std::string> items;
+    return items.empty() ? std::string() : items.front();
+}
+PROBE
 python3 - "$FIXTURE" <<'PY'
 import json, os, sys
 project = sys.argv[1]
 build = os.path.join(project, "build")
 entries = []
-for name in ("src/main.cpp", "src/engine.cpp"):
+for name in ("src/main.cpp", "src/engine.cpp", "src/stdprobe.cpp"):
     source = os.path.join(project, name)
     entries.append({
         "directory": build,

@@ -288,6 +288,29 @@ every target on every push.
 Later: build/run/debug, integrated terminal, plugin SDK. The living plan,
 including the definition of 1.0, is [`PROJECT.md`](PROJECT.md).
 
+## Troubleshooting
+
+**`<string>` / `std::` shown as errors on every file.** The editor is telling
+you clangd has no C++ standard-library paths. Anvil passes `--query-driver` from
+`compile_commands.json` automatically, so this normally means the project has no
+compile database (`-DCMAKE_EXPORT_COMPILE_COMMANDS=ON`) or the compiler it names
+lives outside the system directories. Point the setting at your compiler
+(`/usr/bin/c++`) and reload:
+
+```json
+{ "lsp.queryDriver": "/usr/bin/c++" }
+```
+
+This is the one case where a clangd older than your GCC cannot find the
+toolchain by itself (clangd 18 with GCC 15, for example).
+
+**The window aborts on startup with a GTK `image-missing` assertion.** That was
+0.0.4-1, which shipped an AppArmor profile for `/usr/bin/bwrap` and broke
+sandboxed image loaders system-wide. Upgrade to 0.0.4-3; if a machine is stuck,
+`sudo apparmor_parser -R /etc/apparmor.d/anvil-bwrap` and
+`sudo rm -f /etc/apparmor.d/anvil-bwrap` restores it without reinstalling
+GNOME.
+
 ## Known limitations
 
 - Startup is above the 500 ms goal; memory is already below the 300 MiB target.

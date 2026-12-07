@@ -232,9 +232,45 @@ def main():
         )
         ok("lsp/didOpen: document synchronised")
 
-        # Wait for clangd to publish anything at all; the first answer also
-        # warms its index.
-        core.wait_notification("lsp:diagnostics", timeout=min(TIMEOUT, 30))
+        # The standard-library probe is opened too; its hover is the positive
+        # proof that libstdc++ resolved (see the check below).
+        probe_path = "src/stdprobe.cpp"
+        with open(os.path.join(FIXTURE, probe_path), encoding="utf-8") as handle:
+            probe_text = handle.read()
+        core.call(
+            "lsp/didOpen",
+            {"path": probe_path, "languageId": "cpp", "text": probe_text, "version": 1},
+        )
+
+        # Collect diagnostics until a non-empty set arrives or the budget runs
+        # out, and fail on any unresolved header.
+        #
+        # "No diagnostics" is a valid outcome, not a failure: clangd publishes
+        # an empty set on didOpen and some versions publish nothing at all for
+        # a clean file (clangd 10 on Ubuntu 20.04 does exactly that). The
+        # positive proof that clangd parsed the project is the hover,
+        # definition and completion checks below; this one exists to catch the
+        # opposite failure, where <string> does not resolve and the editor shows
+        # "file not found" on every standard header (BUG-018).
+        collected = []
+        deadline = time.time() + min(TIMEOUT, 30)
+        while time.time() < deadline:
+            message = core.wait_notification(
+                "lsp:diagnostics", timeout=max(1.0, deadline - time.time())
+            )
+            if message is None:
+                break
+            payload = message.get("params", {})
+            items = payload.get("diagnostics", [])
+            collected.extend(items)
+            if items:
+                break
+
+        missing = [
+            item.get("message", "")
+            for item in collected
+            if "file not found" in item.get("message", "")
+        ]
 
         # clangd answers empty while it indexes, so ask repeatedly instead of
         # asserting on the first reply. This mirrors what the editor does.
@@ -247,6 +283,25 @@ def main():
                     return last
                 time.sleep(1.0)
             return last
+
+        # Positive proof that the C++ standard library resolved: hover over
+        # `std::vector` in the probe file. With no system include paths clangd
+        # returns null here, whatever its version decides to publish as
+        # diagnostics. This is the check that makes BUG-018 catchable on every
+        # supported release, not only where diagnostics happen to be emitted.
+        hover_probe = poll(
+            "std hover",
+            ("lsp/hover", {"path": probe_path, "line": 4, "character": 12}),
+            lambda result: bool(result) and "vector" in json.dumps(result).lower(),
+        )
+        if not hover_probe or "vector" not in json.dumps(hover_probe).lower():
+            fail(f"std::vector did not resolve: {json.dumps(hover_probe)[:200]}")
+        elif missing:
+            fail(f"a header did not resolve: {missing[0][:160]}")
+        elif not collected:
+            ok("clangd reported no diagnostics; std::vector resolves")
+        else:
+            ok("no unresolved headers; std::vector resolves")
 
         # `engine.greet()` on line 8 (1-based) -> index 7, `greet` at column 24.
         def hover_has_content(result):

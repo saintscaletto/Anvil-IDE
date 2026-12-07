@@ -176,11 +176,11 @@ anvil_uses_time64_names() {
 # anvil_package_filename).
 #
 # The revision is part of the Debian version, not the artifact name, and it is
-# what makes `apt install ./anvil_....deb` an upgrade rather than a no-op. 2 is
-# the 0.0.4-1 defect above: a user who installed 0.0.4-1 must be able to
-# upgrade to the fix.
+# what makes `apt install ./anvil_....deb` an upgrade rather than a no-op.
+#   2 — BUG-016: the AppArmor profile that displaced the system bwrap profile.
+#   3 — BUG-018: standard headers not resolving (query driver not passed).
 anvil_package_revision() {
-    printf '2\n'
+    printf '3\n'
 }
 
 # Artifact file name for a package: anvil_<version>_<target>_<arch>.deb.

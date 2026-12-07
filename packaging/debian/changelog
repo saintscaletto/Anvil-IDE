@@ -1,3 +1,21 @@
+anvil (0.0.4-3) unstable; urgency=medium
+
+  * Fix standard headers not resolving in the editor: clangd was never given
+    --query-driver, because the driver taken from compile_commands.json was
+    canonicalised to its triplet name (x86_64-linux-gnu-g++-15) and then
+    rejected by the compiler-name check, and because clangd matches the
+    pattern against the PATH-resolved path rather than the canonical target.
+    On a clangd older than the installed GCC (clangd 18 with GCC 15 on Ubuntu
+    26.04) that surfaced as "file not found" for <string>, <chrono>, <cstdlib>
+    and an error on every std:: type.
+  * The driver named by project data is now resolved through the core's fixed
+    PATH, checked against a system-directory allow-list and passed in the form
+    clangd matches. A compiler elsewhere is still usable via lsp.queryDriver.
+  * The clangd end-to-end gate now asserts that a standard header resolves, so
+    this class of failure cannot pass silently again.
+
+ -- Anvil IDE Authors <anvil@localhost>  Tue, 08 Dec 2026 02:20:00 +0300
+
 anvil (0.0.4-2) unstable; urgency=high
 
   * CRITICAL: 0.0.4-1 installed /etc/apparmor.d/anvil-bwrap, a second AppArmor

@@ -268,6 +268,61 @@ TEST(Environment, ValidatesPathsAndDrivers) {
     EXPECT_TRUE(env::is_valid_query_driver("/usr/bin/c++", &reason));
     EXPECT_FALSE(env::is_valid_query_driver("/usr/bin/notacompiler", &reason));
     EXPECT_FALSE(env::is_valid_query_driver("/etc/passwd", &reason));
+
+    // Debian and Ubuntu name the real compiler with a target triplet, and
+    // `/usr/bin/c++` canonicalises to exactly that. Rejecting the triplet form
+    // meant no --query-driver reached clangd, and a clangd older than the
+    // installed GCC then found no C++ standard headers at all (BUG-018).
+    // These are name checks: `/usr/bin` exists on every supported system, the
+    // executables themselves need not.
+    for (const char* name : {"/usr/bin/x86_64-linux-gnu-g++-15",
+                             "/usr/bin/x86_64-linux-gnu-g++",
+                             "/usr/bin/x86_64-linux-gnu-gcc-13",
+                             "/usr/bin/aarch64-linux-gnu-g++",
+                             "/usr/bin/x86_64-w64-mingw32-g++",
+                             "/usr/bin/clang++-18"}) {
+        EXPECT_TRUE(env::is_valid_query_driver(name, &reason)) << name;
+    }
+    // The triplet allowance must not turn a path into a compiler name.
+    for (const char* name : {"/usr/bin/g++-extra", "/usr/bin/x86_64..linux-g++",
+                             "/usr/bin/gcc--15", "/usr/bin/g++_15"}) {
+        EXPECT_FALSE(env::is_valid_query_driver(name, &reason)) << name;
+    }
+}
+
+TEST(Environment, ExtractsOnlyTrustedQueryDrivers) {
+    // The compile database is project content: a driver taken from it is
+    // executed by clangd, so only system directories may contribute one.
+    // `/usr/bin/c++` exists on every supported system; on Debian-family
+    // systems resolving it yields a triplet-prefixed name, which is exactly
+    // the case that used to be dropped (BUG-018).
+    std::vector<env::CompileCommandEntry> entries;
+
+    env::CompileCommandEntry direct;
+    direct.directory = "/tmp";
+    direct.arguments = {"/usr/bin/c++", "-c", "a.cpp"};
+    entries.push_back(direct);
+
+    // The same compiler through a different path deduplicates to one entry.
+    env::CompileCommandEntry alias;
+    alias.directory = "/tmp";
+    alias.arguments = {"/usr/bin/c++", "-c", "b.cpp"};
+    entries.push_back(alias);
+
+    env::CompileCommandEntry from_project;
+    from_project.directory = "/tmp";
+    from_project.arguments = {"/tmp/build/g++", "-c", "c.cpp"};
+    entries.push_back(from_project);
+
+    env::CompileCommandEntry not_a_compiler;
+    not_a_compiler.directory = "/tmp";
+    not_a_compiler.arguments = {"/usr/bin/ld", "-c", "d.cpp"};
+    entries.push_back(not_a_compiler);
+
+    const auto drivers = env::extract_query_drivers(entries);
+    ASSERT_EQ(drivers.size(), 1U);
+    EXPECT_NE(drivers.front().find("/usr/bin/"), std::string::npos) << drivers.front();
+    EXPECT_EQ(drivers.front().find("/tmp/"), std::string::npos) << drivers.front();
 }
 
 }  // namespace

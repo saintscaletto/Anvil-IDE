@@ -24,6 +24,10 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 
 CORE="${ANVIL_NAV_CORE:-$ROOT/build/dev/core/anvil-core}"
 CLANGD="${ANVIL_NAV_CLANGD:-clangd}"
+if [ "$CLANGD" = clangd ] && ! command -v clangd >/dev/null 2>&1 &&
+   command -v clangd-18 >/dev/null 2>&1; then
+    CLANGD=clangd-18
+fi
 
 fail() { printf '  [FAIL] %s\n' "$1" >&2; exit 1; }
 

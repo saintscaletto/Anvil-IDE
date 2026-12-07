@@ -12,6 +12,7 @@
 #include <utility>
 
 #include "anvil/util/fs_util.hpp"
+#include "anvil/util/process.hpp"
 #include "anvil/util/log.hpp"
 #include "anvil/util/strings.hpp"
 
@@ -91,18 +92,62 @@ std::string lowercase(std::string_view value) {
     return result;
 }
 
+bool is_version_component(const std::string& value) {
+    if (value.empty()) return false;
+    return std::all_of(value.begin(), value.end(), [](unsigned char c) {
+        return std::isdigit(c) != 0 || c == '.';
+    });
+}
+
+// A compiler executable name: an optional target triplet, the compiler, and an
+// optional version.
+//
+//   g++   c++   clang++-18   gcc-10
+//   x86_64-linux-gnu-g++-15   aarch64-linux-gnu-gcc   x86_64-w64-mingw32-g++
+//
+// The triplet form is not a corner case: on Debian and Ubuntu `/usr/bin/c++`
+// is a symlink, and canonicalising it yields `x86_64-linux-gnu-g++-15`. The
+// old filter only accepted `base[-version]`, so it rejected the canonical path,
+// Anvil passed no --query-driver to clangd, and clangd then failed to discover
+// GCC's C++ headers. On a toolchain newer than the clangd release (GCC 15 with
+// clangd 18 on Ubuntu 26.04) that surfaced as `'string' file not found` for
+// every standard header (BUG-018).
 bool is_compiler_name(const std::string& name) {
-    // gcc, g++, cc, c++, clang, clang++ with an optional version suffix.
-    for (const char* base : {"gcc", "g++", "cc", "c++", "clang", "clang++"}) {
-        if (name == base) return true;
-        if (strings::starts_with(name, std::string(base) + "-")) {
-            const std::string suffix = name.substr(std::string(base).size() + 1);
-            if (!suffix.empty() &&
-                std::all_of(suffix.begin(), suffix.end(),
-                            [](unsigned char c) { return std::isdigit(c) || c == '.'; })) {
-                return true;
-            }
+    const std::vector<std::string> parts = strings::split(name, '-');
+    if (parts.empty()) return false;
+    std::size_t end = parts.size();
+    if (end > 1 && is_version_component(parts[end - 1])) --end;
+    if (end == 0) return false;
+    const std::string& base = parts[end - 1];
+    const bool known = base == "gcc" || base == "g++" || base == "cc" ||
+                       base == "c++" || base == "clang" || base == "clang++";
+    if (!known) return false;
+    // Everything before the compiler is the target triplet. Keeping it to
+    // letters, digits and underscores means a stray path separator, a space or
+    // a shell metacharacter cannot ride along in the name.
+    for (std::size_t index = 0; index + 1 < end; ++index) {
+        if (parts[index].empty()) return false;
+        for (const char character : parts[index]) {
+            const unsigned char code = static_cast<unsigned char>(character);
+            if (std::isalnum(code) == 0 && character != '_') return false;
         }
+    }
+    return true;
+}
+
+// Only these directories may contribute a driver automatically. The compiler
+// path comes from compile_commands.json, which is project content and therefore
+// untrusted; clangd executes whatever --query-driver names, so an auto-detected
+// driver has to be a system tool, not an arbitrary file the project points at.
+// A compiler somewhere else is still usable through the explicit
+// `lsp.queryDriver` setting, which is the user's own decision.
+bool is_trusted_driver_directory(const fs::path& directory) {
+    static const char* kTrusted[] = {"/bin", "/usr/bin", "/usr/local/bin", "/usr/lib"};
+    const std::string path = directory.string();
+    for (const char* prefix : kTrusted) {
+        const std::string prefix_path(prefix);
+        if (path == prefix_path) return true;
+        if (strings::starts_with(path, prefix_path + "/")) return true;
     }
     return false;
 }
@@ -421,12 +466,50 @@ std::vector<std::string> extract_query_drivers(
     std::set<std::string> seen;
     for (const auto& entry : entries) {
         if (entry.arguments.empty()) continue;
+        const std::string token = entry.arguments.front();
+        if (token.empty() || token.size() > 1024 || token.find('\0') != std::string::npos) {
+            continue;
+        }
+        const fs::path raw(token);
+
+        // `pattern` is what clangd will compare against: it resolves the driver
+        // named in the compile command through PATH but does not follow
+        // symlinks, so the pattern has to be that same textual path. Passing
+        // the canonicalised target instead (x86_64-linux-gnu-g++-15 for
+        // /usr/bin/c++) does not match and the driver is never queried, which
+        // is what made every standard header disappear (BUG-018).
+        fs::path pattern;
+        if (raw.is_absolute()) {
+            pattern = raw.lexically_normal();
+        } else if (!raw.has_parent_path()) {
+            // A compile database may name the compiler without a path ("c++",
+            // "cc"), as a hand-written database does. Resolve it through the
+            // core's fixed PATH. A relative path with a directory component is
+            // project-controlled and is never resolved this way.
+            const auto found = resolve_executable(token);
+            if (!found.has_value()) continue;
+            pattern = fs::path(*found).lexically_normal();
+        } else {
+            continue;
+        }
+
+        // Validation follows symlinks: what actually runs is the target, so the
+        // trust decision is made on that, not on the name the project chose.
         std::error_code ec;
-        const fs::path candidate = fs::weakly_canonical(entry.arguments.front(), ec);
-        if (ec || !fs::is_regular_file(candidate, ec)) continue;
-        if (!is_compiler_name(candidate.filename().string())) continue;
-        if (::access(candidate.c_str(), X_OK) != 0) continue;
-        append_unique(drivers, seen, candidate.string(), kMaxQueryDrivers);
+        const fs::path resolved = fs::weakly_canonical(pattern, ec);
+        if (ec || !fs::is_regular_file(resolved, ec)) continue;
+        if (!is_compiler_name(pattern.filename().string()) &&
+            !is_compiler_name(resolved.filename().string())) {
+            continue;
+        }
+        if (!is_trusted_driver_directory(resolved.parent_path())) {
+            logging::warn("query driver from the compile database is outside the "
+                          "system directories and was ignored: " +
+                          resolved.string());
+            continue;
+        }
+        if (::access(resolved.c_str(), X_OK) != 0) continue;
+        append_unique(drivers, seen, pattern.string(), kMaxQueryDrivers);
     }
     return drivers;
 }

@@ -221,6 +221,36 @@ asks the server (`clangd --help`) which optional flags it understands instead of
 assuming them (BUG-005: clangd 10 exited on `--enable-config`, which arrived in
 12).
 
+### System headers and the query driver
+
+clangd gets GCC's C++ headers by executing the compiler named in
+`compile_commands.json`, and only for drivers matching `--query-driver`. Anvil
+derives that flag from the database:
+
+- the compiler token is used as written; a bare `c++` or `cc` is resolved
+  through the core's fixed `PATH`, a relative path with a directory component
+  never is;
+- the pattern passed to clangd is the PATH-resolved path, because that is what
+  clangd matches (it does not follow the `/usr/bin/c++` symlink);
+- the driver is only accepted if, after following symlinks, it lives in `/bin`,
+  `/usr/bin`, `/usr/local/bin` or `/usr/lib`. The database is project content
+  and clangd executes what it names.
+
+A toolchain outside those directories — a cross compiler in `/opt`, say — is
+still usable through `lsp.queryDriver`, which is an explicit user decision and
+is validated the same way by name.
+
+If a clangd is older than the installed GCC (clangd 18 with GCC 15, for
+example), it cannot discover that toolchain on its own; the query driver is what
+bridges the gap.
+
+`scripts/test-clangd.sh` runs on every Ubuntu target in the matrix with that
+target's own clangd (10, 14, 18 and 21 are in the set) and asserts two things
+about system headers: no diagnostic may say `file not found`, and hovering
+`std::vector` in a standard-library-only probe file must return the type. The
+second check is the positive one — "clangd reported nothing" is not enough,
+because clangd 10 publishes no diagnostics at all for a clean file.
+
 `scripts/test-clangd.sh` is part of the release gate: the matrix runs it for
 every Ubuntu target, CI has a dedicated `lsp-clangd` job, and `PROJECT.md` §10.2
 lists it in the definition of done.

@@ -1771,6 +1771,81 @@ target.
 
 ---
 
+### BUG-018 — every standard header showed "file not found" in the editor
+
+- Status: FIXED (0.0.4-3)
+- Severity: P1. The IDE looked broken on a fresh install: `std::size_t`,
+  `std::chrono`, `std::string`, `<iostream>`, `<string>` were all errors, on
+  every file, while hover and go-to-definition kept working.
+- Area: core (compile-database handling, clangd arguments)
+- Found in: 0.0.4-2, by the owner on Ubuntu 26.04 while editing this repository
+- Environment: Ubuntu 26.04 (GCC 15, clangd 18). Every Debian/Ubuntu system
+  was affected in principle; the failure only becomes visible when the
+  installed GCC is newer than the clangd release.
+
+**Steps to reproduce**
+1. Open a CMake project with `compile_commands.json` and no `lsp.queryDriver`.
+2. Look at any file that includes `<string>` or uses `std::`.
+
+**Actual**
+`'string' file not found` on the include, `No type named 'size_t' in namespace
+'std'`, `No member named 'chrono' in namespace 'std'`, and the same for every
+other standard header. Project headers (`anvil/git.hpp`) resolved fine.
+
+**Root cause**
+clangd discovers GCC's C++ headers by executing the compiler named in the
+compile command, and it only does that for drivers matching `--query-driver`.
+Anvil intended to pass that flag automatically, extracting the compiler path
+from the compile database, and two defects stopped it:
+
+1. `/usr/bin/c++` is a symlink. Canonicalising it yields
+   `/usr/bin/x86_64-linux-gnu-g++-15`, and `is_compiler_name()` only accepted
+   `g++[-version]`, so the triplet-prefixed name was rejected and **no driver
+   was passed at all**. A compile database naming `c++` without a path was
+   dropped for a different reason: only absolute paths were considered.
+2. Even once a driver is passed, clangd compares `--query-driver` against the
+   driver **as clangd resolves it through PATH**, without following symlinks.
+   Passing the canonicalised target does not match, so the driver is never
+   queried.
+
+With no system include paths, clangd falls back to its built-in heuristics.
+clangd 18 predates GCC 15 and does not recognise its installation, so
+libstdc++ was never added to the search path.
+
+**Resolution (0.0.4-3)**
+- `is_compiler_name()` accepts an optional target triplet before the compiler
+  and version (`x86_64-linux-gnu-g++-15`, `aarch64-linux-gnu-gcc`,
+  `x86_64-w64-mingw32-g++`).
+- A bare compiler name in the database (`c++`, `cc`) is resolved through the
+  core's fixed PATH; a relative path with a directory component never is,
+  because that is project-controlled.
+- The pattern handed to clangd is the PATH-resolved textual path, which is what
+  clangd matches; validation (compiler-name check, executable bit) follows
+  symlinks to the real target.
+- Automatically extracted drivers must resolve into a system directory
+  (`/bin`, `/usr/bin`, `/usr/local/bin`, `/usr/lib`). The database is project
+  content and clangd executes what it names, so a project cannot point Anvil at
+  an arbitrary executable. A compiler elsewhere is still usable through the
+  explicit `lsp.queryDriver` setting.
+- The clangd end-to-end gate now asserts that a standard header resolves and
+  fails on any `file not found` diagnostic. It also collects diagnostics until
+  a non-empty set arrives, because clangd publishes an empty set on `didOpen`
+  and the old gate could assert on that.
+
+**Verification:** with the reporter's workspace (`~/ide_ws/Anvil-IDE`, 125
+merged compile-database entries) diagnostics for `core/src/git.cpp` drop from
+dozens of `std::` errors to one legitimate "included header is not used"
+warning. The clangd gate now proves the same thing positively — hover over
+`std::vector` in a standard-library-only probe file must return the type — and
+it passed on **every** Ubuntu target with that target's own clangd: 10 on 20.04,
+14 on 22.04, 18 on 24.04, 21 on 26.04. 102/102 unit tests, including the triplet
+names, the bare-name resolution and the trusted-directory rule. Both Astra
+userlands still reach `SMOKE_OK`; they ship no clangd, and an older one installed
+by hand is protected from an unsupported `--query-driver` by the capability
+probe.
+
+---
+
 ## 9. Improvements
 
 <!-- BEGIN OWNER IMPROVEMENTS -->
@@ -2718,8 +2793,10 @@ target cannot be built, that is a release blocker, not a footnote.
 - [ ] Tests pass (`./scripts/test.sh`), including new security-relevant tests.
 - [ ] C/C++ intelligence verified against **real clangd**
       (`./scripts/test-clangd.sh`): hover, go-to-definition into a project
-      header, completion. The fake-server unit test alone does not satisfy
-      this.
+      header, completion, **and a standard header that actually resolves** —
+      `'string' file not found` on every file is a release blocker, not a
+      cosmetic issue (BUG-018). The fake-server unit test alone does not
+      satisfy this.
 - [ ] Code navigation verified against **real clangd**
       (`./scripts/test-nav-clangd.sh`): document symbols, references across
       files, a rename preview that reaches disk, the stale-payload conflict,
