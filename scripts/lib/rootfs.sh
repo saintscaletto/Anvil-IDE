@@ -124,6 +124,66 @@ _rootfs_apt() {
     apt-get -c "$work/apt.conf" "$@"
 }
 
+# Is the index usable? apt-get update exits 0 even when some index files fail
+# to download ("Some index files failed to download. They have been ignored"),
+# and the following install then dies with "Unable to locate package" for every
+# name. Asking for a package that every supported system has is a direct test of
+# whether the lists are actually usable.
+_rootfs_index_usable() {
+    local work="$1"
+    # `apt-cache show` is locale-independent: `policy` translates its
+    # "Candidate:" label, which broke this check on a Russian host.
+    apt-cache -c "$work/apt.conf" show base-files 2>/dev/null |
+        grep -q '^Package: base-files'
+}
+
+# apt-get update with retries. Astra's mirror and archive.ubuntu.com are both
+# occasionally slow enough to time out from a CI runner; a single timeout must
+# not fail a release build.
+_rootfs_update_with_retries() {
+    local work="$1" attempts="${ANVIL_APT_RETRIES:-4}" attempt=1
+    while [ "$attempt" -le "$attempts" ]; do
+        _rootfs_apt "$work" update -qq >/dev/null 2>&1 || true
+        if _rootfs_index_usable "$work"; then
+            [ "$attempt" -gt 1 ] && echo "apt: index usable after attempt $attempt" >&2
+            return 0
+        fi
+        echo "apt: index incomplete (attempt $attempt/$attempts); retrying" >&2
+        attempt=$((attempt + 1))
+        [ "$attempt" -le "$attempts" ] && sleep $((attempt * 3))
+    done
+    echo "error: package indexes could not be downloaded after $attempts attempts" >&2
+    return 1
+}
+
+# Download the dependency closure with retries, then verify every requested
+# package has a candidate. A partial download would fail much later, inside
+# dpkg, with a confusing error.
+_rootfs_download_with_retries() {
+    local work="$1"
+    shift
+    local attempts="${ANVIL_APT_RETRIES:-4}" attempt=1 package
+    while [ "$attempt" -le "$attempts" ]; do
+        if _rootfs_apt "$work" -y --download-only install "$@" >/dev/null 2>&1; then
+            local missing=""
+            for package in "$@"; do
+                if ! apt-cache -c "$work/apt.conf" show "$package" 2>/dev/null |
+                    grep -q "^Package: "; then
+                    missing="$missing $package"
+                fi
+            done
+            [ -z "$missing" ] && return 0
+            echo "apt: no candidate for:$missing (attempt $attempt/$attempts)" >&2
+        else
+            echo "apt: download failed (attempt $attempt/$attempts)" >&2
+        fi
+        attempt=$((attempt + 1))
+        [ "$attempt" -le "$attempts" ] && sleep $((attempt * 3))
+    done
+    echo "error: could not download the package closure after $attempts attempts" >&2
+    return 1
+}
+
 # anvil_rootfs_prepare <suite> <rootfs-dir> <work-dir>
 anvil_rootfs_prepare() {
     local suite="$1" root="$2" work="$3"
@@ -184,9 +244,9 @@ APT::Architectures { "amd64"; };
 Acquire::Languages "none";
 EOF
 
-    _rootfs_apt "$work" update -qq
+    _rootfs_update_with_retries "$work"
     # shellcheck disable=SC2046
-    _rootfs_apt "$work" -y --download-only install $(anvil_rootfs_packages "$suite") >/dev/null
+    _rootfs_download_with_retries "$work" $(anvil_rootfs_packages "$suite")
     : > "$root/var/lib/dpkg/status"
     cp "$work"/archives/*.deb "$work/debs/"
 

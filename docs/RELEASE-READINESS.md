@@ -42,14 +42,20 @@ Run `47770002757` on `devel/0.0.3` succeeded on GitHub: `ui-gates`,
 `-astra_1_7`, `-astra_2_12`) and per-job logs were uploaded.
 
 Earlier failures and their fixes (kept for the record). The run before this one
-failed for four environment reasons, all now fixed in the workflow:
+failed for environment reasons, all now fixed in the workflow:
 
 | Failure | Cause | Fix |
 |---|---|---|
 | Ubuntu 22.04 / 24.04 / 26.04: exit 127 | `apt-ftparchive` missing (`apt-utils`) | added to the install list |
 | Ubuntu 20.04: 6 h, cancelled | `tzdata` prompting for input | `DEBIAN_FRONTEND=noninteractive`, `TZ=UTC` |
 | Astra: `bwrap: loopback: Failed RTM_NEWADDR` | `--unshare-all` creates a net namespace that GitHub runners forbid | `anvil_bwrap_namespaces` negotiates the namespaces |
+| Astra: `Unable to locate package …` for every name | `apt-get update` exits 0 even when an index download times out, then the install finds nothing | update and download retry until the index actually answers |
 | all Ubuntu jobs: no artifact | the matrix key was the codename, the scripts expect a target id | matrix key is `ubuntu_24_04` etc. |
+
+A later run failed once on an Astra mirror timeout; the rootfs driver now
+retries `apt-get update` until the index actually answers and verifies that every
+requested package has a candidate before extracting, instead of failing deep
+inside dpkg. The next run is the one that counts.
 
 **Action:** nothing open here. Read any future run with
 `./scripts/ci-status.sh --failed` (see 2.2).
