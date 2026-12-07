@@ -194,6 +194,9 @@ jobs:
         run: ./scripts/check-version.sh
 
       - name: Build, test, package, verify
+        # bash, not the default sh: `set -o pipefail` is a bash extension and
+        # the step needs it, because tee in a pipeline hides a failed build.
+        shell: bash
         env:
           ANVIL_TARGET: ${{ matrix.target }}
           ANVIL_SKIP_UI: '1'
@@ -218,6 +221,7 @@ jobs:
       # CI (it exited 0 without a DISPLAY), so the evidence could vanish without
       # anyone noticing. The script now starts its own Xvfb.
       - name: Shell workspace-allowlist E2E
+        shell: bash
         env:
           ANVIL_TARGET: ${{ matrix.target }}
           ANVIL_DEV_BUILD_DIR: ${{ github.workspace }}/build/matrix/${{ matrix.target }}/dev
