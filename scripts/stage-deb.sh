@@ -20,7 +20,8 @@ else
     SUITE="$(anvil_target_of "$SUITE" 2>/dev/null || printf '%s' "$SUITE")"
 fi
 
-if [ ! -x "$BUILD/shell/anvil" ] || [ ! -x "$BUILD/core/anvil-core" ]; then
+if [ ! -x "$BUILD/shell/anvil" ] || [ ! -x "$BUILD/core/anvil-core" ] ||
+   [ ! -x "$BUILD/core/anvil-git-credential" ]; then
     echo "error: release binaries are missing; run scripts/build.sh release" >&2
     exit 1
 fi
@@ -42,7 +43,11 @@ install -d "$TARGET/usr/bin" \
 
 install -Dm755 "$BUILD/shell/anvil" "$TARGET/usr/bin/anvil"
 install -Dm755 "$BUILD/core/anvil-core" "$TARGET/usr/lib/anvil/anvil-core"
-strip --strip-unneeded "$TARGET/usr/bin/anvil" "$TARGET/usr/lib/anvil/anvil-core" 2>/dev/null || true
+# Git invokes this binary as its credential helper; it is the only process that
+# reads or writes the keyring, and it is useless without being invoked by Git.
+install -Dm755 "$BUILD/core/anvil-git-credential" "$TARGET/usr/lib/anvil/anvil-git-credential"
+strip --strip-unneeded "$TARGET/usr/bin/anvil" "$TARGET/usr/lib/anvil/anvil-core" \
+    "$TARGET/usr/lib/anvil/anvil-git-credential" 2>/dev/null || true
 
 cp -a "$UI/." "$TARGET/usr/share/anvil/ui/"
 chmod -R u=rwX,go=rX "$TARGET/usr/share/anvil/ui"

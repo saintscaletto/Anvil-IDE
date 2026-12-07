@@ -109,7 +109,8 @@ Description: dependency probe
 CONTROL
 DEPS="$(cd "$DEPWORK" && dpkg-shlibdeps -O \
     "$STAGE/usr/bin/anvil" \
-    "$STAGE/usr/lib/anvil/anvil-core" 2>/dev/null |
+    "$STAGE/usr/lib/anvil/anvil-core" \
+    "$STAGE/usr/lib/anvil/anvil-git-credential" 2>/dev/null |
     sed -n 's/^shlibs:Depends=//p')"
 if [ -z "$DEPS" ]; then
     # A missing dependency list is a packaging bug, not something to paper
@@ -172,7 +173,8 @@ ls -lh "$DEB"
 
 echo "== glibc floor =="
 "$ROOT/scripts/check-glibc-symbols.sh" "$SUITE" \
-    "$STAGE/usr/bin/anvil" "$STAGE/usr/lib/anvil/anvil-core"
+    "$STAGE/usr/bin/anvil" "$STAGE/usr/lib/anvil/anvil-core" \
+    "$STAGE/usr/lib/anvil/anvil-git-credential"
 
 echo "== apt repository ($SUITE) =="
 rm -rf "$REPO/pool" "$REPO/dists"

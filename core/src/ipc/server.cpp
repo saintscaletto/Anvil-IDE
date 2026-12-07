@@ -136,6 +136,22 @@ struct Server::Impl {
         send(ipc::make_notification(method, std::move(params)));
     }
 
+    // Core -> UI event for state the UI cannot otherwise observe, such as a
+    // branch switch or a fetch that moved the upstream.
+    void notify(const std::string& method, Json params) {
+        send_notification(method, std::move(params));
+    }
+
+    // "helper" leaves Git's own credential configuration untouched. The two
+    // Anvil-managed modes install Anvil's helper, which is the only process
+    // that talks to the keyring; Anvil's core never sees the secret.
+    static std::string credential_helper_for(const std::string& mode) {
+        if (mode == "libsecret" || mode == "prompt") {
+            return git_credential_helper_path();
+        }
+        return std::string();
+    }
+
     void start_watcher() {
         watcher.stop();
         if (!workspace.is_open()) return;
@@ -601,6 +617,168 @@ struct Server::Impl {
         if (method == "lsp/status") {
             ipc::validate::parse_no_params(params);
             return lsp.status();
+        }
+
+        // ---- Git: branches, partial staging, history, stash, operations ----
+        if (method == "git/branches") {
+            ipc::validate::parse_no_params(params);
+            return git_branches_json(read_git_branches(workspace));
+        }
+        if (method == "git/switch") {
+            const auto parsed = ipc::validate::parse_git_switch(params);
+            git_switch_branch(workspace, parsed.name, parsed.create);
+            notify("git:changed", Json{{"reason", parsed.create ? "branch-created"
+                                                               : "branch-switched"}});
+            return git_status_json(read_git_status(workspace));
+        }
+        if (method == "git/branchDelete") {
+            const auto parsed = ipc::validate::parse_git_branch_delete(params);
+            git_delete_branch(workspace, parsed.name, parsed.force);
+            notify("git:changed", Json{{"reason", "branch-deleted"}});
+            return Json{{"ok", true}};
+        }
+        if (method == "git/fileDiff") {
+            const auto parsed = ipc::validate::parse_git_diff(params);
+            return git_file_diff_json(read_git_file_diff(workspace, parsed.path, parsed.staged));
+        }
+        if (method == "git/applySelection") {
+            const auto parsed = ipc::validate::parse_git_apply_selection(params);
+            git_apply_selection(workspace, parsed.path, parsed.hash, parsed.staged,
+                                parsed.line_ids);
+            notify("git:changed", Json{{"reason", parsed.staged ? "hunk-unstaged"
+                                                                : "hunk-staged"}});
+            return git_status_json(read_git_status(workspace));
+        }
+        if (method == "git/discard") {
+            const auto parsed = ipc::validate::parse_git_discard(params);
+            git_discard(workspace, parsed.paths, parsed.untracked);
+            notify("git:changed", Json{{"reason", "discarded"}});
+            return git_status_json(read_git_status(workspace));
+        }
+        if (method == "git/log") {
+            const auto parsed = ipc::validate::parse_git_log(params);
+            return git_log_json(read_git_log(workspace, parsed.path, parsed.limit));
+        }
+        if (method == "git/show") {
+            const auto parsed = ipc::validate::parse_git_show(params);
+            return Json{{"hash", parsed.hash},
+                        {"patch", read_git_show(workspace, parsed.hash)}};
+        }
+        if (method == "git/blame") {
+            const auto parsed = ipc::validate::parse_git_path_only(params);
+            return git_blame_json(read_git_blame(workspace, parsed.path));
+        }
+        if (method == "git/stashList") {
+            ipc::validate::parse_no_params(params);
+            return git_stash_json(read_git_stash(workspace));
+        }
+        if (method == "git/stashPush") {
+            const auto parsed = ipc::validate::parse_git_stash_push(params);
+            git_stash_push(workspace, parsed.message);
+            notify("git:changed", Json{{"reason", "stash-pushed"}});
+            return git_status_json(read_git_status(workspace));
+        }
+        if (method == "git/stashApply") {
+            const auto parsed = ipc::validate::parse_git_stash_index(params);
+            git_stash_apply(workspace, parsed.index, parsed.pop);
+            notify("git:changed", Json{{"reason", "stash-applied"}});
+            return git_status_json(read_git_status(workspace));
+        }
+        if (method == "git/stashDrop") {
+            const auto parsed = ipc::validate::parse_git_stash_index(params);
+            git_stash_drop(workspace, parsed.index);
+            return git_stash_json(read_git_stash(workspace));
+        }
+        if (method == "git/merge") {
+            const auto parsed = ipc::validate::parse_git_branch_ref(params);
+            const GitOperationResult result = git_merge(workspace, parsed.branch);
+            notify("git:changed", Json{{"reason", "merge"}});
+            return Json{{"ok", result.ok},
+                        {"conflicts", result.conflicts},
+                        {"message", result.message},
+                        {"status", git_status_json(read_git_status(workspace))}};
+        }
+        if (method == "git/rebase") {
+            const auto parsed = ipc::validate::parse_git_branch_ref(params);
+            const GitOperationResult result = git_rebase(workspace, parsed.branch);
+            notify("git:changed", Json{{"reason", "rebase"}});
+            return Json{{"ok", result.ok},
+                        {"conflicts", result.conflicts},
+                        {"message", result.message},
+                        {"status", git_status_json(read_git_status(workspace))}};
+        }
+        if (method == "git/abort") {
+            const auto parsed = ipc::validate::parse_git_operation(params);
+            git_abort(workspace, parsed.operation);
+            notify("git:changed", Json{{"reason", "aborted"}});
+            return git_status_json(read_git_status(workspace));
+        }
+        if (method == "git/continue") {
+            const auto parsed = ipc::validate::parse_git_operation(params);
+            git_continue(workspace, parsed.operation);
+            notify("git:changed", Json{{"reason", "continued"}});
+            return git_status_json(read_git_status(workspace));
+        }
+
+        // ---- Git: remotes and the explicit network operations ----------------
+        if (method == "git/remotes") {
+            ipc::validate::parse_no_params(params);
+            return git_remotes_json(read_git_remotes(workspace));
+        }
+        if (method == "git/remoteAdd") {
+            const auto parsed = ipc::validate::parse_git_remote_add(params);
+            git_remote_add(workspace, parsed.name, parsed.url);
+            return git_remotes_json(read_git_remotes(workspace));
+        }
+        if (method == "git/remoteRemove") {
+            const auto parsed = ipc::validate::parse_git_remote_name(params);
+            git_remote_remove(workspace, parsed.name);
+            return git_remotes_json(read_git_remotes(workspace));
+        }
+        if (method == "git/remoteRename") {
+            const auto parsed = ipc::validate::parse_git_remote_rename(params);
+            git_remote_rename(workspace, parsed.from, parsed.to);
+            return git_remotes_json(read_git_remotes(workspace));
+        }
+        if (method == "git/fetch") {
+            const auto parsed = ipc::validate::parse_git_fetch(params);
+            const GitNetworkResult result =
+                git_fetch(workspace, parsed.remote, parsed.refspec,
+                          credential_helper_for(settings.git_credential_mode()));
+            notify("git:changed", Json{{"reason", "fetch"}});
+            return Json{{"output", result.output},
+                        {"status", git_status_json(read_git_status(workspace))}};
+        }
+        if (method == "git/pull") {
+            const auto parsed = ipc::validate::parse_git_pull(params);
+            const GitNetworkResult result =
+                git_pull(workspace, parsed.remote, parsed.branch,
+                         credential_helper_for(settings.git_credential_mode()));
+            notify("git:changed", Json{{"reason", "pull"}});
+            return Json{{"output", result.output},
+                        {"status", git_status_json(read_git_status(workspace))}};
+        }
+        if (method == "git/push") {
+            const auto parsed = ipc::validate::parse_git_push(params);
+            const GitNetworkResult result =
+                git_push(workspace, parsed.remote, parsed.refspec, parsed.force,
+                         credential_helper_for(settings.git_credential_mode()));
+            notify("git:changed", Json{{"reason", "push"}});
+            return Json{{"output", result.output},
+                        {"status", git_status_json(read_git_status(workspace))}};
+        }
+        if (method == "git/clone") {
+            const auto parsed = ipc::validate::parse_git_clone(params);
+            const GitCloneResult result =
+                git_clone(parsed.url, parsed.destination,
+                          credential_helper_for(settings.git_credential_mode()));
+            return Json{{"destination", parsed.destination}, {"output", result.output}};
+        }
+        if (method == "git/credentialStatus") {
+            ipc::validate::parse_no_params(params);
+            return Json{{"mode", settings.git_credential_mode()},
+                        {"helperAvailable", true},
+                        {"libsecretAvailable", git_libsecret_available()}};
         }
 
         throw ApiError(ErrorCode::MethodNotFound, "Unknown method: " + method);

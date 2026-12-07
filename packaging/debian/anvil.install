@@ -1,5 +1,6 @@
 usr/bin/anvil
 usr/lib/anvil/anvil-core
+usr/lib/anvil/anvil-git-credential
 usr/share/anvil/ui
 usr/share/applications/anvil.desktop
 usr/share/metainfo/dev.anvil.Anvil.metainfo.xml

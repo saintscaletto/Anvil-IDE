@@ -355,4 +355,70 @@ TEST(Validate, AbsolutePathAndRecent) {
               ErrorCode::InvalidParams);
 }
 
+TEST(Validate, GitParametersAndRejections) {
+    EXPECT_EQ(validate::parse_git_switch(Json{{"name", "feature/x"}, {"create", true}}).create,
+              true);
+    EXPECT_EQ(error_code([] { validate::parse_git_switch(Json{{"name", "a"}, {"extra", 1}}); }),
+              ErrorCode::InvalidParams);
+
+    EXPECT_EQ(validate::parse_git_apply_selection(
+                  Json{{"path", "src/a.cpp"},
+                       {"hash", "0123456789abcdef"},
+                       {"lineIds", Json::array({1, 2, 3})}})
+                  .line_ids.size(),
+              3U);
+    // An empty selection is meaningless and is rejected before any spawn.
+    EXPECT_EQ(error_code([] {
+                  validate::parse_git_apply_selection(
+                      Json{{"path", "a"}, {"hash", "x"}, {"lineIds", Json::array()}});
+              }),
+              ErrorCode::InvalidParams);
+    // Zero and negative ids are rejected.
+    EXPECT_EQ(error_code([] {
+                  validate::parse_git_apply_selection(
+                      Json{{"path", "a"}, {"hash", "x"}, {"lineIds", Json::array({0})}});
+              }),
+              ErrorCode::InvalidParams);
+
+    EXPECT_EQ(validate::parse_git_log(Json{{"path", "src"}, {"limit", 25}}).limit, 25);
+    EXPECT_EQ(error_code([] { validate::parse_git_log(Json{{"limit", 5000}}); }),
+              ErrorCode::InvalidParams);
+
+    EXPECT_EQ(validate::parse_git_show(Json{{"hash", std::string(40, 'a')}}).hash.size(), 40U);
+    EXPECT_EQ(error_code([] { validate::parse_git_show(Json{{"hash", "--help"}}); }),
+              ErrorCode::InvalidParams);
+
+    EXPECT_EQ(validate::parse_git_operation(Json{{"operation", "rebase"}}).operation, "rebase");
+    EXPECT_EQ(error_code([] { validate::parse_git_operation(Json{{"operation", "rm -rf"}}); }),
+              ErrorCode::InvalidParams);
+
+    EXPECT_EQ(validate::parse_git_clone(
+                  Json{{"url", "https://example.invalid/r.git"}, {"destination", "/tmp/r"}})
+                  .destination,
+              "/tmp/r");
+    // A relative destination would land inside the core's cwd.
+    EXPECT_EQ(error_code([] {
+                  validate::parse_git_clone(
+                      Json{{"url", "https://example.invalid/r.git"}, {"destination", "rel"}});
+              }),
+              ErrorCode::InvalidParams);
+
+    // A newline in a credential would corrupt the helper protocol.
+    EXPECT_EQ(error_code([] {
+                  validate::parse_git_credential_store(
+                      Json{{"protocol", "https"},
+                           {"host", "example.invalid"},
+                           {"username", "u"},
+                           {"token", "abc\ndef"}});
+              }),
+              ErrorCode::InvalidParams);
+    EXPECT_EQ(validate::parse_git_credential_store(
+                  Json{{"protocol", "https"},
+                       {"host", "example.invalid"},
+                       {"username", "u"},
+                       {"token", "abc"}})
+                  .token,
+              "abc");
+}
+
 }  // namespace

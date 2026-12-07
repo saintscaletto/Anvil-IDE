@@ -45,6 +45,7 @@ public:
     [[nodiscard]] std::vector<std::string> include_paths() const;
     [[nodiscard]] std::string query_driver() const;
     [[nodiscard]] std::string compile_commands_path() const;
+    [[nodiscard]] std::string git_credential_mode() const;
 
     [[nodiscard]] std::filesystem::path file_path() const;
 

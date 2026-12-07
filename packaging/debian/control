@@ -31,7 +31,8 @@ Recommends: bubblewrap,
             ninja-build
 Suggests: clangd,
           rust-analyzer,
-          python3-pylsp
+          python3-pylsp,
+          libsecret-1-0
 Description: Fast, lightweight C++ IDE with a native core
  Anvil is a C++-first integrated development environment combining
  clangd-powered intelligence with a native C++ core for filesystem

@@ -60,7 +60,8 @@ echo "note:        repack target — binaries are built on Ubuntu 20.04"
 # 1. Portable binaries, shared by both Astra releases. Header-only spdlog (Astra
 #    has no matching libspdlog soname) and the glibc shim (GCC 10's libstdc++
 #    wants pthread_cond_clockwait, which both Astra releases predate).
-if [ ! -x "$REPACK_BUILD/shell/anvil" ] || [ ! -x "$REPACK_BUILD/core/anvil-core" ]; then
+if [ ! -x "$REPACK_BUILD/shell/anvil" ] || [ ! -x "$REPACK_BUILD/core/anvil-core" ] ||
+   [ ! -x "$REPACK_BUILD/core/anvil-git-credential" ]; then
     echo
     echo "== portable binaries (Ubuntu 20.04 userland) =="
     anvil_rootfs_prepare ubuntu_20_04 "$FOCAL_ROOTFS" "$FOCAL_WORK"
@@ -135,7 +136,8 @@ CONTROL
 anvil_rootfs_run "$ROOTFS" "$ROOT" -- /bin/bash -c "
     cd /src/build/deb/$SUITE/depwork && \
     dpkg-shlibdeps -O /src/build/deb/$SUITE/root/usr/bin/anvil \
-        /src/build/deb/$SUITE/root/usr/lib/anvil/anvil-core 2>/dev/null | \
+        /src/build/deb/$SUITE/root/usr/lib/anvil/anvil-core \
+        /src/build/deb/$SUITE/root/usr/lib/anvil/anvil-git-credential 2>/dev/null | \
     sed -n 's/^shlibs:Depends=//p' > deps.txt
 "
 DEPS="$(cat "$DEPDIR/deps.txt" 2>/dev/null || true)"
@@ -154,6 +156,7 @@ Priority: optional
 Architecture: amd64
 Depends: $DEPS
 Recommends: bubblewrap, clangd, gdb | lldb, git, cmake, ninja-build
+Suggests: libsecret-1-0
 Installed-Size: $(du -sk "$STAGE/usr" | awk '{print $1}')
 Maintainer: Anvil IDE Authors <anvil@localhost>
 Homepage: https://anvil.dev
@@ -178,7 +181,8 @@ rm -f "$DEB"
 # zstd members this host would produce by default.
 dpkg-deb --build -Zxz --root-owner-group "$STAGE" "$DEB"
 "$ROOT/scripts/check-glibc-symbols.sh" "$SUITE" \
-    "$STAGE/usr/bin/anvil" "$STAGE/usr/lib/anvil/anvil-core"
+    "$STAGE/usr/bin/anvil" "$STAGE/usr/lib/anvil/anvil-core" \
+    "$STAGE/usr/lib/anvil/anvil-git-credential"
 "$ROOT/scripts/write-checksums.sh" "$DIST"
 
 echo

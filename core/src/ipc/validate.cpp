@@ -674,6 +674,214 @@ GitCommit parse_git_commit(const Json& params) {
     return out;
 }
 
+GitSwitch parse_git_switch(const Json& params) {
+    reject_unknown(params, {"name", "create"});
+    GitSwitch out;
+    out.name = text_value(required(params, "name"), "name", 255);
+    out.create = bool_field(params, "create", false);
+    return out;
+}
+
+GitBranchDelete parse_git_branch_delete(const Json& params) {
+    reject_unknown(params, {"name", "force"});
+    GitBranchDelete out;
+    out.name = text_value(required(params, "name"), "name", 255);
+    out.force = bool_field(params, "force", false);
+    return out;
+}
+
+GitApplySelection parse_git_apply_selection(const Json& params) {
+    reject_unknown(params, {"path", "hash", "staged", "lineIds"});
+    GitApplySelection out;
+    out.path = relative_path(params, "path");
+    out.hash = text_value(required(params, "hash"), "hash", 64);
+    if (out.hash.empty()) {
+        throw ApiError(ErrorCode::InvalidParams, "hash must not be empty");
+    }
+    out.staged = bool_field(params, "staged", false);
+    const Json ids = array_field(params, "lineIds", 1, 20000, true);
+    out.line_ids.reserve(ids.size());
+    for (const auto& item : ids) {
+        out.line_ids.push_back(static_cast<int>(int_value(item, "lineIds[]", 1, 1000000)));
+    }
+    return out;
+}
+
+GitDiscard parse_git_discard(const Json& params) {
+    reject_unknown(params, {"paths", "untracked"});
+    const Json paths = array_field(params, "paths", 1, 500, true);
+    GitDiscard out;
+    out.paths.reserve(paths.size());
+    for (const auto& item : paths) {
+        out.paths.push_back(path_value(item, "paths[]", false));
+    }
+    out.untracked = bool_field(params, "untracked", false);
+    return out;
+}
+
+GitLog parse_git_log(const Json& params) {
+    reject_unknown(params, {"path", "limit"});
+    GitLog out;
+    if (params.contains("path") && !params.at("path").is_null()) {
+        out.path = relative_path(params, "path", true);
+    }
+    out.limit = static_cast<int>(integer_field(params, "limit", 1, 1000));
+    return out;
+}
+
+GitShow parse_git_show(const Json& params) {
+    reject_unknown(params, {"hash"});
+    GitShow out;
+    out.hash = text_value(required(params, "hash"), "hash", 40);
+    if (out.hash.empty()) {
+        throw ApiError(ErrorCode::InvalidParams, "hash must not be empty");
+    }
+    for (const char character : out.hash) {
+        const bool ok = (character >= '0' && character <= '9') ||
+                        (character >= 'a' && character <= 'f') ||
+                        (character >= 'A' && character <= 'F');
+        if (!ok) throw ApiError(ErrorCode::InvalidParams, "Invalid commit hash");
+    }
+    return out;
+}
+
+GitPath parse_git_path_only(const Json& params) {
+    reject_unknown(params, {"path"});
+    GitPath out;
+    out.path = relative_path(params, "path");
+    return out;
+}
+
+GitStashPush parse_git_stash_push(const Json& params) {
+    reject_unknown(params, {"message"});
+    GitStashPush out;
+    if (params.contains("message")) {
+        out.message = text_value(params.at("message"), "message", 1000);
+    }
+    return out;
+}
+
+GitStashIndex parse_git_stash_index(const Json& params) {
+    reject_unknown(params, {"index", "pop"});
+    GitStashIndex out;
+    out.index = static_cast<int>(integer_field(params, "index", 0, 1000));
+    out.pop = bool_field(params, "pop", false);
+    return out;
+}
+
+GitBranchRef parse_git_branch_ref(const Json& params) {
+    reject_unknown(params, {"branch"});
+    GitBranchRef out;
+    out.branch = text_value(required(params, "branch"), "branch", 255);
+    return out;
+}
+
+GitOperation parse_git_operation(const Json& params) {
+    reject_unknown(params, {"operation"});
+    GitOperation out;
+    out.operation = text_value(required(params, "operation"), "operation", 32);
+    if (out.operation != "merge" && out.operation != "rebase" &&
+        out.operation != "cherry-pick") {
+        throw ApiError(ErrorCode::InvalidParams, "Unknown Git operation");
+    }
+    return out;
+}
+
+GitRemoteAdd parse_git_remote_add(const Json& params) {
+    reject_unknown(params, {"name", "url"});
+    GitRemoteAdd out;
+    out.name = text_value(required(params, "name"), "name", 64);
+    out.url = text_value(required(params, "url"), "url", 4096);
+    return out;
+}
+
+GitRemoteRename parse_git_remote_rename(const Json& params) {
+    reject_unknown(params, {"from", "to"});
+    GitRemoteRename out;
+    out.from = text_value(required(params, "from"), "from", 64);
+    out.to = text_value(required(params, "to"), "to", 64);
+    return out;
+}
+
+GitRemoteName parse_git_remote_name(const Json& params) {
+    reject_unknown(params, {"name"});
+    GitRemoteName out;
+    out.name = text_value(required(params, "name"), "name", 64);
+    return out;
+}
+
+GitFetch parse_git_fetch(const Json& params) {
+    reject_unknown(params, {"remote", "refspec"});
+    GitFetch out;
+    out.remote = optional_string_field(params, "remote", 64).value_or(std::string());
+    out.refspec = optional_string_field(params, "refspec", 256).value_or(std::string());
+    return out;
+}
+
+GitPush parse_git_push(const Json& params) {
+    reject_unknown(params, {"remote", "refspec", "force"});
+    GitPush out;
+    out.remote = optional_string_field(params, "remote", 64).value_or(std::string());
+    out.refspec = optional_string_field(params, "refspec", 256).value_or(std::string());
+    out.force = bool_field(params, "force", false);
+    return out;
+}
+
+GitPull parse_git_pull(const Json& params) {
+    reject_unknown(params, {"remote", "branch"});
+    GitPull out;
+    out.remote = optional_string_field(params, "remote", 64).value_or(std::string());
+    out.branch = optional_string_field(params, "branch", 255).value_or(std::string());
+    return out;
+}
+
+GitClone parse_git_clone(const Json& params) {
+    reject_unknown(params, {"url", "destination"});
+    GitClone out;
+    out.url = text_value(required(params, "url"), "url", 4096);
+    out.destination = text_value(required(params, "destination"), "destination", 4096);
+    if (out.destination.empty() || out.destination.front() != '/') {
+        throw ApiError(ErrorCode::InvalidParams,
+                       "Clone destination must be an absolute path");
+    }
+    for (const char character : out.destination) {
+        if (static_cast<unsigned char>(character) < 0x20 ||
+            character == '\\') {
+            throw ApiError(ErrorCode::InvalidParams, "Invalid clone destination");
+        }
+    }
+    return out;
+}
+
+GitCredentialStore parse_git_credential_store(const Json& params) {
+    reject_unknown(params, {"protocol", "host", "username", "token"});
+    GitCredentialStore out;
+    out.protocol = text_value(required(params, "protocol"), "protocol", 32);
+    out.host = text_value(required(params, "host"), "host", 255);
+    out.username = text_value(required(params, "username"), "username", 255);
+    out.token = text_value(required(params, "token"), "token", 4096);
+    if (out.token.empty()) {
+        throw ApiError(ErrorCode::InvalidParams, "token must not be empty");
+    }
+    // A credential is a single protocol line; anything with a newline would
+    // corrupt the helper protocol Git speaks.
+    if (out.token.find('\n') != std::string::npos ||
+        out.username.find('\n') != std::string::npos ||
+        out.token.find('\r') != std::string::npos ||
+        out.username.find('\r') != std::string::npos) {
+        throw ApiError(ErrorCode::InvalidParams, "Credentials must not contain newlines");
+    }
+    return out;
+}
+
+GitCredentialTarget parse_git_credential_target(const Json& params) {
+    reject_unknown(params, {"protocol", "host"});
+    GitCredentialTarget out;
+    out.protocol = text_value(required(params, "protocol"), "protocol", 32);
+    out.host = text_value(required(params, "host"), "host", 255);
+    return out;
+}
+
 Cancel parse_cancel(const Json& params) {
     reject_unknown(params, {"targetId"});
     if (!params.contains("targetId")) {

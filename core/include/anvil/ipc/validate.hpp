@@ -152,6 +152,105 @@ struct GitCommit {
     std::string message;
 };
 
+struct GitSwitch {
+    std::string name;
+    bool create = false;
+};
+
+struct GitBranchDelete {
+    std::string name;
+    bool force = false;
+};
+
+struct GitApplySelection {
+    std::string path;
+    std::string hash;
+    bool staged = false;
+    std::vector<int> line_ids;
+};
+
+struct GitDiscard {
+    std::vector<std::string> paths;
+    bool untracked = false;
+};
+
+struct GitLog {
+    std::string path;
+    int limit = 50;
+};
+
+struct GitShow {
+    std::string hash;
+};
+
+struct GitPath {
+    std::string path;
+};
+
+struct GitStashPush {
+    std::string message;
+};
+
+struct GitStashIndex {
+    int index = 0;
+    bool pop = false;
+};
+
+struct GitBranchRef {
+    std::string branch;
+};
+
+struct GitOperation {
+    std::string operation;
+};
+
+struct GitRemoteAdd {
+    std::string name;
+    std::string url;
+};
+
+struct GitRemoteRename {
+    std::string from;
+    std::string to;
+};
+
+struct GitRemoteName {
+    std::string name;
+};
+
+struct GitFetch {
+    std::string remote;
+    std::string refspec;
+};
+
+struct GitPush {
+    std::string remote;
+    std::string refspec;
+    bool force = false;
+};
+
+struct GitPull {
+    std::string remote;
+    std::string branch;
+};
+
+struct GitClone {
+    std::string url;
+    std::string destination;
+};
+
+struct GitCredentialStore {
+    std::string protocol;
+    std::string host;
+    std::string username;
+    std::string token;
+};
+
+struct GitCredentialTarget {
+    std::string protocol;
+    std::string host;
+};
+
 struct Cancel {
     Json target_id;
 };
@@ -201,6 +300,26 @@ LspRestart parse_lsp_restart(const Json& params);
 GitDiff parse_git_diff(const Json& params);
 GitPaths parse_git_paths(const Json& params);
 GitCommit parse_git_commit(const Json& params);
+GitSwitch parse_git_switch(const Json& params);
+GitBranchDelete parse_git_branch_delete(const Json& params);
+GitApplySelection parse_git_apply_selection(const Json& params);
+GitDiscard parse_git_discard(const Json& params);
+GitLog parse_git_log(const Json& params);
+GitShow parse_git_show(const Json& params);
+GitPath parse_git_path_only(const Json& params);
+GitStashPush parse_git_stash_push(const Json& params);
+GitStashIndex parse_git_stash_index(const Json& params);
+GitBranchRef parse_git_branch_ref(const Json& params);
+GitOperation parse_git_operation(const Json& params);
+GitRemoteAdd parse_git_remote_add(const Json& params);
+GitRemoteRename parse_git_remote_rename(const Json& params);
+GitRemoteName parse_git_remote_name(const Json& params);
+GitFetch parse_git_fetch(const Json& params);
+GitPush parse_git_push(const Json& params);
+GitPull parse_git_pull(const Json& params);
+GitClone parse_git_clone(const Json& params);
+GitCredentialStore parse_git_credential_store(const Json& params);
+GitCredentialTarget parse_git_credential_target(const Json& params);
 Cancel parse_cancel(const Json& params);
 
 }  // namespace anvil::ipc::validate

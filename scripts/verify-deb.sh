@@ -74,6 +74,10 @@ pass "package metadata (upstream $UPSTREAM)"
 dpkg-deb -x "$DEB" "$EXTRACT"
 [ -x "$EXTRACT/usr/bin/anvil" ] || fail "anvil binary missing"
 [ -x "$EXTRACT/usr/lib/anvil/anvil-core" ] || fail "core binary missing"
+# The Git credential helper is spawned by Git itself and must travel with the
+# core it belongs to.
+[ -x "$EXTRACT/usr/lib/anvil/anvil-git-credential" ] ||
+    fail "git credential helper missing"
 [ -f "$EXTRACT/usr/share/anvil/ui/index.html" ] || fail "UI bundle missing"
 [ -f "$EXTRACT/usr/share/applications/anvil.desktop" ] || fail "desktop file missing"
 [ -f "$EXTRACT/usr/share/metainfo/dev.anvil.Anvil.metainfo.xml" ] || fail "metainfo missing"

@@ -50,7 +50,8 @@ ANVIL_TARGET="$SUITE" ANVIL_SKIP_UI=1 ANVIL_BUILD_DIR="$BUILD" \
     ANVIL_EXTRA_CMAKE_ARGS="-DANVIL_SPDLOG_HEADER_ONLY=ON" \
     "$ROOT/scripts/build.sh" release
 
-if [ ! -x "$BUILD/shell/anvil" ] || [ ! -x "$BUILD/core/anvil-core" ]; then
+if [ ! -x "$BUILD/shell/anvil" ] || [ ! -x "$BUILD/core/anvil-core" ] ||
+   [ ! -x "$BUILD/core/anvil-git-credential" ]; then
     echo "error: fallback binaries are missing after the build" >&2
     exit 1
 fi
@@ -78,7 +79,9 @@ install -d "$STAGE/bin" "$STAGE/share/anvil/ui" "$STAGE/share/doc/anvil"
 
 install -m755 "$BUILD/shell/anvil" "$STAGE/bin/anvil"
 install -m755 "$BUILD/core/anvil-core" "$STAGE/bin/anvil-core"
-strip --strip-unneeded "$STAGE/bin/anvil" "$STAGE/bin/anvil-core" 2>/dev/null || true
+install -m755 "$BUILD/core/anvil-git-credential" "$STAGE/bin/anvil-git-credential"
+strip --strip-unneeded "$STAGE/bin/anvil" "$STAGE/bin/anvil-core" \
+    "$STAGE/bin/anvil-git-credential" 2>/dev/null || true
 
 cp -a "$UI/." "$STAGE/share/anvil/ui/"
 chmod -R u=rwX,go=rX "$STAGE/share/anvil/ui"

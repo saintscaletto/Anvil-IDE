@@ -34,6 +34,7 @@ add_library(anvil_core_lib STATIC
     src/lsp/uri.cpp
     src/security/sandbox.cpp
     src/security/seccomp.cpp
+    src/security/secrets.cpp
     src/util/fs_util.cpp
     src/util/log.cpp
     src/util/process.cpp
@@ -66,6 +67,9 @@ else()
         Threads::Threads
     )
 endif()
+# libsecret is loaded with dlopen at runtime, so the packages work on systems
+# without a keyring; the link is only against the dynamic loader itself.
+target_link_libraries(anvil_core_lib PUBLIC ${CMAKE_DL_LIBS})
 target_compile_features(anvil_core_lib PUBLIC cxx_std_20)
 target_link_libraries(anvil_core_lib PUBLIC anvil_hardening)
 
@@ -79,4 +83,15 @@ target_link_options(anvil-core PRIVATE -Wl,--gc-sections)
 target_compile_options(anvil-core PRIVATE -ffunction-sections -fdata-sections)
 if(ANVIL_LTO)
     set_property(TARGET anvil-core PROPERTY INTERPROCEDURAL_OPTIMIZATION_RELEASE TRUE)
+endif()
+
+# Git invokes this binary itself (credential.helper=<absolute path>), so it
+# speaks the credential protocol on stdin/stdout and is the only process that
+# touches the keyring. It is installed next to anvil-core.
+add_executable(anvil-git-credential src/git_credential.cpp)
+target_link_libraries(anvil-git-credential PRIVATE anvil_core_lib)
+target_link_options(anvil-git-credential PRIVATE -Wl,--gc-sections)
+target_compile_options(anvil-git-credential PRIVATE -ffunction-sections -fdata-sections)
+if(ANVIL_LTO)
+    set_property(TARGET anvil-git-credential PROPERTY INTERPROCEDURAL_OPTIMIZATION_RELEASE TRUE)
 endif()

@@ -31,6 +31,7 @@ constexpr const char* kUiLanguage = "ui.language";
 constexpr const char* kIncludePaths = "lsp.includePaths";
 constexpr const char* kQueryDriver = "lsp.queryDriver";
 constexpr const char* kCompileCommandsPath = "lsp.compileCommandsPath";
+constexpr const char* kGitCredentialMode = "git.credentialMode";
 
 bool is_known_key(const std::string& key) {
     return key == kFontSize || key == kTabSize || key == kWordWrap || key == kMinimap ||
@@ -39,7 +40,8 @@ bool is_known_key(const std::string& key) {
            key == kUiTheme || key == kUiFontFamily || key == kUiFontSize ||
            key == kEditorFontFamily || key == kEditorFontLigatures ||
            key == kEditorLineHeight || key == kUiLanguage || key == kIncludePaths ||
-           key == kQueryDriver || key == kCompileCommandsPath;
+           key == kQueryDriver || key == kCompileCommandsPath ||
+           key == kGitCredentialMode;
 }
 
 int bounded_int(const Json& value, int fallback, int min_value, int max_value) {
@@ -131,6 +133,7 @@ void Settings::reset_defaults() {
         {kIncludePaths, Json::array()},
         {kQueryDriver, ""},
         {kCompileCommandsPath, ""},
+        {kGitCredentialMode, "helper"},
     };
 }
 
@@ -281,6 +284,15 @@ void Settings::validate_assignment(const std::string& key, const Json& value) co
             throw ApiError(ErrorCode::InvalidParams,
                            "Invalid lsp.queryDriver: " + reason);
         }
+    } else if (key == kGitCredentialMode) {
+        if (!value.is_string()) {
+            throw ApiError(ErrorCode::InvalidParams, "git.credentialMode must be a string");
+        }
+        const std::string mode = value.get<std::string>();
+        if (mode != "helper" && mode != "libsecret" && mode != "prompt") {
+            throw ApiError(ErrorCode::InvalidParams,
+                           "git.credentialMode must be helper, libsecret or prompt");
+        }
     } else if (key == kCompileCommandsPath) {
         if (!value.is_string()) {
             throw ApiError(ErrorCode::InvalidParams,
@@ -421,6 +433,11 @@ std::string Settings::query_driver() const {
 std::string Settings::compile_commands_path() const {
     std::lock_guard lock(mutex_);
     return string_or(values_.value(kCompileCommandsPath, Json("")), "");
+}
+
+std::string Settings::git_credential_mode() const {
+    std::lock_guard lock(mutex_);
+    return string_or(values_.value(kGitCredentialMode, Json("helper")), "helper");
 }
 
 std::filesystem::path Settings::file_path() const {
