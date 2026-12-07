@@ -262,13 +262,10 @@ Acquire::ftp::Timeout "120";
 Acquire::Retries "3";
 EOF
 
-    # Astra 1.7 is served from several dated snapshots under the same release.
-    # A CI runner can fail to reach one snapshot while the others answer, and
-    # they are interchangeable for building a package against 1.7. Retry with the
-    # next snapshot before giving up.
-    if ! _rootfs_index_usable "$work" && anvil_is_astra "$suite"; then
-        # Each Astra release is served from several interchangeable snapshots.
-        # A CI runner can fail to reach one while the others answer.
+    # Both Astra releases are served from several interchangeable snapshots.
+    # A CI runner can fail to reach one while the others answer, so the next
+    # snapshot is tried before giving up. Native targets have a single archive.
+    if ! _rootfs_update_with_retries "$work" && anvil_is_astra "$suite"; then
         local -a bases=()
         local primary=""
         case "$suite" in
