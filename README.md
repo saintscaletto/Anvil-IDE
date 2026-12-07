@@ -6,6 +6,9 @@ A C++-first desktop IDE with a native C++ core, clangd intelligence, and the
 footprint of a lightweight editor. No Electron, no bundled Chromium, no
 telemetry. **0.0.3 · Apache-2.0 · Ubuntu 20.04–26.04 · Astra Linux 1.7 and 2.12**
 
+**Download:** [Anvil IDE 0.0.3 release](https://github.com/saintscaletto/Anvil-IDE/releases/tag/v0.0.3)
+— one `.deb` per system, a `tar.gz` fallback, `SHA256SUMS`, and the source.
+
 ![Anvil IDE — welcome screen, dark theme](docs/screenshots/0.0.2/welcome.png)
 
 ---

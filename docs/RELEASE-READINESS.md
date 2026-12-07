@@ -27,20 +27,21 @@ These run in `scripts/build-distro-matrix.sh`, `scripts/test.sh`,
 | Install | `dpkg -i`, `--version`, `--self-test`, GUI, `dpkg -r` inside each target userland |
 | UI | typecheck, build, ES-compat, six-theme WCAG AA contrast, i18n coverage |
 
-## 2. Remaining before `main`
+## 2. State at release
 
-State on 2026-12-07: CI is green on `devel/0.0.3` for all six targets, and the
-automated evidence in §1 is complete. What follows still needs a human or an
-owner decision.
+0.0.3 was tagged and published on 2026-12-07 from `main`. CI is green on that
+commit for all six targets, and the automated evidence in §1 is complete. What
+follows in §3 still needs a human on real hardware.
 
 ## 3. Only a human can confirm
 
 Each item below is a gap in the automation, with the reason and the exact
 action. None of them is hidden by a passing script.
 
-### 2.1 CI is green on this revision
+### 2.1 CI is green on the released commit
 
-Run `47804963401` on `devel/0.0.3` succeeded on GitHub: `ui-gates`,
+Run `47869521047` on `main` (commit `55a81ab`, tag `v0.0.3`) succeeded on
+GitHub: `ui-gates`,
 `lsp-clangd`, four Ubuntu jobs and both Astra jobs. Six package artifacts
 (`anvil-ubuntu_20_04`, `-ubuntu_22_04`, `-ubuntu_24_04`, `-ubuntu_26_04`,
 `-astra_1_7`, `-astra_2_12`) are uploaded, each with a `SHA256SUMS` that verifies with `sha256sum -c`
@@ -162,16 +163,19 @@ Structural checks replace it in this environment.
 **Action:** run `lintian` on each `.deb` where it is installed and triage the
 output. `verify-deb.sh` runs it automatically when present.
 
-## 4. Recommended gate before merging to `main`
+## 4. Gate used for 0.0.3
 
-1. ~~Green CI run on `devel/0.0.3`.~~ Done.
-2. Sections 3.1 and 3.2 signed off by a human on each of the six targets.
-3. Benchmarks updated (3.3).
-4. Upgrade test (3.4) done on at least one platform.
-5. Production key decided (3.5) — only needed to publish, not to merge.
-6. Only then: merge `devel/0.0.3` into `main`, tag `v0.0.3`, and publish.
+| Gate | State |
+|---|---|
+| Green CI on the merged commit (`main`, `55a81ab`) | done — run `47869521047`, eight jobs |
+| Artifacts downloaded from that run and `sha256sum -c` checked | done — six packages plus the tarball |
+| Tag `v0.0.3` and GitHub release with every package | done |
+| Real desktop on each of the six targets (§3.1) | open, by owner decision |
+| Interactive clangd on a real project (§3.2) | open, by owner decision |
+| Benchmarks for 0.0.3 (§3.3) | open, by owner decision |
+| Upgrade from a 0.0.2 install (§3.4) | open, by owner decision |
+| Production signing key (§3.5) | needed only for an APT repository, not for these release files |
 
-0.0.3 was published with items 2 and 3 still open, by owner decision. They are
-verification of the published build on real hardware, not known defects:
-automation has no outstanding findings. A future patch release follows if any of
-them turns up a problem.
+The open items are verification of the published build on real hardware, not
+known defects: automation has no outstanding findings. A patch release follows
+if any of them turns up a problem.
