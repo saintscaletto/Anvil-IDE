@@ -132,7 +132,8 @@ network, read-only workspace), but it can read project files, crash
 clangd, and consume the private cache. This is a residual risk, not a VM
 boundary.
 
-Ubuntu 24.04 restricts unprivileged user namespaces through AppArmor. The
+Ubuntu 23.10 and later (24.04 and 26.04 in the matrix) restrict unprivileged
+user namespaces through AppArmor. The
 package installs `/etc/apparmor.d/anvil-bwrap`, an unconfined profile whose only
 purpose is to grant the `userns` permission to `/usr/bin/bwrap`; bubblewrap
 still performs the namespace and seccomp isolation. Without this profile,
@@ -289,7 +290,7 @@ unsandboxed fallback.
    `security.allowUnsandboxedLsp` setting, and it is written to the audit log.
    The release package is built without `ANVIL_DEV_MODE`, so the path is
    compiled out; a packaged install still fails closed.
-4. **bubblewrap availability.** Ubuntu 24.04 desktops support user namespaces;
+4. **bubblewrap availability.** Ubuntu 24.04/26.04 desktops support user namespaces;
    restricted containers may not. In those environments the release app fails
    closed for LSP rather than silently dropping isolation. The 0.0.3 matrix
    relies on this: inside build containers the sandbox is unavailable, and

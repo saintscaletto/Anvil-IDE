@@ -134,10 +134,8 @@ detection, an output channel, security status, and a full settings modal.
 
 ## Install
 
-One package per Ubuntu LTS release, built inside that release:
-
-Every package names the system it is for, so a downloaded file is
-self-describing:
+One package per supported system, and every file name states which system it is
+for:
 
 ```bash
 sudo apt install ./anvil_0.0.3-1_ubuntu_20_04_amd64.deb   # Ubuntu 20.04
@@ -149,17 +147,16 @@ sudo apt install ./anvil_0.0.3-1_astra_2_12_amd64.deb     # Astra Linux 2.12
 anvil ~/src/my-project
 ```
 
-Each `.deb` declares the library names its own release really has — `libgtk-3-0`
+Each `.deb` declares the library names its own system really has — `libgtk-3-0`
 on 20.04 and 22.04, `libgtk-3-0t64` on 24.04 and 26.04, `libspdlog1` vs
-`libspdlog1.12-fmt9` — because it is packaged inside that release by
-`dpkg-shlibdeps`, not by a hardcoded list. x86_64; glibc ≥ 2.31.
+`libspdlog1.12-fmt9` — because it is packaged inside that system by
+`dpkg-shlibdeps`, not by a hardcoded list. x86_64.
 
-Other distributions: untar the `anvil-0.0.3-focal-x86_64.tar.gz` fallback and
-run `bin/anvil`. It carries no `libspdlog` dependency (spdlog is compiled in) and
-needs only glibc ≥ 2.31, GTK 3 and WebKitGTK 4.0 — which Debian 12, Fedora and
-Arch provide. It is a fallback, not a supported matrix: the command line and
-`anvil-core --self-test` are verified on Debian 12; the GUI is verified on the
-four Ubuntu releases only.
+Other distributions: untar the `anvil-0.0.3-ubuntu_20_04-x86_64.tar.gz` fallback
+and run `bin/anvil`. It carries no `libspdlog` dependency (spdlog is compiled in)
+and needs only glibc ≥ 2.31, GTK 3 and WebKitGTK 4.0 — which Debian 12, Fedora
+and Arch provide. It is a fallback, not a supported matrix: the command line,
+`--self-test` and the GUI are verified there.
 
 **Astra Linux 1.7 (Smolensk) and 2.12 (Orel) are supported.** Neither ships a
 C++20 compiler, so their packages are assembled from binaries built on Ubuntu
@@ -224,9 +221,10 @@ Full threat model: [`docs/security/threat-model.md`](docs/security/threat-model.
 **0.0.2 — shipped 2026-12-04.** Six themes, font picker, Russian/English UI,
 automatic include resolution, Git panel, benchmarks.
 
-**0.0.3 — shipped 2026-12-06.** One project, four Ubuntu LTS releases: a
-`.deb` per release, each built and smoke-tested inside its own userland, plus a
-`tar.gz` fallback and a CI matrix that builds all four on every push.
+**0.0.3 — shipped 2026-12-06.** One project, six systems: a `.deb` per target
+(Ubuntu 20.04–26.04, Astra Linux 1.7 and 2.12), each built and smoke-tested
+inside its own userland, plus a `tar.gz` fallback and a CI matrix that builds
+every target on every push.
 
 **0.0.4 — a complete Git client + navigation (next).**
 

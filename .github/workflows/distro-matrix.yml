@@ -202,6 +202,9 @@ jobs:
           if [ "${{ matrix.target }}" = ubuntu_20_04 ]; then
             export CC=gcc-10 CXX=g++-10
           fi
+          # pipefail matters: without it tee's status masks a failed build and
+          # the step would pass with no package produced.
+          set -o pipefail
           mkdir -p build/matrix/logs
           ./scripts/build-deb.sh 2>&1 | tee build/matrix/logs/${{ matrix.target }}.log
 

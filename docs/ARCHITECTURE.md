@@ -4,8 +4,8 @@
 
 ### Native shell (`shell/`)
 
-A C++20 GTK3 application using WebKitGTK 4.1, or 4.0 on Ubuntu 20.04
-(`-DANVIL_WEBKIT`). Responsibilities:
+A C++20 GTK3 application using WebKitGTK 4.1, or 4.0 on Ubuntu 20.04 and Astra
+Linux (`-DANVIL_WEBKIT`). Responsibilities:
 
 - create the main window and WebKit view;
 - inject `window.__ANVIL_BOOT__` and the `anvil` script-message handler;

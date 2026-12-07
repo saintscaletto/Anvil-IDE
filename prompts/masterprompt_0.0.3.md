@@ -1,6 +1,6 @@
 # Anvil IDE 0.0.3 — release session prompt
 
-You are working on Anvil IDE 0.0.3 ("One project, four LTS releases").
+You are working on Anvil IDE 0.0.3 ("One project, every LTS release").
 Read `PROJECT.md` at the repository root first; it is the single source of
 truth. This file is the release-specific companion: scope, invariants that are
 easy to break here, and the verification that has to pass before anything is
@@ -14,9 +14,14 @@ Do not read `prompts/masterprompt_0.0.1.md` unless the owner explicitly asks.
 time64 package names, so it could not install on 20.04 or 22.04, and a build
 started on any other release silently produced a binary for the wrong one.
 
-0.0.3 delivers **one package per Ubuntu LTS release — 20.04, 22.04, 24.04,
-26.04 — each assembled inside its own userland**, plus a `tar.gz` fallback for
-other distributions. The trackable item is IMP-016 in `PROJECT.md` §9.
+0.0.3 delivers **one package per supported system — Ubuntu 20.04, 22.04, 24.04,
+26.04 and Astra Linux 1.7, 2.12 — each assembled inside its own userland or, for
+Astra, from portable binaries and gated on the UI opening there**, plus a
+`tar.gz` fallback for other distributions. The trackable item is IMP-016 in
+`PROJECT.md` §9.
+
+Target names are `ubuntu_24_04` and `astra_1_7`, not `noble` and `orel`. The
+codenames are input aliases only.
 
 Scope is closed: no new application features. Work that belongs to 0.0.4
 (Git branches, network Git, credentials, code navigation) does not start here

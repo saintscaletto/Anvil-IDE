@@ -7,11 +7,11 @@
 | Field | Value |
 |---|---|
 | File version | 2.4 |
-| Applies to | Anvil IDE **0.0.3** (released) |
+| Applies to | Anvil IDE **0.0.3** (release candidate on `devel/0.0.3`; not merged to `main`) |
 | Last updated | 2026-12-06 |
 | Owner | Project author |
 | Repository | `github.com/saintscaletto/anvilide` |
-| Working branch | `devel/0.0.3` (0.0.3 released) |
+| Working branch | `devel/0.0.3` (0.0.3 release candidate) |
 | Current artifact | `dist/<target>/anvil_0.0.3-1_<target>_amd64.deb` for the six targets |
 | Target platform | Ubuntu 20.04–26.04 LTS, Astra Linux 1.7 and 2.12, x86_64 |
 | License | Apache-2.0 (bundled Monaco/React/Zustand are MIT) |
@@ -444,7 +444,7 @@ source .sysroot/env.sh
 
 ```bash
 ./scripts/build-distro-matrix.sh            # every release's package
-./scripts/build-distro-matrix.sh focal      # one release (codename or 20.04)
+./scripts/build-distro-matrix.sh ubuntu_20_04   # one target (aliases: focal, 20.04)
 ./scripts/build.sh release                  # this release only + production UI
 ./scripts/build.sh dev                      # debug binaries, tests enabled
 ```
@@ -485,9 +485,10 @@ project scripts.
 Package verification:
 
 ```bash
-ANVIL_SUITE=focal ./scripts/build-deb.sh           # package for this release
-./scripts/verify-deb.sh dist/focal/anvil_0.0.3-1_amd64.deb
-./scripts/smoke-deb.sh dist/focal/anvil_0.0.3-1_amd64.deb --suite focal
+./scripts/build-deb.sh                             # package for this target
+./scripts/verify-deb.sh dist/ubuntu_20_04/anvil_0.0.3-1_ubuntu_20_04_amd64.deb
+./scripts/smoke-deb.sh dist/ubuntu_20_04/anvil_0.0.3-1_ubuntu_20_04_amd64.deb \
+    --suite ubuntu_20_04
 ./scripts/build-tarball.sh                         # non-Debian fallback
 ```
 
@@ -878,7 +879,7 @@ later release does not start early unless the owner re-scopes.
 
 #### 0.0.3 — run on Ubuntu 20.04, 22.04, 24.04, and 26.04 (shipped 2026-12-06)
 
-Theme: **“One project, four LTS releases.”**
+Theme: **“One project, every LTS release.”**
 
 Today the `.deb` is built on Ubuntu 24.04 and therefore requires glibc 2.38,
 `libgtk-3-0t64`, and `libspdlog1.12-fmt9`. It cannot install on 20.04 or 22.04,
@@ -928,7 +929,8 @@ Exit criteria:
 - `anvil_0.0.3-1_*.deb` installs and starts on Ubuntu 20.04, 22.04, 24.04,
   26.04 **and Astra Linux 1.7 and 2.12**, verified by a scripted smoke test in
   the target userland for each.
-- `anvil --version`, `anvil-core --self-test`, and a GUI smoke pass on all four.
+- `anvil --version`, `anvil-core --self-test`, and a GUI smoke pass on every
+  target.
 - The dependency list on each release resolves with `apt-get install -s`.
 - No `GLIBC_*` symbol newer than the target release; checked by a script.
 - The `tar.gz` fallback runs on Debian 12.
@@ -2383,7 +2385,7 @@ A change needs an explicit security note in the PR/summary and tests when it:
 - 51 tests; `.deb` with SBOM, threat model, AppStream, bwrap AppArmor profile,
   signed local APT repo.
 
-### 0.0.3 — 2026-12-06 (released)
+### 0.0.3 — 2026-12-06 (release candidate, `devel/0.0.3`)
 
 Packages: `dist/ubuntu_20_04/`, `dist/ubuntu_22_04/`, `dist/ubuntu_24_04/`,
 `dist/ubuntu_26_04/`, `dist/astra_1_7/`, `dist/astra_2_12/`, each
