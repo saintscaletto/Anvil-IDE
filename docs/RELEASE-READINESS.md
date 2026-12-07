@@ -36,10 +36,11 @@ action. None of them is hidden by a passing script.
 
 ### 2.1 CI is green on this revision
 
-Run `47789338288` on `devel/0.0.3` succeeded on GitHub: `ui-gates`,
+Run `47804963401` on `devel/0.0.3` succeeded on GitHub: `ui-gates`,
 `lsp-clangd`, four Ubuntu jobs and both Astra jobs. Six package artifacts
 (`anvil-ubuntu_20_04`, `-ubuntu_22_04`, `-ubuntu_24_04`, `-ubuntu_26_04`,
-`-astra_1_7`, `-astra_2_12`) are uploaded.
+`-astra_1_7`, `-astra_2_12`) are uploaded, each with a `SHA256SUMS` that verifies with `sha256sum -c`
+(checked by downloading all six artifacts).
 
 Runs before it found five real problems, all fixed and re-verified: missing
 `apt-ftparchive`, interactive `tzdata`, bwrap network namespaces banned on the
