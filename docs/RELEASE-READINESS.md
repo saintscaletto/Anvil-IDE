@@ -155,8 +155,10 @@ from the shipped 0.0.2 package, which is the path existing users will take.
 
 **Action:** on 24.04 with 0.0.2 installed, `apt install ./anvil_0.0.3-1_amd64.deb`,
 confirm settings, recent projects and open tabs survive, then
-`apt remove --purge anvil` and confirm `~/.config/anvil` is left intact
-(by design) and the AppArmor profile is removed.
+`apt remove --purge anvil` and confirm `~/.config/anvil` is left intact (by
+design) and no `/etc/apparmor.d/anvil-bwrap` remains. Upgrading from 0.0.4-1
+must additionally restore the system profile: after the upgrade,
+`aa-status | grep bwrap` must still list the distribution's `bwrap` profile.
 
 ### 3.5 A production signing key
 

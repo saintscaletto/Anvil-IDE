@@ -1,3 +1,19 @@
+anvil (0.0.4-2) unstable; urgency=high
+
+  * CRITICAL: 0.0.4-1 installed /etc/apparmor.d/anvil-bwrap, a second AppArmor
+    profile attached to /usr/bin/bwrap. AppArmor allows one profile per
+    executable, so it displaced the distribution's own bwrap profile, broke
+    profile stacking, and made sandboxed image loaders (glycin) fail. Every GTK
+    application on the system then aborted on its first themed icon.
+  * The package now installs no AppArmor policy on any supported target, and
+    verify-deb.sh refuses a package that does.
+  * postinst removes the profile left by 0.0.4-1 and reloads the distribution's
+    bwrap profile, so /usr/bin/bwrap is governed by system policy again.
+  * The shell loads its window icon from a file and continues without one, so
+    a missing icon can no longer reach GTK's fatal image-missing fallback.
+
+ -- Anvil IDE Authors <anvil@localhost>  Tue, 08 Dec 2026 00:10:00 +0300
+
 anvil (0.0.4-1) unstable; urgency=medium
 
   * Anvil IDE 0.0.4: work in the editor, not around it (IMP-011, IMP-014,

@@ -192,11 +192,13 @@ WebKitGTK 2.36 and needs less of that.
 apt pulls in the recommended runtime: `bubblewrap`, `clangd-18`, `gdb` or
 `lldb`, `git`, `cmake`, `ninja-build`.
 
-On 24.04 and 26.04 the package also installs a minimal AppArmor profile for
-`/usr/bin/bwrap`, because those releases restrict unprivileged user namespaces.
-On 20.04 and 22.04 there is nothing to lift, so the profile is not shipped. If
+On 24.04 and 26.04 the package installs an AppArmor profile that grants
+`userns` to **Anvil's own binaries only**, because those releases restrict
+unprivileged user namespaces. It never touches `/usr/bin/bwrap` or any other
+shared executable: an earlier 0.0.4 build did, replaced the distribution's own
+profile, and broke the desktop, so that is now a hard packaging invariant. If
 user namespaces are blocked entirely, the language server is refused rather
-than run unsandboxed; Security Status explains why.
+than run unsandboxed, and Security Status explains why.
 
 Prefer to build it yourself? [`docs/BUILD.md`](docs/BUILD.md).
 

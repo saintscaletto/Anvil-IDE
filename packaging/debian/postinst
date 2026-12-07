@@ -12,12 +12,37 @@ fi
 if command -v update-mime-database >/dev/null 2>&1; then
     update-mime-database /usr/share/mime >/dev/null 2>&1 || true
 fi
-# Ubuntu 24.04 blocks unprivileged user namespaces by default. The shipped
-# AppArmor profile permits userns for /usr/bin/bwrap so the language-server
-# sandbox can start. If another bwrap profile is already active, loading ours
-# may fail; that is non-fatal and the existing policy remains in force.
-if [ -f /etc/apparmor.d/anvil-bwrap ] && command -v apparmor_parser >/dev/null 2>&1; then
-    apparmor_parser -r /etc/apparmor.d/anvil-bwrap >/dev/null 2>&1 || true
+
+# APPARMOR, in two parts. Both are best-effort: an install must never fail
+# because policy state on this machine is unusual.
+#
+# 1. Repair what 0.0.4-1 broke, if this install replaced it.
+#
+# 0.0.4-1 shipped /etc/apparmor.d/anvil-bwrap with `profile anvil-bwrap
+# /usr/bin/bwrap`. AppArmor allows one profile per executable, so loading it
+# displaced the distribution's own `bwrap` profile (bwrap-userns-restrict on
+# 26.04, which also defines unpriv_bwrap and the pix stacking rules glycin
+# needs). Sandboxed image loaders then failed and every GTK application could
+# abort on its first themed icon. Unloading ours is not enough: the system
+# profile is detached from the path by then and has to be reloaded.
+#
+# 2. Load the profile that grants userns to Anvil's own binaries, on the
+#    releases that restrict unprivileged user namespaces.
+if command -v apparmor_parser >/dev/null 2>&1; then
+    if [ -f /etc/apparmor.d/anvil-bwrap ]; then
+        apparmor_parser -R /etc/apparmor.d/anvil-bwrap >/dev/null 2>&1 || true
+        rm -f /etc/apparmor.d/anvil-bwrap
+        for system_profile in \
+            /etc/apparmor.d/bwrap-userns-restrict \
+            /etc/apparmor.d/bwrap; do
+            if [ -f "$system_profile" ]; then
+                apparmor_parser -r "$system_profile" >/dev/null 2>&1 || true
+            fi
+        done
+    fi
+    if [ -f /etc/apparmor.d/anvil ]; then
+        apparmor_parser -r /etc/apparmor.d/anvil >/dev/null 2>&1 || true
+    fi
 fi
 
 exit 0

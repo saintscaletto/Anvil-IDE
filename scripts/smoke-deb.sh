@@ -165,6 +165,22 @@ run_installed() {
     env ANVIL_CONFIG_DIR="$CONFIG" ANVIL_CACHE_DIR="$CACHE" "$@"
 }
 
+# The package may only confine its OWN binaries. 0.0.4-1 attached a profile to
+# /usr/bin/bwrap, displaced the distribution's profile, and broke sandboxed
+# image loaders for the whole desktop. Snapshot every system-wide profile (all
+# of /etc/apparmor.d except our own file) and the loaded policy, then prove the
+# install changed neither.
+APPARMOR_SNAPSHOT=""
+APPARMOR_LOADED_BEFORE=""
+if [ -d /etc/apparmor.d ]; then
+    APPARMOR_SNAPSHOT="$(cd /etc/apparmor.d && find . -maxdepth 1 -type f \
+        ! -name 'anvil' ! -name 'anvil-bwrap' -print0 2>/dev/null |
+        sort -z | xargs -0 -r sha256sum 2>/dev/null || true)"
+fi
+if command -v aa-status >/dev/null 2>&1; then
+    APPARMOR_LOADED_BEFORE="$(aa-status 2>/dev/null | sort || true)"
+fi
+
 if [ "$DO_INSTALL" = "1" ] && command -v dpkg >/dev/null 2>&1; then
     if dpkg -i "$DEB" >/tmp/anvil-dpkg-install.log 2>&1; then
         pass "dpkg -i installs the package"
@@ -172,6 +188,52 @@ if [ "$DO_INSTALL" = "1" ] && command -v dpkg >/dev/null 2>&1; then
         tail -20 /tmp/anvil-dpkg-install.log >&2
         fail "dpkg -i failed"
     fi
+    if [ -e /etc/apparmor.d/anvil-bwrap ]; then
+        fail "the package installed /etc/apparmor.d/anvil-bwrap; policy for /usr/bin/bwrap must never ship"
+    fi
+    # 24.04/26.04 ship a profile for our own binaries; 20.04/22.04/Astra do not.
+    if [ -e /etc/apparmor.d/anvil ]; then
+        case "$SUITE" in
+            ubuntu_24_04|ubuntu_26_04) ;;
+            *) fail "a userns profile was installed on a release that does not restrict userns" ;;
+        esac
+        # The attachment lines are the dangerous part: they must name only our
+        # binaries, never /usr/bin/bwrap or another shared executable.
+        for attachment in $(awk '/^[[:space:]]*profile[[:space:]]/ {
+                for (i = 1; i <= NF; i++) if ($i ~ /^\//) { print $i; next }
+            }' /etc/apparmor.d/anvil); do
+            case "$attachment" in
+                /usr/bin/anvil|/usr/lib/anvil/anvil-core|/usr/lib/anvil/anvil-git-credential)
+                    ;;
+                *) fail "the installed profile attaches to $attachment, which the package does not own" ;;
+            esac
+        done
+        if command -v apparmor_parser >/dev/null 2>&1; then
+            apparmor_parser -Q -T /etc/apparmor.d/anvil ||
+                fail "the installed AppArmor profile does not parse"
+        fi
+    fi
+    if [ -n "$APPARMOR_SNAPSHOT" ]; then
+        NOW="$(cd /etc/apparmor.d && find . -maxdepth 1 -type f \
+            ! -name 'anvil' ! -name 'anvil-bwrap' -print0 2>/dev/null |
+            sort -z | xargs -0 -r sha256sum 2>/dev/null || true)"
+        [ "$NOW" = "$APPARMOR_SNAPSHOT" ] ||
+            fail "the package changed a system AppArmor profile it does not own"
+    fi
+    # Our profile is loaded on top of the system's, so the system's entries must
+    # still be present afterwards; nothing of theirs may disappear.
+    if [ -n "$APPARMOR_LOADED_BEFORE" ] && command -v aa-status >/dev/null 2>&1; then
+        APPARMOR_LOADED_AFTER="$(aa-status 2>/dev/null | sort || true)"
+        while IFS= read -r line; do
+            [ -z "$line" ] && continue
+            [ "$line" = "apparmor module is loaded." ] && continue
+            printf '%s\n' "$APPARMOR_LOADED_AFTER" | grep -Fqx -- "$line" ||
+                fail "the package changed loaded AppArmor policy: '$line' disappeared"
+        done <<EOF
+$APPARMOR_LOADED_BEFORE
+EOF
+    fi
+    pass "no policy for system binaries; system AppArmor profiles untouched"
     INSTALLED_BIN="/usr/bin/anvil"
     INSTALLED_CORE="/usr/lib/anvil/anvil-core"
     INSTALLED_UI="/usr/share/anvil/ui"

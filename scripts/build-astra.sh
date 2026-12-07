@@ -48,7 +48,7 @@ REPACK_BUILD="$ROOT/build/repack/ubuntu_20_04"
 FOCAL_ROOTFS="$ROOT/build/matrix/ubuntu_20_04/rootfs"
 FOCAL_WORK="$ROOT/build/matrix/ubuntu_20_04/rootfs-work"
 DIST="$ROOT/dist/$SUITE"
-VERSION="$("$ROOT/scripts/check-version.sh" --print)-1"
+VERSION="$("$ROOT/scripts/check-version.sh" --print)-$(anvil_package_revision)"
 
 echo "== target =="
 anvil_release_label "$SUITE"

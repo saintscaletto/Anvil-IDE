@@ -46,7 +46,7 @@ if ! anvil_matrix_is_supported "$SUITE"; then
     echo "error: '$SUITE' is not a native build target; use scripts/build-astra.sh" >&2
     exit 1
 fi
-VERSION="${UPSTREAM}${PRE:+~${PRE}}-1"
+VERSION="${UPSTREAM}${PRE:+~${PRE}}-$(anvil_package_revision)"
 
 # The package must be assembled in the userland it targets. Building a 20.04
 # package on 26.04 would record 26.04 dependencies and a 2.43 glibc floor.
@@ -154,9 +154,14 @@ install -m755 "$ROOT/packaging/debian/postinst" "$STAGE/DEBIAN/postinst"
 install -m755 "$ROOT/packaging/debian/prerm" "$STAGE/DEBIAN/prerm"
 install -m755 "$ROOT/packaging/debian/postrm" "$STAGE/DEBIAN/postrm"
 
-# The AppArmor profile is a conffile only where it is installed.
-if [ -f "$STAGE/etc/apparmor.d/anvil-bwrap" ]; then
-    printf '/etc/apparmor.d/anvil-bwrap\n' > "$STAGE/DEBIAN/conffiles"
+# The AppArmor profile for Anvil's own binaries is a conffile, so an
+# administrator's edits survive an upgrade. Nothing else lives under /etc.
+if [ -f "$STAGE/etc/apparmor.d/anvil" ]; then
+    printf '/etc/apparmor.d/anvil\n' > "$STAGE/DEBIAN/conffiles"
+fi
+if [ -e "$STAGE/etc/apparmor.d/anvil-bwrap" ]; then
+    echo "error: staged tree still contains the removed bwrap profile" >&2
+    exit 1
 fi
 
 # Ensure metadata files were not accidentally made executable.

@@ -1655,6 +1655,114 @@ hidden dependency on fixture state left by an earlier run.
 
 ---
 
+### BUG-016 — the package replaced the system AppArmor profile for bwrap and broke the desktop
+
+- Status: FIXED (0.0.4-2)
+- Severity: **P0, Critical.** Installed system-wide damage, not a crash in Anvil
+  alone: every GTK application on the machine could abort.
+- Area: packaging (AppArmor profile), maintainer scripts, shell window icon
+- Found in: 0.0.4-1, by the owner on Ubuntu 26.04
+- Environment: Ubuntu 24.04 and 26.04 (the releases where the profile was
+  shipped); the installation itself is the damage, so the runtime failure
+  follows on any desktop using sandboxed image loaders
+
+**Steps to reproduce**
+1. `sudo apt install ./anvil_0.0.4-1_ubuntu_26_04_amd64.deb`
+2. Start Anvil, or any GTK application that draws an image or a window control.
+
+**Expected**
+Anvil runs; nothing else on the system changes.
+
+**Actual**
+```
+Gtk-WARNING: Could not load a pixbuf from icon theme.
+Gtk:ERROR:gtkiconhelper.c:495:ensure_surface_for_gicon: assertion failed
+  (error == NULL): Failed to load /usr/share/icons/Yaru/16x16/status/image-missing.png:
+  Loader process exited early with status '1'
+Command: "bwrap" "--unshare-all" ... "/usr/libexec/glycin-loaders/2+/glycin-image-rs"
+Bail out! ... Аварийный останов (core dumped) anvil .
+```
+The owner had to reinstall the GNOME desktop.
+
+**Root cause**
+The package installed a **second** AppArmor profile attached to
+`/usr/bin/bwrap` (`profile anvil-bwrap /usr/bin/bwrap`). AppArmor permits one
+profile per executable, so loading it displaced the distribution's own profile
+— `bwrap-userns-restrict` on 26.04, which defines `bwrap` *and* `unpriv_bwrap`
+and the `pix /** -> &bwrap//&unpriv_bwrap` stacking rules that glycin's bwrap
+sandbox depends on. With the system profile displaced, the sandboxed image
+loader exited 1, GDK-Pixbuf had no PNG decoder for the fallback, and GTK treats
+a failed `image-missing` lookup as fatal (`g_error`), aborting the process.
+Because the profile attaches to a **system-wide** binary, this was never
+Anvil-specific: it took down the desktop.
+
+**Resolution (0.0.4-2)**
+- The package attaches AppArmor policy **only to its own three binaries**
+  (`/usr/bin/anvil`, `/usr/lib/anvil/anvil-core`,
+  `/usr/lib/anvil/anvil-git-credential`), and only on 24.04/26.04 where
+  unprivileged user namespaces are restricted. It never attaches to
+  `/usr/bin/bwrap` or any other shared executable; `stage-deb.sh` and
+  `verify-deb.sh` both parse the attachment stanzas and refuse a package that
+  names a path the package does not install.
+- `postinst` removes the profile left by 0.0.4-1 (`apparmor_parser -R`), deletes
+  the file, and **reloads the distribution's own** `bwrap-userns-restrict` /
+  `bwrap` profile so `/usr/bin/bwrap` is governed by system policy again.
+  `postrm` does the same on purge for an installation that was never upgraded.
+- The shell no longer resolves its window icon by name
+  (`gtk_window_set_icon_name`), which is the one themed-icon lookup Anvil
+  controlled; it loads a packaged PNG and continues if that fails. A binary
+  gate in `verify-deb.sh` keeps the symbol from returning.
+- `smoke-deb.sh` snapshots `/etc/apparmor.d/*bwrap*` and the loaded `aa-status`
+  entries before installing and fails if either changed.
+- CI's "allow bwrap user namespaces" step is now explicitly a **runner** fix:
+  it reloads the distribution profile, or writes the canonical minimal one, and
+  never installs a file from this repository.
+- Fail-closed is unchanged: where unprivileged user namespaces are restricted
+  and no policy grants them, Anvil refuses to start clangd and explains why.
+
+**Lesson recorded as an invariant:** a package may adjust its own installation,
+never the security policy of a binary it does not own. AppArmor attachments are
+global, and a second profile is not additive.
+
+---
+
+### BUG-017 — a stale CMake cache made every build look like a broken tree
+
+- Status: FIXED (0.0.4)
+- Severity: P2 (developer and CI ergonomics, no shipped artifact affected)
+- Area: build scripts
+- Found in: 0.0.4
+- Environment: any machine where the CMake generator path recorded in an
+  existing build tree stops existing
+
+**Steps to reproduce**
+1. Configure `build/tests` while `ninja` resolves to a path under `/tmp` (a
+   sysroot, a temporary package tree, a symlink in `~/.local/bin`).
+2. Remove that path, then run `./scripts/test.sh`.
+3. Run `./scripts/build-tarball.sh` on the same machine.
+
+**Expected**
+The tree configures with the ninja that is installed now.
+
+**Actual**
+```
+CMake Error at CMakeLists.txt:13 (project):
+  Running '/home/<user>/.local/bin/ninja' '--version' failed: no such file or directory
+```
+The failure names `project()` and points at `CMakeLists.txt`, so it reads like a
+broken build file. The cache's `CMAKE_MAKE_PROGRAM` was the real problem, and
+because `scripts/build-tarball.sh` reuses the same cache, the fallback artifact
+failed too.
+
+**Resolution (0.0.4)**
+`anvil_cmake_generator_args` in `scripts/lib/distro.sh` resolves ninja now and
+passes `-DCMAKE_MAKE_PROGRAM` on every configure, so a dead cached path is
+replaced instead of reused. `scripts/test.sh` and `scripts/build.sh` use it.
+`build-distro-matrix.sh` was unaffected because it configures fresh trees per
+target.
+
+---
+
 ## 9. Improvements
 
 <!-- BEGIN OWNER IMPROVEMENTS -->

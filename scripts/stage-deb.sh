@@ -58,16 +58,55 @@ install -Dm644 "$ROOT/assets/anvil.svg" "$TARGET/usr/share/icons/hicolor/scalabl
 install -Dm644 "$ROOT/packaging/debian/anvil.desktop" "$TARGET/usr/share/applications/anvil.desktop"
 install -Dm644 "$ROOT/packaging/debian/anvil.metainfo.xml" "$TARGET/usr/share/metainfo/dev.anvil.Anvil.metainfo.xml"
 
-# The bwrap AppArmor profile only matters where unprivileged user namespaces
-# are restricted (Ubuntu 23.10+). Shipping it on 20.04/22.04 would install a
-# conffile that no kernel policy loads, so it is staged conditionally.
-if anvil_needs_userns_apparmor "$SUITE"; then
+# APPARMOR: a profile for Anvil's own binaries only, and only where the
+# distribution restricts unprivileged user namespaces (24.04, 26.04).
+#
+# 0.0.4-1 shipped a profile attached to /usr/bin/bwrap. AppArmor allows one
+# profile per executable, so it displaced the distribution's own `bwrap`
+# profile (and its `unpriv_bwrap` stacking rules), broke sandboxed image
+# loaders, and took the whole desktop down (BUG-016). Attaching policy to a
+# shared system binary is never acceptable; confining our own executables gives
+# the core the `userns` permission it needs and touches nothing else.
+if anvil_needs_own_userns_profile "$SUITE"; then
     install -d "$TARGET/etc/apparmor.d"
-    install -Dm644 "$ROOT/packaging/debian/anvil-bwrap.apparmor" "$TARGET/etc/apparmor.d/anvil-bwrap"
-    echo "apparmor: bwrap userns profile included ($(anvil_release_label "$SUITE"))"
+    install -Dm644 "$ROOT/packaging/debian/anvil.apparmor" "$TARGET/etc/apparmor.d/anvil"
+    echo "apparmor: own-binary userns profile included ($(anvil_release_label "$SUITE"))"
 else
-    echo "apparmor: bwrap userns profile not needed on $(anvil_release_label "$SUITE")"
+    echo "apparmor: userns not restricted on $(anvil_release_label "$SUITE"); no profile"
 fi
+
+# Invariant: nothing this package ships may attach an AppArmor profile to a
+# binary it does not own.
+# Extract the attachment path from each `profile <name> <path>` stanza and
+# refuse anything that names a binary this package does not install. This is the
+# invariant 0.0.4-1 violated: it attached a profile to /usr/bin/bwrap, a shared
+# system binary, displaced the distribution's own profile, and broke the
+# desktop (BUG-016).
+profile_attachments() {
+    awk '/^[[:space:]]*profile[[:space:]]/ {
+        for (i = 1; i <= NF; i++) {
+            if ($i ~ /^\//) { print $i; next }
+        }
+    }' "$1"
+}
+
+owned_attachment() {
+    case "$1" in
+        /usr/bin/anvil|/usr/lib/anvil/anvil-core|/usr/lib/anvil/anvil-git-credential)
+            return 0 ;;
+        *) return 1 ;;
+    esac
+}
+
+for profile_file in "$TARGET"/etc/apparmor.d/*; do
+    [ -f "$profile_file" ] || continue
+    for attachment in $(profile_attachments "$profile_file"); do
+        if ! owned_attachment "$attachment"; then
+            echo "error: $(basename "$profile_file") attaches to $attachment, which this package does not own" >&2
+            exit 1
+        fi
+    done
+done
 
 install -Dm644 "$ROOT/packaging/debian/copyright" "$TARGET/usr/share/doc/anvil/copyright"
 install -Dm644 "$ROOT/LICENSE" "$TARGET/usr/share/doc/anvil/LICENSE"

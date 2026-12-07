@@ -137,22 +137,50 @@ anvil_default_compiler() {
     esac
 }
 
-# Ubuntu 23.10 and later restrict unprivileged user namespaces through
-# AppArmor. 24.04 is the first LTS where the bwrap profile is required; on
-# older releases and on Astra it would be a dead file.
-anvil_needs_userns_apparmor() {
+# Ubuntu 24.04 and 26.04 restrict unprivileged user namespaces through
+# AppArmor, so a process that is not confined by a profile allowing `userns`
+# cannot create one. Anvil ships a profile for its OWN binaries on those
+# targets (`/etc/apparmor.d/anvil`). It never attaches policy to
+# /usr/bin/bwrap: 0.0.4-1 did, displaced the distribution's profile, and broke
+# the desktop (BUG-016).
+anvil_needs_own_userns_profile() {
     case "$1" in
         ubuntu_24_04|ubuntu_26_04) return 0 ;;
         *) return 1 ;;
     esac
 }
 
+# Ubuntu 24.04 and later ship time64 library names: libgtk-3-0t64 instead of
+# libgtk-3-0. Only the package metadata differs; dpkg-shlibdeps is still the
+# source of truth, this predicate only chooses which name to *expect* in a
+# regression check.
+anvil_uses_time64_names() {
+    case "$1" in
+        ubuntu_24_04|ubuntu_26_04) return 0 ;;
+        *) return 1 ;;
+    esac
+}
+
+# ANVIL NEVER INSTALLS APPARMOR POLICY.
+#
+# 0.0.4-1 shipped /etc/apparmor.d/anvil-bwrap, a second profile attached to
+# /usr/bin/bwrap. AppArmor allows one profile per executable, so it displaced
+# the distribution's own `bwrap` profile (bwrap-userns-restrict on 26.04) and
+# broke glycin's sandboxed image loaders: every GTK application on the system
+# then aborted on the first themed icon. An IDE must never take over a
+# system-wide binary's security profile. If userns is restricted, Anvil fails
+# closed and explains it; the distribution, not the package, decides the policy.
+#
 # The Debian version is the same for every platform: it describes the
 # software. The platform is part of the artifact *file name* (see
-# anvil_package_filename), so two platforms are distinguishable by name without
-# inventing version strings that differ only by distribution.
+# anvil_package_filename).
+#
+# The revision is part of the Debian version, not the artifact name, and it is
+# what makes `apt install ./anvil_....deb` an upgrade rather than a no-op. 2 is
+# the 0.0.4-1 defect above: a user who installed 0.0.4-1 must be able to
+# upgrade to the fix.
 anvil_package_revision() {
-    printf '1\n'
+    printf '2\n'
 }
 
 # Artifact file name for a package: anvil_<version>_<target>_<arch>.deb.
@@ -324,4 +352,23 @@ anvil_release_label() {
     local target="$1"
     printf '%s %s (%s)\n' "$(anvil_distro_name "$target")" \
         "$(anvil_release_version "$target")" "$target"
+}
+
+# Ninja and the CMake cache.
+#
+# A build tree remembers the absolute path of the generator it was configured
+# with (CMAKE_MAKE_PROGRAM). If that path disappears — a tool installed under
+# /tmp, a removed symlink in ~/.local/bin, a moved sysroot — every later
+# `cmake --build` fails with "no such file or directory" from inside
+# project(), which reads like a broken CMakeLists instead of a dead tool path.
+# The configure step therefore always names the ninja that exists right now.
+anvil_cmake_generator_args() {
+    local ninja
+    ninja="$(command -v ninja 2>/dev/null || true)"
+    [ -n "$ninja" ] || ninja=/usr/bin/ninja
+    if [ ! -x "$ninja" ]; then
+        echo "error: ninja is not installed; install ninja-build" >&2
+        return 1
+    fi
+    printf -- '-G\nNinja\n-DCMAKE_MAKE_PROGRAM=%s\n' "$ninja"
 }

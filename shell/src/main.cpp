@@ -999,6 +999,46 @@ gboolean startup_timeout(gpointer user_data) {
     return G_SOURCE_REMOVE;
 }
 
+// The window icon is loaded from a file, never from the icon theme.
+//
+// 0.0.4-1 could break a system's image loaders by installing an AppArmor
+// profile that displaced the distribution's own bwrap profile. When that
+// happened, resolving a *named* icon ended in GTK's "image-missing" fallback,
+// and GTK treats a failed fallback as fatal (the g_error assertion in
+// gtkiconhelper.c), which aborts the process before the window is shown. A
+// file load that fails is just a missing icon: the editor still starts, which
+// is what a user needs from an IDE on a damaged system.
+//
+// The paths cover the installed package (/usr/share/icons/...) and a tarball
+// unpacked anywhere (share/anvil/ui next to share/icons/...).
+void set_window_icon(GtkWindow* window, const std::string& ui_dir) {
+    std::vector<std::filesystem::path> candidates{
+        "/usr/share/icons/hicolor/512x512/apps/anvil.png",
+        "/usr/share/icons/hicolor/256x256/apps/anvil.png",
+    };
+    if (!ui_dir.empty()) {
+        const std::filesystem::path ui(ui_dir);
+        candidates.push_back(ui / ".." / ".." / "icons" / "hicolor" / "512x512" /
+                             "apps" / "anvil.png");
+        candidates.push_back(ui / ".." / "icons" / "hicolor" / "512x512" / "apps" /
+                             "anvil.png");
+    }
+    for (const auto& candidate : candidates) {
+        std::error_code ec;
+        if (!std::filesystem::is_regular_file(candidate, ec)) continue;
+        GError* error = nullptr;
+        GdkPixbuf* pixbuf = gdk_pixbuf_new_from_file(candidate.string().c_str(), &error);
+        if (pixbuf == nullptr) {
+            // A broken loader is not a reason to refuse to start.
+            if (error != nullptr) g_error_free(error);
+            continue;
+        }
+        gtk_window_set_icon(window, pixbuf);
+        g_object_unref(pixbuf);
+        return;
+    }
+}
+
 void on_activate(GtkApplication* application, gpointer user_data) {
     auto* app = static_cast<ShellApp*>(user_data);
     app->application = application;
@@ -1007,7 +1047,7 @@ void on_activate(GtkApplication* application, gpointer user_data) {
     gtk_window_set_title(app->window, "Anvil IDE");
     gtk_window_set_default_size(app->window, 1400, 900);
     gtk_window_set_position(app->window, GTK_WIN_POS_CENTER);
-    gtk_window_set_icon_name(app->window, "anvil");
+    set_window_icon(app->window, app->options.ui_dir);
 
     app->content_manager = webkit_user_content_manager_new();
     webkit_user_content_manager_register_script_message_handler(app->content_manager,

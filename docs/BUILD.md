@@ -476,14 +476,41 @@ pre-release before the final package.
 ## AppArmor and user namespaces
 
 Ubuntu 23.10 and later restrict unprivileged user namespaces through AppArmor.
-The packages for 24.04 and 26.04 install a minimal profile for `/usr/bin/bwrap`
-that grants `userns`; it is a conffile and is removed on purge. On 20.04 and
-22.04, and on Astra, the profile is **not** shipped — there is no restriction to
-lift and the file would be dead weight.
 
-If user namespaces are blocked entirely (containers, some hardened kernels), the
-language server is refused rather than run unsandboxed, and Security Status shows
-the exact reason from `anvil-core --self-test`.
+**The package attaches AppArmor policy only to its own three binaries.** On
+24.04 and 26.04 it installs `/etc/apparmor.d/anvil`, a conffile with three
+`flags=(unconfined)` stanzas that grant `userns` to `/usr/bin/anvil`,
+`/usr/lib/anvil/anvil-core` and `/usr/lib/anvil/anvil-git-credential`. On 20.04,
+22.04 and Astra nothing is installed: there is no restriction to lift.
+`stage-deb.sh` and `verify-deb.sh` parse the attachment stanzas and refuse a
+package that names any path it does not install.
+
+This is deliberately strict, and 0.0.4-1 is the reason. It shipped
+`/etc/apparmor.d/anvil-bwrap`, a second profile attached to `/usr/bin/bwrap`.
+AppArmor allows one profile per executable, so it displaced the distribution's
+`bwrap` profile (`bwrap-userns-restrict`, which also defines `unpriv_bwrap` and
+the `pix` stacking rules glycin depends on), broke sandboxed image loaders, and
+made every GTK application on the system abort on its first themed icon. A
+second AppArmor profile is not additive; it replaces.
+
+If user namespaces are blocked entirely (containers, some hardened kernels, a
+distribution that grants nothing), the language server is refused rather than
+run unsandboxed, and Security Status shows the exact reason from
+`anvil-core --self-test`. Anvil's own profile is what grants it namespace creation; it is loaded by
+`postinst` and removed on purge. A hardened site can tighten it through
+`/etc/apparmor.d/local/anvil`.
+
+If bwrap is denied even with Anvil's profile loaded, the distribution's own
+policy for `/usr/bin/bwrap` is what to check (26.04 ships
+`bwrap-userns-restrict`; 24.04 ships none). Anvil does not install or reload
+policy for a binary it does not own:
+
+```bash
+aa-status | grep -i bwrap
+```
+
+`scripts/smoke-deb.sh` snapshots `/etc/apparmor.d/*bwrap*` and the loaded
+`aa-status` entries before installing the package and fails if either changes.
 
 ## Reading CI
 

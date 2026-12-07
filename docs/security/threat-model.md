@@ -133,16 +133,24 @@ clangd, and consume the private cache. This is a residual risk, not a VM
 boundary.
 
 Ubuntu 23.10 and later (24.04 and 26.04 in the matrix) restrict unprivileged
-user namespaces through AppArmor. The
-package installs `/etc/apparmor.d/anvil-bwrap`, an unconfined profile whose only
-purpose is to grant the `userns` permission to `/usr/bin/bwrap`; bubblewrap
-still performs the namespace and seccomp isolation. Without this profile,
-bwrap fails with `setting up uid map: Permission denied`. The profile is a
-conffile, is loaded by `postinst` when `apparmor_parser` is present, and is
-removed on purge. On systems that block user namespaces entirely (including
-some containers), release builds fail closed and language-server startup is
-refused. The UI shows the reason and the security status. There is no silent
-unsandboxed fallback.
+user namespaces through AppArmor. Anvil ships a profile that attaches to **its
+own three binaries only** (`/etc/apparmor.d/anvil`, `flags=(unconfined)` with
+`userns`) and to nothing else. If unprivileged user namespaces are denied
+anyway, bwrap fails with `setting up uid map: Permission denied`, release
+builds fail closed, and language-server startup is refused with the reason
+shown in the UI. There is no silent unsandboxed fallback.
+
+This is a security invariant, not a packaging preference. 0.0.4-1 shipped
+`/etc/apparmor.d/anvil-bwrap`, a second profile attached to `/usr/bin/bwrap`.
+AppArmor allows one profile per executable, so it **displaced** the
+distribution's `bwrap` profile (`bwrap-userns-restrict`, which also defines
+`unpriv_bwrap` and the `pix` stacking rules), broke sandboxed image loaders for
+every GTK application, and took the desktop down (BUG-016). An AppArmor
+attachment is global: a package that adds a "harmless" profile for a shared
+binary silently rewrites another component's sandbox. Anvil therefore confines only
+its own executables, and both `stage-deb.sh` and `verify-deb.sh` parse the
+profile's attachment stanzas and fail a package that names a binary it does not
+install.
 
 ### 4.4 IPC validation and UI compromise
 

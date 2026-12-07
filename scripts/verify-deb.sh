@@ -84,20 +84,55 @@ dpkg-deb -x "$DEB" "$EXTRACT"
 [ -f "$EXTRACT/usr/share/icons/hicolor/256x256/apps/anvil.png" ] || fail "icon missing"
 [ -f "$EXTRACT/usr/share/doc/anvil/sbom.json" ] || fail "SBOM missing"
 [ -f "$EXTRACT/usr/share/doc/anvil/threat-model.md" ] || fail "threat model missing"
-if anvil_needs_userns_apparmor "$SUITE"; then
-    [ -f "$EXTRACT/etc/apparmor.d/anvil-bwrap" ] || fail "bwrap AppArmor profile missing"
-    grep -q 'userns,' "$EXTRACT/etc/apparmor.d/anvil-bwrap" || fail "AppArmor profile does not permit userns"
+# HARD INVARIANT: the package may only ship AppArmor policy for its OWN
+# binaries, and only on releases that restrict unprivileged user namespaces.
+#
+# 0.0.4-1 shipped /etc/apparmor.d/anvil-bwrap, a profile attached to
+# /usr/bin/bwrap. AppArmor allows one profile per executable, so it displaced
+# the distribution's own `bwrap` profile and broke sandboxed image loaders for
+# the whole desktop. A release that ships policy for a shared system binary is
+# broken even if every other check passes.
+profile_attachments() {
+    awk '/^[[:space:]]*profile[[:space:]]/ {
+        for (i = 1; i <= NF; i++) {
+            if ($i ~ /^\//) { print $i; next }
+        }
+    }' "$1"
+}
+
+owned_attachment() {
+    case "$1" in
+        /usr/bin/anvil|/usr/lib/anvil/anvil-core|/usr/lib/anvil/anvil-git-credential)
+            return 0 ;;
+        *) return 1 ;;
+    esac
+}
+
+for profile_file in "$EXTRACT"/etc/apparmor.d/*; do
+    [ -f "$profile_file" ] || continue
+    for attachment in $(profile_attachments "$profile_file"); do
+        owned_attachment "$attachment" ||
+            fail "$(basename "$profile_file") attaches to $attachment, which the package does not own"
+    done
+done
+
+if anvil_needs_own_userns_profile "$SUITE"; then
+    [ -f "$EXTRACT/etc/apparmor.d/anvil" ] ||
+        fail "userns profile for Anvil's own binaries is missing on $(anvil_release_label "$SUITE")"
+    grep -q 'userns,' "$EXTRACT/etc/apparmor.d/anvil" ||
+        fail "the Anvil profile does not grant userns"
     if command -v apparmor_parser >/dev/null 2>&1; then
-        apparmor_parser -Q -T "$EXTRACT/etc/apparmor.d/anvil-bwrap" ||
-            fail "AppArmor profile syntax is invalid"
+        apparmor_parser -Q -T "$EXTRACT/etc/apparmor.d/anvil" ||
+            fail "the Anvil AppArmor profile does not parse"
     else
-        # The profile ships on this release, so its syntax has to be verified.
-        warn "apparmor_parser is missing; the shipped profile was not parsed"
+        warn "apparmor_parser is missing; the shipped profile was not parsed here"
     fi
-elif [ -e "$EXTRACT/etc/apparmor.d/anvil-bwrap" ]; then
-    fail "bwrap AppArmor profile shipped on a release that does not need it"
+    pass "package layout (own-binary userns profile, no policy for system binaries)"
+else
+    [ ! -e "$EXTRACT/etc/apparmor.d" ] ||
+        fail "an AppArmor profile shipped on a release that does not restrict userns"
+    pass "package layout (no AppArmor policy on this release)"
 fi
-pass "package layout (AppArmor profile $(anvil_needs_userns_apparmor "$SUITE" && echo included || echo not needed))"
 
 LISTING="$(dpkg-deb -c "$DEB")" || fail "cannot list package contents"
 if printf '%s\n' "$LISTING" | grep -Eq '\.sysroot|/build/|/tmp/|anvil-test-key|/gnupg/'; then
@@ -231,13 +266,24 @@ for binary in "$EXTRACT/usr/bin/anvil" "$EXTRACT/usr/lib/anvil/anvil-core"; do
 done
 pass "no RPATH and all shared libraries resolve"
 
+# The shell must not resolve *named* icons from the GTK theme.
+#
+# 0.0.4-1 did (gtk_window_set_icon_name), and on a system whose pixbuf
+# loaders were broken GTK's "image-missing" fallback turned a missing icon into
+# a fatal assertion. Loading our own file and continuing when it fails removes
+# that path; this gate stops it from coming back.
+if objdump -T "$EXTRACT/usr/bin/anvil" | grep -q 'gtk_window_set_icon_name'; then
+    fail "the shell resolves named icons from the theme; a broken icon theme aborts the process"
+fi
+pass "shell loads its icon from a file, not from the theme"
+
 "$ROOT/scripts/check-glibc-symbols.sh" "$SUITE" \
     "$EXTRACT/usr/bin/anvil" "$EXTRACT/usr/lib/anvil/anvil-core" >/dev/null ||
     fail "binary requires a glibc newer than $(anvil_release_label "$SUITE")"
 pass "glibc symbol floor within $(anvil_glibc_floor "$SUITE")"
 
 DEPENDS="$(dpkg-deb -f "$DEB" Depends)"
-if anvil_needs_userns_apparmor "$SUITE"; then
+if anvil_uses_time64_names "$SUITE"; then
     echo "$DEPENDS" | grep -Eq 'libgtk-3-0t64' ||
         fail "libgtk-3-0t64 is not in Depends on $(anvil_release_label "$SUITE")"
 else

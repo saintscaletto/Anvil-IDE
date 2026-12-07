@@ -25,7 +25,8 @@ if [ "$SUITE" = "ubuntu_20_04" ]; then
 fi
 
 "$ROOT/scripts/check-version.sh"
-cmake -S "$ROOT" -B "$BUILD_DIR" -G Ninja \
+mapfile -t GENERATOR < <(anvil_cmake_generator_args)
+cmake -S "$ROOT" -B "$BUILD_DIR" "${GENERATOR[@]}" \
     -DCMAKE_BUILD_TYPE=Debug \
     -DANVIL_BUILD_SHELL=OFF \
     -DANVIL_BUILD_TESTS=ON \

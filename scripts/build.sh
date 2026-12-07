@@ -108,7 +108,8 @@ if [ -n "${ANVIL_EXTRA_CMAKE_ARGS:-}" ]; then
     done
 fi
 
-cmake -S "$ROOT" -B "$BUILD_DIR" -G Ninja \
+mapfile -t GENERATOR < <(anvil_cmake_generator_args)
+cmake -S "$ROOT" -B "$BUILD_DIR" "${GENERATOR[@]}" \
     -DCMAKE_BUILD_TYPE="$CMAKE_BUILD_TYPE" \
     -DANVIL_BUILD_SHELL=ON \
     -DANVIL_BUILD_TESTS="$TESTS" \
