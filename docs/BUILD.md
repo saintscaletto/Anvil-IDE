@@ -253,6 +253,37 @@ machine's absolute path.
 
 CI runs this in the same `lsp-clangd` job as `test-clangd.sh`.
 
+## Network Git and credentials
+
+```bash
+./scripts/test-git-network.sh
+```
+
+This is the IMP-014 gate and it uses no fakes:
+
+- a throwaway CA and an HTTPS server on `127.0.0.1` that refuses every request
+  without the right HTTP Basic credential, fronting a real bare repository
+  through `git http-backend`;
+- the token is stored with the product's own `git/credentialStore`, so it goes
+  to the system keyring exactly as it does on a desktop;
+- Git, spawned by the core, invokes `anvil-git-credential`, which reads the
+  keyring, and the push is accepted — the core never sees the token;
+- a wrong token fails with a JSON-RPC error, and re-storing the right one makes
+  the retry succeed;
+- every file under the config dir, the cache, the client `.git`, the remote and
+  the core's stderr is scanned for the token;
+- `git/credentialErase` removes it from the keyring.
+
+TLS is not weakened: the client trusts the throwaway CA through the
+repository's own `http.sslCAInfo`, and `GIT_SSL_NO_VERIFY` is never set. The
+core refuses plain `http://` URLs, so the remote is added by Git inside the
+test repository, as an existing checkout already has it.
+
+The script needs a session bus with a Secret Service. It exits 2 with an
+explanation when there is none, because the gate cannot be honestly skipped.
+CI runs it inside `dbus-run-session` with `gnome-keyring-daemon --unlock`, the
+same way it was verified locally.
+
 `ANVIL_TEST_BUILD_DIR` selects the debug build tree (default `build/tests`).
 
 ## UI checks

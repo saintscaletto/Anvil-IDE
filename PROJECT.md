@@ -2565,6 +2565,16 @@ target cannot be built, that is a release blocker, not a footnote.
       (`./scripts/test-clangd.sh`): hover, go-to-definition into a project
       header, completion. The fake-server unit test alone does not satisfy
       this.
+- [ ] Code navigation verified against **real clangd**
+      (`./scripts/test-nav-clangd.sh`): document symbols, references across
+      files, a rename preview that reaches disk, the stale-payload conflict,
+      and clangd's own rejection of an invalid name. Needed from 0.0.4.
+- [ ] Network Git and credentials verified against a **real authenticated
+      remote** (`./scripts/test-git-network.sh`): an HTTPS push that the remote
+      accepts only with the stored token, a wrong token that fails cleanly, and
+      a scan proving the token is absent from config, cache and logs. Needed
+      from 0.0.4; it needs a session bus with a Secret Service, and exits 2
+      (not "pass") when there is none.
 - [ ] `npm run typecheck`, `npm run build`, `npm run check:contrast`, and
       `npm run check:i18n` pass for UI changes.
 - [ ] E2E/screenshot evidence exists for UI changes (0.0.2 evidence:
