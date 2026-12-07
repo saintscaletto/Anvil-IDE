@@ -60,8 +60,22 @@ echo "note:        repack target — binaries are built on Ubuntu 20.04"
 # 1. Portable binaries, shared by both Astra releases. Header-only spdlog (Astra
 #    has no matching libspdlog soname) and the glibc shim (GCC 10's libstdc++
 #    wants pthread_cond_clockwait, which both Astra releases predate).
-if [ ! -x "$REPACK_BUILD/shell/anvil" ] || [ ! -x "$REPACK_BUILD/core/anvil-core" ] ||
-   [ ! -x "$REPACK_BUILD/core/anvil-git-credential" ]; then
+# Rebuild whenever the binaries are missing *or older than the sources they are
+# built from*. A cached repack tree silently shipped binaries from an older
+# commit once, so freshness is checked instead of assumed; set
+# ANVIL_REPACK_NO_REBUILD=1 to accept a cache that was verified by hand.
+repack_is_stale() {
+    local binary="$REPACK_BUILD/core/anvil-core"
+    [ -x "$binary" ] || return 0
+    [ -x "$REPACK_BUILD/shell/anvil" ] || return 0
+    [ -x "$REPACK_BUILD/core/anvil-git-credential" ] || return 0
+    local newer
+    newer="$(find "$ROOT/core" "$ROOT/shell" "$ROOT/CMakeLists.txt" \
+        -newer "$binary" -print -quit 2>/dev/null)"
+    [ -n "$newer" ]
+}
+
+if repack_is_stale && [ "${ANVIL_REPACK_NO_REBUILD:-0}" != 1 ]; then
     echo
     echo "== portable binaries (Ubuntu 20.04 userland) =="
     anvil_rootfs_prepare ubuntu_20_04 "$FOCAL_ROOTFS" "$FOCAL_WORK"

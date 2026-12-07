@@ -1491,6 +1491,39 @@ header-only release build inside the 20.04 userland.
 
 ---
 
+### BUG-011 — the Astra packages could ship binaries from an older commit
+
+- Status: FIXED (0.0.4)
+- Severity: P1 for the Astra artifacts (a stale package built from code that is
+  not the release), no impact on the four Ubuntu targets
+- Area: build (`scripts/build-astra.sh`)
+- Found in: 0.0.4
+- Environment: every build after the first, when `build/repack/ubuntu_20_04`
+  already exists
+
+**Steps to reproduce**
+1. Build the Astra packages once.
+2. Change `core/` and rebuild the matrix.
+
+**Expected**
+The Astra packages are assembled from binaries built at the current commit.
+
+**Actual**
+`build-astra.sh` only built the portable binaries when they were *missing*.
+On every later run it reused the cached ones, so the Astra `.deb` files
+contained code from an earlier commit. Caught by comparing the shipped
+`anvil-core` against the source: it did not contain a string added in the
+latest commit.
+
+**Resolution (0.0.4)**
+The script now rebuilds when any file under `core/`, `shell/` or the top-level
+`CMakeLists.txt` is newer than the cached `anvil-core`, and
+`ANVIL_REPACK_NO_REBUILD=1` is the explicit opt-in for accepting a cache that
+was verified by hand. Verified by rebuilding both Astra packages and confirming
+the shipped binaries match the current sources.
+
+---
+
 ## 9. Improvements
 
 <!-- BEGIN OWNER IMPROVEMENTS -->
