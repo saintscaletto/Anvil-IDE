@@ -273,8 +273,11 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: anvil-${{ matrix.target }}
+          # anvil-*.tar.gz only exists for ubuntu_20_04, but SHA256SUMS lists it
+          # there, so the artifact must carry both or the checksum file fails.
           path: |
             dist/${{ matrix.target }}/anvil_*.deb
+            dist/${{ matrix.target }}/anvil-*.tar.gz
             dist/${{ matrix.target }}/SHA256SUMS
             dist/${{ matrix.target }}/sbom.json
           retention-days: 14
