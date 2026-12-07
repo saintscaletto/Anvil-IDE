@@ -8,7 +8,9 @@ DEV_BUILD_DIR="${ANVIL_DEV_BUILD_DIR:-${ANVIL_BUILD_DIR:-$ROOT/build/dev}}"
 SHELL_BIN="$DEV_BUILD_DIR/shell/anvil"
 CORE_BIN="$DEV_BUILD_DIR/core/anvil-core"
 if [ ! -x "$SHELL_BIN" ] || [ ! -x "$CORE_BIN" ]; then
-    ANVIL_BUILD_DIR="$DEV_BUILD_DIR" "$ROOT/scripts/build.sh" dev
+    # This test loads its own allowlist page, not the application UI, so the
+    # UI bundle is not needed — and a release container has no npm to build it.
+    ANVIL_SKIP_UI=1 ANVIL_BUILD_DIR="$DEV_BUILD_DIR" "$ROOT/scripts/build.sh" dev
 fi
 TMP="$(mktemp -d /tmp/anvil-e2e-XXXXXX)"
 XVFB_PID=""

@@ -106,7 +106,16 @@ jobs:
           sudo apt-get update -qq
           sudo apt-get install -y -qq --no-install-recommends \
             bubblewrap xvfb xauth fonts-dejavu-core libgl1-mesa-dri \
-            python3 dpkg-dev ca-certificates apt-utils
+            python3 dpkg-dev ca-certificates apt-utils apparmor
+      # GitHub's Ubuntu runners restrict unprivileged user namespaces through
+      # AppArmor, so bwrap cannot map uids ("setting up uid map: Permission
+      # denied"). The package ships exactly this profile; load it here so the
+      # build rootfs and the UI gate run under the same policy a user gets.
+      - name: Allow bubblewrap user namespaces
+        run: |
+          sudo install -m644 packaging/debian/anvil-bwrap.apparmor /etc/apparmor.d/anvil-bwrap
+          sudo apparmor_parser -r /etc/apparmor.d/anvil-bwrap || true
+          bwrap --dev-bind / / --unshare-user true && echo "bwrap user namespaces ok"
       - name: Fetch the UI bundle built by the UI job
         uses: actions/download-artifact@v4
         with:
