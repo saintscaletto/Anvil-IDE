@@ -107,6 +107,8 @@ export interface GitChange {
   worktree: string;
 }
 
+export type GitOperation = "none" | "merge" | "rebase" | "cherry-pick" | "revert" | "bisect";
+
 export interface GitStatus {
   repository: boolean;
   branch: string;
@@ -114,8 +116,146 @@ export interface GitStatus {
   unborn: boolean;
   ahead: number;
   behind: number;
+  operation: GitOperation;
   changes: GitChange[];
   reason: string;
+}
+
+export interface GitBranch {
+  name: string;
+  current: boolean;
+  upstream: string;
+  ahead: number;
+  behind: number;
+}
+
+export interface GitBranches {
+  repository: boolean;
+  current: string;
+  head: string;
+  detached: boolean;
+  unborn: boolean;
+  branches: GitBranch[];
+  reason: string;
+}
+
+export interface GitDiffLine {
+  id: number;
+  kind: " " | "+" | "-";
+  text: string;
+  oldLine: number;
+  newLine: number;
+}
+
+export interface GitDiffHunk {
+  oldStart: number;
+  oldCount: number;
+  newStart: number;
+  newCount: number;
+  header: string;
+  lines: GitDiffLine[];
+}
+
+export interface GitFileDiff {
+  path: string;
+  hash: string;
+  binary: boolean;
+  untracked: boolean;
+  staged: boolean;
+  hunks: GitDiffHunk[];
+}
+
+export interface GitFileContent {
+  path: string;
+  side: "head" | "index";
+  exists: boolean;
+  text: string;
+}
+
+export interface GitCommitInfo {
+  hash: string;
+  shortHash: string;
+  author: string;
+  email: string;
+  date: string;
+  subject: string;
+}
+
+export interface GitBlameLine {
+  line: number;
+  hash: string;
+  shortHash: string;
+  author: string;
+  date: string;
+  summary: string;
+}
+
+export interface GitStashEntry {
+  index: number;
+  branch: string;
+  message: string;
+}
+
+export interface GitRemote {
+  name: string;
+  url: string;
+}
+
+export interface GitOperationResult {
+  ok: boolean;
+  conflicts: string[];
+  message: string;
+  status: GitStatus;
+}
+
+export interface GitNetworkStatus {
+  output: string;
+  status: GitStatus;
+}
+
+export interface OutlineSymbol {
+  name: string;
+  kind: number;
+  depth: number;
+  line: number;
+  character: number;
+  endLine: number;
+  path?: string;
+  container?: string;
+}
+
+export interface RenameLinePreview {
+  line: number;
+  before: string;
+  after: string;
+}
+
+export interface RenameTextEdit {
+  startLine: number;
+  startCharacter: number;
+  endLine: number;
+  endCharacter: number;
+  newText: string;
+}
+
+export interface RenameFileEdit {
+  path: string;
+  expectedMtime: number;
+  editCount: number;
+  lines: RenameLinePreview[];
+  edits: RenameTextEdit[];
+}
+
+export interface RenameFilePayload {
+  path: string;
+  expectedMtime: number;
+  edits: RenameTextEdit[];
+}
+
+export interface GitCredentialStatus {
+  mode: "helper" | "libsecret" | "prompt";
+  helperAvailable: boolean;
+  libsecretAvailable: boolean;
 }
 
 export interface GitDiffResult {
@@ -215,6 +355,7 @@ export interface Settings {
   "lsp.queryDriver": string;
   "lsp.compileCommandsPath": string;
   "security.allowUnsandboxedLsp": boolean;
+  "git.credentialMode": "helper" | "libsecret" | "prompt";
   "explorer.hideGit": boolean;
   "ui.theme": ThemePreference;
   "ui.fontFamily": string;

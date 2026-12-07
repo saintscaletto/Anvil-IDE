@@ -9,7 +9,8 @@ import { useCoreStore } from "./stores/core";
 import { useEditorStore } from "./stores/editor";
 import { useLspStore } from "./stores/lsp";
 import { useSettingsStore } from "./stores/settings";
-import { useUiStore } from "./stores/ui";
+import { useUiStore, type Activity } from "./stores/ui";
+import { useNavigationStore } from "./stores/navigation";
 import { useWorkspaceStore } from "./stores/workspace";
 import { t } from "./i18n";
 
@@ -147,6 +148,40 @@ export async function closeDiscarding(): Promise<void> {
   await api.shellClose();
 }
 
+export function goToSymbolInFile(): void {
+  const editor = useEditorStore.getState();
+  if (!editor.activePath) {
+    useUiStore.getState().toast("info", t("nav.noActiveFile"));
+    return;
+  }
+  void useNavigationStore.getState().openPicker("file");
+}
+
+export function goToSymbolInWorkspace(): void {
+  if (!useWorkspaceStore.getState().root) {
+    useUiStore.getState().toast("info", t("action.openFolderFirst"));
+    return;
+  }
+  void useNavigationStore.getState().openPicker("workspace");
+}
+
+export function renameSymbol(): void {
+  const editor = useEditorStore.getState();
+  if (!editor.activePath) {
+    useUiStore.getState().toast("info", t("nav.noActiveFile"));
+    return;
+  }
+  useUiStore.getState().showPrompt({
+    title: t("nav.renameSymbolTitle"),
+    label: t("nav.renameSymbolLabel"),
+    initialValue: "",
+    confirmLabel: t("common.rename"),
+    onSubmit: async (name) => {
+      await useNavigationStore.getState().startRename(name);
+    },
+  });
+}
+
 export async function newFile(directory = ""): Promise<void> {
   const workspace = useWorkspaceStore.getState();
   const ui = useUiStore.getState();
@@ -243,7 +278,7 @@ export function showPanel(tab: "problems" | "output" | "terminal" | "debug"): vo
   useUiStore.getState().showPanel(tab);
 }
 
-export function showActivity(activity: "explorer" | "search" | "scm" | "ai"): void {
+export function showActivity(activity: Activity): void {
   useUiStore.getState().setActivity(activity);
 }
 

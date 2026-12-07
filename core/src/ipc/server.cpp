@@ -24,8 +24,10 @@
 #include "anvil/ipc/jsonrpc.hpp"
 #include "anvil/ipc/validate.hpp"
 #include "anvil/lsp/manager.hpp"
+#include "anvil/lsp/workspace_edit.hpp"
 #include "anvil/recent.hpp"
 #include "anvil/security/sandbox.hpp"
+#include "anvil/security/secrets.hpp"
 #include "anvil/settings.hpp"
 #include "anvil/util/fs_util.hpp"
 #include "anvil/util/log.hpp"
@@ -33,6 +35,7 @@
 #include "anvil/util/strings.hpp"
 #include "anvil/util/thread_pool.hpp"
 #include "anvil/version.hpp"
+#include "anvil/workspace/symbol_index.hpp"
 #include "anvil/workspace/watcher.hpp"
 #include "anvil/workspace/workspace.hpp"
 
@@ -556,6 +559,19 @@ struct Server::Impl {
             const auto parsed = ipc::validate::parse_git_commit(params);
             return Json{{"ok", true}, {"summary", git_commit(workspace, parsed.message)}};
         }
+        if (method == "workspace/symbols") {
+            const auto parsed = ipc::validate::parse_fs_search(params);
+            const auto found = symbols::search(workspace, parsed.query, parsed.limit);
+            Json results = Json::array();
+            for (const auto& symbol : found) {
+                results.push_back(Json{{"name", symbol.name},
+                                       {"kind", symbol.kind},
+                                       {"path", symbol.path},
+                                       {"line", symbol.line},
+                                       {"column", symbol.column}});
+            }
+            return Json{{"symbols", std::move(results)}};
+        }
         if (method == "recent/list") {
             ipc::validate::parse_no_params(params);
             return Json{{"recent", recent.list()}};
@@ -606,6 +622,39 @@ struct Server::Impl {
         if (method == "lsp/rename") {
             return lsp.rename(ipc::validate::parse_lsp_rename(params), &token);
         }
+        if (method == "lsp/renamePreview") {
+            const auto parsed = ipc::validate::parse_lsp_rename(params);
+            const Json edit = lsp.rename(parsed, &token);
+            const auto previews = workspace_edit::preview(workspace, edit.value("changes", Json::array()));
+            Json files = Json::array();
+            for (const auto& preview : previews) {
+                Json lines = Json::array();
+                for (const auto& line : preview.lines) {
+                    lines.push_back(Json{{"line", line.line},
+                                         {"before", line.before},
+                                         {"after", line.after}});
+                }
+                Json edits = Json::array();
+                for (const auto& item : preview.edits) {
+                    edits.push_back(Json{
+                        {"startLine", item.start_line},
+                        {"startCharacter", item.start_character},
+                        {"endLine", item.end_line},
+                        {"endCharacter", item.end_character},
+                        {"newText", item.new_text}});
+                }
+                files.push_back(Json{{"path", preview.path},
+                                     {"expectedMtime", preview.mtime_ms},
+                                     {"editCount", preview.edit_count},
+                                     {"lines", std::move(lines)},
+                                     {"edits", std::move(edits)}});
+            }
+            return Json{{"files", std::move(files)}};
+        }
+        if (method == "lsp/renameApply") {
+            const auto files = workspace_edit::parse_files(params);
+            return workspace_edit::apply(workspace, files);
+        }
         if (method == "lsp/format") {
             return lsp.format(ipc::validate::parse_lsp_format(params), &token);
         }
@@ -640,6 +689,15 @@ struct Server::Impl {
         if (method == "git/fileDiff") {
             const auto parsed = ipc::validate::parse_git_diff(params);
             return git_file_diff_json(read_git_file_diff(workspace, parsed.path, parsed.staged));
+        }
+        if (method == "git/fileContent") {
+            const auto parsed = ipc::validate::parse_git_file_content(params);
+            const GitFileContent content =
+                read_git_file_content(workspace, parsed.path, parsed.side);
+            return Json{{"path", parsed.path},
+                        {"side", parsed.side},
+                        {"exists", content.exists},
+                        {"text", content.text}};
         }
         if (method == "git/applySelection") {
             const auto parsed = ipc::validate::parse_git_apply_selection(params);
@@ -773,6 +831,31 @@ struct Server::Impl {
                 git_clone(parsed.url, parsed.destination,
                           credential_helper_for(settings.git_credential_mode()));
             return Json{{"destination", parsed.destination}, {"output", result.output}};
+        }
+        if (method == "git/credentialStore") {
+            const auto parsed = ipc::validate::parse_git_credential_store(params);
+            if (!git_libsecret_available()) {
+                throw ApiError(ErrorCode::KeyringUnavailable,
+                               "No Secret Service is available on this system; use "
+                               "Git's own credential helper instead");
+            }
+            secrets::Credential credential;
+            credential.username = parsed.username;
+            credential.password = parsed.token;
+            const bool stored =
+                secrets::store(parsed.protocol, parsed.host, credential);
+            // The token must not survive this scope; the local copies are
+            // wiped as soon as the keyring write returns.
+            secrets::wipe(credential.password);
+            if (!stored) {
+                throw ApiError(ErrorCode::KeyringUnavailable,
+                               "The keyring refused to store the credential");
+            }
+            return Json{{"stored", true}};
+        }
+        if (method == "git/credentialErase") {
+            const auto parsed = ipc::validate::parse_git_credential_target(params);
+            return Json{{"erased", secrets::erase(parsed.protocol, parsed.host)}};
         }
         if (method == "git/credentialStatus") {
             ipc::validate::parse_no_params(params);

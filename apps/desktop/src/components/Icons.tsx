@@ -227,3 +227,10 @@ export const ArrowLeftIcon = (props: IconProps) => (
     <path d="M13 8H3M6.5 4.5 3 8l3.5 3.5" />
   </Base>
 );
+
+export const SymbolsIcon = (props: IconProps) => (
+  <Base {...props}>
+    <path d="M3 3.5h4M3 8h4M3 12.5h4" />
+    <path d="M9.5 3.5H13M9.5 8H13M9.5 12.5H13" />
+  </Base>
+);

@@ -8,6 +8,8 @@ import { nextDocVersion, resetDocVersion } from "../editor/docVersions";
 import { useEditorStore } from "../stores/editor";
 import { useSettingsStore } from "../stores/settings";
 import { useLspStore } from "../stores/lsp";
+import { useGitStore } from "../stores/git";
+import { applyBlame, clearBlame } from "../editor/blame";
 import { api } from "../ipc/api";
 
 interface Props {
@@ -24,6 +26,7 @@ export function MonacoEditor({ onSave, onSaveAll, onClose }: Props) {
   const viewStates = useRef(new Map<string, monaco.editor.ICodeEditorViewState | null>());
   const timers = useRef(new Map<string, number>());
   const activePath = useEditorStore((state) => state.activePath);
+  const blame = useGitStore((state) => state.blame);
   const revealTarget = useEditorStore((state) => state.revealTarget);
   const settings = useSettingsStore((state) => state.values);
   const saveRef = useRef(onSave);
@@ -153,6 +156,18 @@ export function MonacoEditor({ onSave, onSaveAll, onClose }: Props) {
     const editor = editorRef.current;
     if (editor) applyEditorOptions(editor, settings);
   }, [settings]);
+
+  // Blame annotations follow the file they were requested for. Switching to
+  // another tab clears them instead of painting one file's history on another.
+  useEffect(() => {
+    const editor = editorRef.current;
+    if (!editor) return;
+    if (blame && blame.path === activePath) {
+      applyBlame(editor, blame.lines);
+    } else {
+      clearBlame(editor);
+    }
+  }, [blame, activePath]);
 
   useEffect(() => {
     return () => {

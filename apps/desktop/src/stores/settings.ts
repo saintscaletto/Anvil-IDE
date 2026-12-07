@@ -20,6 +20,7 @@ export const defaultSettings: Settings = {
   "lsp.queryDriver": "",
   "lsp.compileCommandsPath": "",
   "security.allowUnsandboxedLsp": false,
+  "git.credentialMode": "helper",
   "explorer.hideGit": true,
   "ui.theme": "dark",
   "ui.fontFamily": "",

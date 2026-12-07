@@ -6,6 +6,7 @@
 
 #include <algorithm>
 #include <chrono>
+#include <functional>
 #include <cstdlib>
 #include <filesystem>
 #include <set>
@@ -785,9 +786,68 @@ Json Manager::document_symbols(const ipc::validate::LspPath& params, const Cance
         }
         state->last_activity = std::chrono::steady_clock::now();
     }
-    return client->request("textDocument/documentSymbol",
-                           Json{{"textDocument", {{"uri", uri}}}}, token,
-                           kDefaultRequestTimeoutMs);
+    const Json result = client->request("textDocument/documentSymbol",
+                                        Json{{"textDocument", {{"uri", uri}}}}, token,
+                                        kDefaultRequestTimeoutMs);
+    // clangd answers with DocumentSymbol[]; SymbolInformation[] is the older
+    // shape other servers may use. Both are flattened to one list with a depth
+    // so the outline panel needs no LSP knowledge and every position is already
+    // a workspace-relative path plus a zero-based line.
+    Json symbols = Json::array();
+    auto position_of = [](const Json& range, const char* key, int* line, int* character) {
+        if (!range.is_object() || !range.contains(key)) return;
+        const Json& position = range[key];
+        if (!position.is_object()) return;
+        *line = position.value("line", 0);
+        *character = position.value("character", 0);
+    };
+    std::function<void(const Json&, int)> walk = [&](const Json& list, int depth) {
+        if (!list.is_array() || symbols.size() >= 5000) return;
+        for (const auto& item : list) {
+            if (!item.is_object() || symbols.size() >= 5000) continue;
+            const std::string name = item.value("name", "");
+            if (name.empty() || name.size() > 512) continue;
+            Json entry{{"name", name},
+                       {"kind", item.value("kind", 13)},
+                       {"depth", depth},
+                       {"line", 1},
+                       {"character", 1},
+                       {"endLine", 1}};
+            if (item.contains("selectionRange")) {
+                int line = 0;
+                int character = 0;
+                position_of(item["selectionRange"], "start", &line, &character);
+                entry["line"] = line + 1;
+                entry["character"] = character + 1;
+                int end_line = 0;
+                int end_character = 0;
+                position_of(item["selectionRange"], "end", &end_line, &end_character);
+                entry["endLine"] = end_line + 1;
+            } else if (item.contains("location")) {
+                const auto path =
+                    uri_to_workspace_path(workspace_, item["location"].value("uri", ""));
+                if (!path.has_value()) continue;
+                entry["path"] = *path;
+                int line = 0;
+                int character = 0;
+                position_of(item["location"].value("range", Json()), "start", &line,
+                            &character);
+                entry["line"] = line + 1;
+                entry["character"] = character + 1;
+                entry["endLine"] = entry["line"];
+            } else {
+                continue;
+            }
+            const std::string container = item.value("containerName", "");
+            if (!container.empty()) entry["container"] = container;
+            symbols.push_back(entry);
+            if (item.contains("children") && item["children"].is_array()) {
+                walk(item["children"], depth + 1);
+            }
+        }
+    };
+    walk(result, 0);
+    return Json{{"symbols", std::move(symbols)}};
 }
 
 Json Manager::signature_help(const ipc::validate::LspPosition& params, const CancelToken* token) {

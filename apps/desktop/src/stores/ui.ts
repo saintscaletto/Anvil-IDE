@@ -1,7 +1,7 @@
 import { create } from "zustand";
 import type { LspLocation } from "../ipc/types";
 
-export type Activity = "explorer" | "search" | "scm" | "ai";
+export type Activity = "explorer" | "search" | "scm" | "outline" | "ai";
 export type PanelTab = "problems" | "output" | "terminal" | "debug";
 export type ToastKind = "info" | "success" | "warning" | "error";
 
@@ -17,6 +17,13 @@ export interface PromptConfig {
   initialValue?: string;
   confirmLabel?: string;
   onSubmit: (value: string) => void | Promise<void>;
+}
+
+export interface CredentialPromptConfig {
+  host: string;
+  protocol: string;
+  /** Re-runs the network action once the credential is in the keyring. */
+  retry: () => Promise<void>;
 }
 
 export interface ConfirmConfig {
@@ -41,6 +48,7 @@ interface UiState {
   closeConfirmOpen: boolean;
   prompt: PromptConfig | null;
   confirm: ConfirmConfig | null;
+  credentialPrompt: CredentialPromptConfig | null;
   references: { filePath: string; locations: LspLocation[] } | null;
   toasts: Toast[];
   setActivity: (activity: Activity) => void;
@@ -57,6 +65,8 @@ interface UiState {
   setReferences: (references: { filePath: string; locations: LspLocation[] } | null) => void;
   showPrompt: (config: PromptConfig) => void;
   closePrompt: () => void;
+  showCredentialPrompt: (config: CredentialPromptConfig) => void;
+  closeCredentialPrompt: () => void;
   showConfirm: (config: ConfirmConfig) => void;
   closeConfirm: () => void;
   toast: (kind: ToastKind, message: string) => void;
@@ -79,6 +89,7 @@ export const useUiStore = create<UiState>((set, get) => ({
   closeConfirmOpen: false,
   prompt: null,
   confirm: null,
+  credentialPrompt: null,
   references: null,
   toasts: [],
   setActivity: (activity) => {
@@ -102,6 +113,8 @@ export const useUiStore = create<UiState>((set, get) => ({
   setReferences: (references) => set({ references }),
   showPrompt: (prompt) => set({ prompt }),
   closePrompt: () => set({ prompt: null }),
+  showCredentialPrompt: (credentialPrompt) => set({ credentialPrompt }),
+  closeCredentialPrompt: () => set({ credentialPrompt: null }),
   showConfirm: (confirm) => set({ confirm }),
   closeConfirm: () => set({ confirm: null }),
   toast: (kind, message) => {

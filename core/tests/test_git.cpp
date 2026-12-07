@@ -504,3 +504,30 @@ TEST(Git, RemotesAndLocalNetworkOperations) {
     const auto fetched = anvil::git_fetch(workspace, "origin", "");
     (void)fetched;
 }
+
+TEST(Git, ReadsBothSidesOfADiff) {
+    if (!git_available()) GTEST_SKIP() << "git is not installed";
+    GitRepo repo;
+    anvil::test::write_file(repo.path() / "f.txt", "committed\n");
+    anvil::git_stage(repo.workspace(), {"f.txt"});
+    anvil::git_commit(repo.workspace(), "base");
+    anvil::test::write_file(repo.path() / "f.txt", "staged\n");
+    anvil::git_stage(repo.workspace(), {"f.txt"});
+    anvil::test::write_file(repo.path() / "f.txt", "worktree\n");
+
+    const auto head = anvil::read_git_file_content(repo.workspace(), "f.txt", "head");
+    EXPECT_TRUE(head.exists);
+    EXPECT_EQ(head.text, "committed\n");
+    const auto index = anvil::read_git_file_content(repo.workspace(), "f.txt", "index");
+    EXPECT_TRUE(index.exists);
+    EXPECT_EQ(index.text, "staged\n");
+
+    // An untracked file has no committed side; that is an empty added file.
+    anvil::test::write_file(repo.path() / "new.txt", "new\n");
+    const auto missing = anvil::read_git_file_content(repo.workspace(), "new.txt", "head");
+    EXPECT_FALSE(missing.exists);
+    EXPECT_TRUE(missing.text.empty());
+
+    EXPECT_THROW(anvil::read_git_file_content(repo.workspace(), "f.txt", "worktree"),
+                 ApiError);
+}

@@ -133,7 +133,7 @@ export function EditorArea() {
                 <ul>
                   <li onClick={() => void openFolderDialog()}>
                     <span>{t("command.openFolder")}</span>
-                    <kbd>Ctrl+Shift+O</kbd>
+                    <kbd>Ctrl+K Ctrl+O</kbd>
                   </li>
                   <li onClick={() => void openFileDialog()}>
                     <span>{t("command.openFile")}</span>

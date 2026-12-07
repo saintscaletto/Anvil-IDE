@@ -67,6 +67,18 @@ GitFileDiff read_git_file_diff(const Workspace& workspace, const std::string& pa
                                bool staged);
 Json git_file_diff_json(const GitFileDiff& diff);
 
+// Text of one path on either side of a diff, so the UI can show a real
+// side-by-side editor instead of a unified patch. `side` is "head" (the last
+// commit) or "index" (the staged content). A missing side returns an empty
+// string with `exists` false, which is what an added or untracked file looks
+// like.
+struct GitFileContent {
+    std::string text;
+    bool exists = false;
+};
+GitFileContent read_git_file_content(const Workspace& workspace, const std::string& path,
+                                     const std::string& side);
+
 // Applies the selected lines of a file diff to the index. `line_ids` are the
 // 1-based ids assigned by git_file_diff_json; `hash` must match. When `staged`
 // is true the selection is removed from the index instead of added to it.

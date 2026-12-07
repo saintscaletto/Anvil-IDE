@@ -5,6 +5,8 @@ import { isValidEntryName } from "../lib/paths";
 import type { FontFamilyInfo, ThemePreference } from "../ipc/types";
 import { DEFAULT_CODE_FONT, DEFAULT_UI_FONT, isValidFontFamily } from "../theme/fonts";
 import { FontPicker } from "../components/FontPicker";
+import { SymbolPicker } from "../components/SymbolPicker";
+import { RenamePreview } from "../components/RenamePreview";
 import { tCount, useI18n, type MessageKey } from "../i18n";
 import { useCoreStore } from "../stores/core";
 import { useEditorStore } from "../stores/editor";
@@ -258,6 +260,27 @@ function SettingsModal() {
           />
         </label>
         <div className="setting-note">{t("settings.formatNote")}</div>
+      </section>
+
+      <section className="settings-section">
+        <h3>{t("settings.sourceControl")}</h3>
+        <label className="setting-row">
+          <span>{t("settings.credentialMode")}</span>
+          <select
+            value={values["git.credentialMode"]}
+            onChange={(event) =>
+              void setValue(
+                "git.credentialMode",
+                event.target.value as "helper" | "libsecret" | "prompt",
+              )
+            }
+          >
+            <option value="helper">{t("settings.credentialHelper")}</option>
+            <option value="libsecret">{t("settings.credentialLibsecret")}</option>
+            <option value="prompt">{t("settings.credentialPrompt")}</option>
+          </select>
+        </label>
+        <div className="setting-note">{t("settings.credentialNote")}</div>
       </section>
 
       <section className="settings-section">
@@ -741,6 +764,111 @@ function PromptDialog() {
   );
 }
 
+
+// HTTPS token entry. The token goes straight to the core, which writes it to
+// the Secret Service; it is never kept in React state after the request, never
+// echoed back, and the "remember" box is unchecked by default.
+function CredentialDialog() {
+  const { t } = useI18n();
+  const prompt = useUiStore((state) => state.credentialPrompt);
+  const close = useUiStore((state) => state.closeCredentialPrompt);
+  const [username, setUsername] = useState("");
+  const [token, setToken] = useState("");
+  const [remember, setRemember] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+
+  useEffect(() => {
+    setUsername("");
+    setToken("");
+    setRemember(false);
+    setError("");
+  }, [prompt]);
+
+  if (!prompt) return null;
+
+  return (
+    <Modal
+      title={t("credentials.title", { host: prompt.host })}
+      onClose={() => {
+        if (!busy) close();
+      }}
+      footer={
+        <>
+          <button
+            type="button"
+            className="secondary-button"
+            disabled={busy}
+            onClick={close}
+          >
+            {t("common.cancel")}
+          </button>
+          <button
+            type="button"
+            className="primary-button"
+            disabled={busy || !token.trim()}
+            onClick={() => {
+              setBusy(true);
+              setError("");
+              void api
+                .gitCredentialStore(prompt.protocol, prompt.host, username.trim(), token)
+                .then(async () => {
+                  setToken("");
+                  if (remember) {
+                    await useSettingsStore
+                      .getState()
+                      .setValue("git.credentialMode", "libsecret");
+                  }
+                  close();
+                  await prompt.retry();
+                })
+                .catch((failure: unknown) => {
+                  setError(
+                    failure instanceof Error ? failure.message : t("credentials.failed"),
+                  );
+                })
+                .finally(() => setBusy(false));
+            }}
+          >
+            {t("credentials.save")}
+          </button>
+        </>
+      }
+    >
+      <div className="credential-form">
+        <p className="confirm-message">{t("credentials.body", { host: prompt.host })}</p>
+        <label>
+          <span>{t("credentials.username")}</span>
+          <input
+            value={username}
+            onChange={(event) => setUsername(event.target.value)}
+            autoComplete="username"
+          />
+        </label>
+        <label>
+          <span>{t("credentials.token")}</span>
+          <input
+            type="password"
+            value={token}
+            onChange={(event) => setToken(event.target.value)}
+            autoComplete="current-password"
+            autoFocus
+          />
+        </label>
+        <label className="setting-row checkbox">
+          <span>{t("credentials.remember")}</span>
+          <input
+            type="checkbox"
+            checked={remember}
+            onChange={(event) => setRemember(event.target.checked)}
+          />
+        </label>
+        {error ? <p className="form-error">{error}</p> : null}
+      </div>
+    </Modal>
+  );
+}
+
 function ConfirmDialog() {
   const { t } = useI18n();
   const confirm = useUiStore((state) => state.confirm);
@@ -847,8 +975,11 @@ export function Modals() {
       <SecurityModal />
       <RunConfigModal />
       <ReferencesModal />
+      <SymbolPicker />
+      <RenamePreview />
       <PromptDialog />
       <ConfirmDialog />
+      <CredentialDialog />
       <CloseConfirmModal />
       <SandboxHydrator />
     </>

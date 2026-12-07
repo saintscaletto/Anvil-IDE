@@ -10,12 +10,14 @@ import {
   SettingsIcon,
   ShieldIcon,
   SparklesIcon,
+  SymbolsIcon,
 } from "../components/Icons";
 
 const activities: Array<{ id: Activity; labelKey: MessageKey; icon: typeof FilesIcon }> = [
   { id: "explorer", labelKey: "activity.explorer", icon: FilesIcon },
   { id: "search", labelKey: "activity.search", icon: SearchIcon },
   { id: "scm", labelKey: "activity.scm", icon: BranchIcon },
+  { id: "outline", labelKey: "activity.outline", icon: SymbolsIcon },
   { id: "ai", labelKey: "activity.ai", icon: SparklesIcon },
 ];
 

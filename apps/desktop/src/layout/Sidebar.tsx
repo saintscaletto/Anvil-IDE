@@ -2,6 +2,7 @@ import { useUiStore } from "../stores/ui";
 import { AiPanel } from "../features/AiPanel";
 import { Explorer } from "../features/Explorer";
 import { ScmPanel } from "../features/ScmPanel";
+import { OutlinePanel } from "../features/OutlinePanel";
 import { SearchPanel } from "../features/SearchPanel";
 import { useI18n, type MessageKey } from "../i18n";
 
@@ -23,6 +24,7 @@ export function Sidebar() {
       {activity === "explorer" ? <Explorer /> : null}
       {activity === "search" ? <SearchPanel /> : null}
       {activity === "scm" ? <ScmPanel /> : null}
+      {activity === "outline" ? <OutlinePanel /> : null}
       {activity === "ai" ? <AiPanel /> : null}
     </aside>
   );

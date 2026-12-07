@@ -32,6 +32,7 @@ add_library(anvil_core_lib STATIC
     src/lsp/manager.cpp
     src/lsp/transport.cpp
     src/lsp/uri.cpp
+    src/lsp/workspace_edit.cpp
     src/security/sandbox.cpp
     src/security/seccomp.cpp
     src/security/secrets.cpp
@@ -40,6 +41,7 @@ add_library(anvil_core_lib STATIC
     src/util/process.cpp
     src/util/strings.cpp
     src/util/thread_pool.cpp
+    src/workspace/symbol_index.cpp
     src/workspace/watcher.cpp
     src/workspace/workspace.cpp
 )

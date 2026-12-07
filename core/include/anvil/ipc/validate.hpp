@@ -162,6 +162,11 @@ struct GitBranchDelete {
     bool force = false;
 };
 
+struct GitFileContentParams {
+    std::string path;
+    std::string side;
+};
+
 struct GitApplySelection {
     std::string path;
     std::string hash;
@@ -302,6 +307,7 @@ GitPaths parse_git_paths(const Json& params);
 GitCommit parse_git_commit(const Json& params);
 GitSwitch parse_git_switch(const Json& params);
 GitBranchDelete parse_git_branch_delete(const Json& params);
+GitFileContentParams parse_git_file_content(const Json& params);
 GitApplySelection parse_git_apply_selection(const Json& params);
 GitDiscard parse_git_discard(const Json& params);
 GitLog parse_git_log(const Json& params);

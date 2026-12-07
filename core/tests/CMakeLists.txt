@@ -28,8 +28,10 @@ add_executable(anvil_core_tests
     test_seccomp.cpp
     test_server.cpp
     test_strings.cpp
+    test_symbol_index.cpp
     test_validate.cpp
     test_workspace.cpp
+    test_workspace_edit.cpp
     test_watcher.cpp
 )
 target_link_libraries(anvil_core_tests PRIVATE anvil_core_lib ${ANVIL_GTEST_MAIN})

@@ -4,9 +4,22 @@ import type {
   FileReadResult,
   FontListResult,
   FsChangedPayload,
+  GitBranches,
+  GitBlameLine,
+  GitCommitInfo,
+  GitCredentialStatus,
   GitDiffResult,
+  GitFileContent,
+  GitFileDiff,
   GitInfo,
+  GitNetworkStatus,
+  GitOperationResult,
+  GitRemote,
+  GitStashEntry,
   GitStatus,
+  OutlineSymbol,
+  RenameFileEdit,
+  RenameFilePayload,
   LspCompletionResponse,
   LspDiagnostic,
   LspHover,
@@ -113,6 +126,122 @@ export const api = {
   gitCommit: (message: string) =>
     bridge.request<{ ok: boolean; summary: string }>("git/commit", { message }, 40_000),
 
+  // ---- 0.0.4: branches, diff editor, history, stash, operations ----------
+  gitBranches: () => bridge.request<GitBranches>("git/branches", {}, 15_000),
+
+  gitSwitch: (name: string, create = false) =>
+    bridge.request<GitStatus>("git/switch", { name, create }, 60_000),
+
+  gitBranchDelete: (name: string, force = false) =>
+    bridge.request<{ ok: boolean }>("git/branchDelete", { name, force }, 20_000),
+
+  gitFileDiff: (path: string, staged: boolean) =>
+    bridge.request<GitFileDiff>("git/fileDiff", { path, staged }, 20_000),
+
+  gitFileContent: (path: string, side: "head" | "index") =>
+    bridge.request<GitFileContent>("git/fileContent", { path, side }, 20_000),
+
+  gitApplySelection: (path: string, hash: string, staged: boolean, lineIds: number[]) =>
+    bridge.request<GitStatus>(
+      "git/applySelection",
+      { path, hash, staged, lineIds },
+      25_000,
+    ),
+
+  gitDiscard: (paths: string[], untracked: boolean) =>
+    bridge.request<GitStatus>("git/discard", { paths, untracked }, 25_000),
+
+  gitLog: (path: string | null, limit = 50) =>
+    bridge.request<{ commits: GitCommitInfo[] }>(
+      "git/log",
+      path ? { path, limit } : { limit },
+      25_000,
+    ),
+
+  gitShow: (hash: string) =>
+    bridge.request<{ hash: string; patch: string }>("git/show", { hash }, 25_000),
+
+  gitBlame: (path: string) =>
+    bridge.request<{ lines: GitBlameLine[] }>("git/blame", { path }, 30_000),
+
+  gitStashList: () =>
+    bridge.request<{ stashes: GitStashEntry[] }>("git/stashList", {}, 15_000),
+
+  gitStashPush: (message: string) =>
+    bridge.request<GitStatus>("git/stashPush", { message }, 25_000),
+
+  gitStashApply: (index: number, pop: boolean) =>
+    bridge.request<GitStatus>("git/stashApply", { index, pop }, 25_000),
+
+  gitStashDrop: (index: number) =>
+    bridge.request<{ stashes: GitStashEntry[] }>("git/stashDrop", { index }, 20_000),
+
+  gitMerge: (branch: string) =>
+    bridge.request<GitOperationResult>("git/merge", { branch }, 120_000),
+
+  gitRebase: (branch: string) =>
+    bridge.request<GitOperationResult>("git/rebase", { branch }, 180_000),
+
+  gitAbort: (operation: "merge" | "rebase" | "cherry-pick") =>
+    bridge.request<GitStatus>("git/abort", { operation }, 30_000),
+
+  gitContinue: (operation: "merge" | "rebase" | "cherry-pick") =>
+    bridge.request<GitStatus>("git/continue", { operation }, 120_000),
+
+  gitRemotes: () => bridge.request<{ remotes: GitRemote[] }>("git/remotes", {}, 15_000),
+
+  gitRemoteAdd: (name: string, url: string) =>
+    bridge.request<{ remotes: GitRemote[] }>("git/remoteAdd", { name, url }, 15_000),
+
+  gitRemoteRemove: (name: string) =>
+    bridge.request<{ remotes: GitRemote[] }>("git/remoteRemove", { name }, 15_000),
+
+  gitRemoteRename: (from: string, to: string) =>
+    bridge.request<{ remotes: GitRemote[] }>("git/remoteRename", { from, to }, 15_000),
+
+  gitFetch: (remote: string, refspec?: string) =>
+    bridge.request<GitNetworkStatus>(
+      "git/fetch",
+      refspec ? { remote, refspec } : { remote },
+      200_000,
+    ),
+
+  gitPull: (remote: string, branch?: string) =>
+    bridge.request<GitNetworkStatus>(
+      "git/pull",
+      branch ? { remote, branch } : { remote },
+      240_000,
+    ),
+
+  gitPush: (remote: string, refspec: string | undefined, force: boolean) =>
+    bridge.request<GitNetworkStatus>(
+      "git/push",
+      refspec ? { remote, refspec, force } : { remote, force },
+      240_000,
+    ),
+
+  gitClone: (url: string, destination: string) =>
+    bridge.request<{ destination: string; output: string }>(
+      "git/clone",
+      { url, destination },
+      240_000,
+    ),
+
+  gitCredentialStatus: () =>
+    bridge.request<GitCredentialStatus>("git/credentialStatus", {}, 10_000),
+
+  // The token travels UI -> core once and lands in the keyring. It is never
+  // echoed back: the reply carries only a boolean.
+  gitCredentialStore: (protocol: string, host: string, username: string, token: string) =>
+    bridge.request<{ stored: boolean }>(
+      "git/credentialStore",
+      { protocol, host, username, token },
+      20_000,
+    ),
+
+  gitCredentialErase: (protocol: string, host: string) =>
+    bridge.request<{ erased: boolean }>("git/credentialErase", { protocol, host }, 10_000),
+
   recentList: () =>
     bridge.request<{ recent: RecentProject[] }>("recent/list", {}, 8_000),
 
@@ -193,7 +322,28 @@ export const api = {
     }, 25_000),
 
   lspDocumentSymbols: (path: string) =>
-    bridge.request<unknown>("lsp/documentSymbols", { path }, 20_000),
+    bridge.request<{ symbols: OutlineSymbol[] }>("lsp/documentSymbols", { path }, 20_000),
+
+  // Workspace-wide symbol index (lexical, bounded, no compiler needed).
+  workspaceSymbols: (query: string, limit = 200) =>
+    bridge.request<{ symbols: OutlineSymbol[] }>(
+      "workspace/symbols",
+      { query, limit },
+      25_000,
+    ),
+
+  // Rename is a two-step flow: the preview is computed from the real files and
+  // carries each file's mtime, and the apply step refuses a file that changed
+  // in between. Nothing is written outside the workspace.
+  lspRenamePreview: (path: string, position: LspPosition, newName: string) =>
+    bridge.request<{ files: RenameFileEdit[] }>(
+      "lsp/renamePreview",
+      { path, line: position.line, character: position.character, newName },
+      30_000,
+    ),
+
+  lspRenameApply: (files: RenameFilePayload[]) =>
+    bridge.request<{ written: string[] }>("lsp/renameApply", { files }, 60_000),
 
   lspSignatureHelp: (path: string, position: LspPosition) =>
     bridge.request<LspSignatureHelp | null>("lsp/signatureHelp", {

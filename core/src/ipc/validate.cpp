@@ -690,6 +690,17 @@ GitBranchDelete parse_git_branch_delete(const Json& params) {
     return out;
 }
 
+GitFileContentParams parse_git_file_content(const Json& params) {
+    reject_unknown(params, {"path", "side"});
+    GitFileContentParams out;
+    out.path = relative_path(params, "path");
+    out.side = text_value(required(params, "side"), "side", 8);
+    if (out.side != "head" && out.side != "index") {
+        throw ApiError(ErrorCode::InvalidParams, "side must be head or index");
+    }
+    return out;
+}
+
 GitApplySelection parse_git_apply_selection(const Json& params) {
     reject_unknown(params, {"path", "hash", "staged", "lineIds"});
     GitApplySelection out;

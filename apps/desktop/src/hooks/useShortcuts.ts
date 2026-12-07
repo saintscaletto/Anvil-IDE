@@ -2,9 +2,11 @@ import { useEffect } from "react";
 import {
   closeActive,
   findReferences,
+  goToSymbolInFile,
+  goToSymbolInWorkspace,
+  renameSymbol,
   openCommandPalette,
   openFileDialog,
-  openFolderDialog,
   openQuickOpen,
   openSettings,
   requestCloseApp,
@@ -71,7 +73,13 @@ export function useShortcuts(): void {
       if (modifier && event.shiftKey && key === "o") {
         event.preventDefault();
         event.stopPropagation();
-        void openFolderDialog();
+        goToSymbolInFile();
+        return;
+      }
+      if (modifier && !event.shiftKey && key === "t") {
+        event.preventDefault();
+        event.stopPropagation();
+        goToSymbolInWorkspace();
         return;
       }
       if (modifier && !event.shiftKey && key === "n") {
@@ -113,6 +121,12 @@ export function useShortcuts(): void {
       if (modifier && event.shiftKey && key === "g") {
         event.preventDefault();
         showActivity("scm");
+        return;
+      }
+      if (event.key === "F2") {
+        event.preventDefault();
+        event.stopPropagation();
+        renameSymbol();
         return;
       }
       if (event.key === "F12" && event.shiftKey) {

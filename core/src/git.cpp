@@ -906,6 +906,30 @@ Json git_file_diff_json(const GitFileDiff& diff) {
                 {"hunks", std::move(hunks)}};
 }
 
+GitFileContent read_git_file_content(const Workspace& workspace, const std::string& path,
+                                     const std::string& side) {
+    validate_git_path(path);
+    GitFileContent content;
+    if (side != "head" && side != "index") {
+        throw ApiError(ErrorCode::InvalidParams, "side must be head or index");
+    }
+    // "HEAD:path" reads the committed blob, ":path" the index entry. Both are
+    // read-only and bounded; a missing object is an added file, not an error.
+    const std::string specifier = (side == "head" ? "HEAD:" : ":") + path;
+    const GitResult result = run_git(workspace, {"show", specifier});
+    if (result.exit_code != 0) return content;
+    if (result.output.size() > kMaxDiffBytes * 4) {
+        throw ApiError(ErrorCode::PayloadTooLarge, "The file is too large to diff");
+    }
+    content.exists = true;
+    content.text = result.output;
+    if (!strings::is_valid_utf8(content.text)) {
+        content.text.clear();
+        content.exists = false;
+    }
+    return content;
+}
+
 void git_apply_selection(const Workspace& workspace, const std::string& path,
                          const std::string& hash, bool staged,
                          const std::vector<int>& line_ids) {
