@@ -311,6 +311,18 @@ sandboxed image loaders system-wide. Upgrade to 0.0.4-3; if a machine is stuck,
 `sudo rm -f /etc/apparmor.d/anvil-bwrap` restores it without reinstalling
 GNOME.
 
+**"WebKitWebProcess unexpectedly stopped" after closing Anvil.** That was
+0.0.4-3: its AppArmor profile also confined the shell, so the whole WebKit
+process tree inherited the label, and the shell exited before WebKit finished
+tearing down. 0.0.4-4 confines only `anvil-core` and waits for the web process.
+Upgrade; on a machine that cannot, unloading the old profiles is enough:
+
+```bash
+sudo apparmor_parser -R /etc/apparmor.d/anvil
+sudo rm -f /etc/apparmor.d/anvil
+```
+
+
 ## Known limitations
 
 - Startup is above the 500 ms goal; memory is already below the 300 MiB target.

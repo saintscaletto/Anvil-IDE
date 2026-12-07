@@ -203,9 +203,8 @@ if [ "$DO_INSTALL" = "1" ] && command -v dpkg >/dev/null 2>&1; then
                 for (i = 1; i <= NF; i++) if ($i ~ /^\//) { print $i; next }
             }' /etc/apparmor.d/anvil); do
             case "$attachment" in
-                /usr/bin/anvil|/usr/lib/anvil/anvil-core|/usr/lib/anvil/anvil-git-credential)
-                    ;;
-                *) fail "the installed profile attaches to $attachment, which the package does not own" ;;
+                /usr/lib/anvil/anvil-core) ;;
+                *) fail "the installed profile attaches to $attachment; only anvil-core may be confined (BUG-019)" ;;
             esac
         done
         if command -v apparmor_parser >/dev/null 2>&1; then

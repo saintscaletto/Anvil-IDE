@@ -100,10 +100,11 @@ profile_attachments() {
     }' "$1"
 }
 
+# Only the core needs unprivileged user namespaces; confining the shell would
+# pass the label to WebKit's processes (BUG-019).
 owned_attachment() {
     case "$1" in
-        /usr/bin/anvil|/usr/lib/anvil/anvil-core|/usr/lib/anvil/anvil-git-credential)
-            return 0 ;;
+        /usr/lib/anvil/anvil-core) return 0 ;;
         *) return 1 ;;
     esac
 }
@@ -112,13 +113,17 @@ for profile_file in "$EXTRACT"/etc/apparmor.d/*; do
     [ -f "$profile_file" ] || continue
     for attachment in $(profile_attachments "$profile_file"); do
         owned_attachment "$attachment" ||
-            fail "$(basename "$profile_file") attaches to $attachment, which the package does not own"
+            fail "$(basename "$profile_file") attaches to $attachment; only /usr/lib/anvil/anvil-core may be confined"
     done
 done
 
 if anvil_needs_own_userns_profile "$SUITE"; then
     [ -f "$EXTRACT/etc/apparmor.d/anvil" ] ||
         fail "userns profile for Anvil's own binaries is missing on $(anvil_release_label "$SUITE")"
+    [ -f "$EXTRACT/usr/share/anvil/apparmor/anvil" ] ||
+        fail "the canonical profile copy is missing from /usr/share/anvil"
+    cmp -s "$EXTRACT/etc/apparmor.d/anvil" "$EXTRACT/usr/share/anvil/apparmor/anvil" ||
+        fail "the /etc and /usr/share profile copies differ"
     grep -q 'userns,' "$EXTRACT/etc/apparmor.d/anvil" ||
         fail "the Anvil profile does not grant userns"
     if command -v apparmor_parser >/dev/null 2>&1; then
@@ -127,7 +132,7 @@ if anvil_needs_own_userns_profile "$SUITE"; then
     else
         warn "apparmor_parser is missing; the shipped profile was not parsed here"
     fi
-    pass "package layout (own-binary userns profile, no policy for system binaries)"
+    pass "package layout (core-only userns profile, no policy for system binaries)"
 else
     [ ! -e "$EXTRACT/etc/apparmor.d" ] ||
         fail "an AppArmor profile shipped on a release that does not restrict userns"

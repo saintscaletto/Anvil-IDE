@@ -133,9 +133,11 @@ clangd, and consume the private cache. This is a residual risk, not a VM
 boundary.
 
 Ubuntu 23.10 and later (24.04 and 26.04 in the matrix) restrict unprivileged
-user namespaces through AppArmor. Anvil ships a profile that attaches to **its
-own three binaries only** (`/etc/apparmor.d/anvil`, `flags=(unconfined)` with
-`userns`) and to nothing else. If unprivileged user namespaces are denied
+user namespaces through AppArmor. Anvil ships a profile that attaches to
+**exactly one binary, `/usr/lib/anvil/anvil-core`** (`/etc/apparmor.d/anvil`,
+`flags=(unconfined)` with `userns`), and to nothing else. It does not cover the
+GTK shell: an attached profile is inherited by every child, and confining the
+shell would put WebKit's processes under it (BUG-019). If unprivileged user namespaces are denied
 anyway, bwrap fails with `setting up uid map: Permission denied`, release
 builds fail closed, and language-server startup is refused with the reason
 shown in the UI. There is no silent unsandboxed fallback.

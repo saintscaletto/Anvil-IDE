@@ -533,13 +533,19 @@ pre-release before the final package.
 
 Ubuntu 23.10 and later restrict unprivileged user namespaces through AppArmor.
 
-**The package attaches AppArmor policy only to its own three binaries.** On
-24.04 and 26.04 it installs `/etc/apparmor.d/anvil`, a conffile with three
-`flags=(unconfined)` stanzas that grant `userns` to `/usr/bin/anvil`,
-`/usr/lib/anvil/anvil-core` and `/usr/lib/anvil/anvil-git-credential`. On 20.04,
-22.04 and Astra nothing is installed: there is no restriction to lift.
-`stage-deb.sh` and `verify-deb.sh` parse the attachment stanzas and refuse a
-package that names any path it does not install.
+**The package attaches AppArmor policy to exactly one binary: `anvil-core`.**
+On 24.04 and 26.04 it installs `/etc/apparmor.d/anvil`, a conffile with a single
+`flags=(unconfined)` stanza that grants `userns` to
+`/usr/lib/anvil/anvil-core`. On 20.04, 22.04 and Astra nothing is installed:
+there is no restriction to lift.
+
+It deliberately does **not** cover `/usr/bin/anvil`. AppArmor passes a profile's
+label to every child, so confining the shell put the whole WebKit process tree
+under it, including WebKitWebProcess, which is meant to run under its own bwrap
+stacking (BUG-019). The shell runs unconfined like any other desktop app;
+executing the core from it attaches the profile to the one process that needs
+the permission. `stage-deb.sh`, `verify-deb.sh` and `smoke-deb.sh` parse the
+attachment stanzas and fail a package that names any other path.
 
 This is deliberately strict, and 0.0.4-1 is the reason. It shipped
 `/etc/apparmor.d/anvil-bwrap`, a second profile attached to `/usr/bin/bwrap`.

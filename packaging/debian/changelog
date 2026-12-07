@@ -1,3 +1,23 @@
+anvil (0.0.4-4) unstable; urgency=medium
+
+  * Stop confining the shell with AppArmor. The profile existed to grant
+    userns to the core so clangd can start under bubblewrap, but attaching it
+    to /usr/bin/anvil passed the label to every child, including
+    WebKitWebProcess. That is a far larger blast radius than the permission
+    needs, and it was observed with the web process taking SIGSEGV inside a
+    graphics driver destructor when the window closed. The profile now
+    attaches to /usr/lib/anvil/anvil-core only; upgrading removes the stale
+    shell profiles that 0.0.4-3 loaded.
+  * Quit after WebKit has torn down. The shell called g_application_quit from
+    inside the window's "destroy" handler, which runs before GTK finalizes the
+    WebKitWebView. The view is now destroyed explicitly and the loop is left
+    on an idle callback, so the web process is not left to discover a dead IPC
+    channel on its own.
+  * verify-deb.sh, smoke-deb.sh and stage-deb.sh fail a package whose profile
+    attaches to anything other than anvil-core.
+
+ -- Anvil IDE Authors <anvil@localhost>  Tue, 08 Dec 2026 04:10:00 +0300
+
 anvil (0.0.4-3) unstable; urgency=medium
 
   * Fix standard headers not resolving in the editor: clangd was never given

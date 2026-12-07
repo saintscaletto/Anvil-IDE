@@ -6,8 +6,19 @@ set -e
 # refers to. Unload it whenever the package is removed or upgraded, so a
 # removed Anvil leaves no kernel policy behind. The conffile itself stays until
 # purge, as Debian expects for anything an administrator may have edited.
-if [ -f /etc/apparmor.d/anvil ] && command -v apparmor_parser >/dev/null 2>&1; then
-    apparmor_parser -R /etc/apparmor.d/anvil >/dev/null 2>&1 || true
+if command -v apparmor_parser >/dev/null 2>&1; then
+    if [ -f /etc/apparmor.d/anvil ]; then
+        apparmor_parser -R /etc/apparmor.d/anvil >/dev/null 2>&1 || true
+    fi
+    # Also drop the shell profiles that 0.0.4-3 and earlier loaded.
+    for stale in anvil anvil-git-credential; do
+        case "$stale" in
+            anvil) stale_path=/usr/bin/anvil ;;
+            *) stale_path=/usr/lib/anvil/anvil-git-credential ;;
+        esac
+        printf 'profile %s %s { }\n' "$stale" "$stale_path" |
+            apparmor_parser -R - >/dev/null 2>&1 || true
+    done
 fi
 
 exit 0

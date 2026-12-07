@@ -1,41 +1,33 @@
-# Grant unprivileged user namespaces to Anvil's OWN binaries.
+# Grant unprivileged user namespaces to Anvil's core, and to nothing else.
 #
 # Ubuntu 24.04 and 26.04 set kernel.apparmor_restrict_unprivileged_userns=1:
-# an unconfined process may not create a user namespace. Anvil's core needs one
-# to run clangd under bubblewrap, so it must itself be confined by a profile
-# that allows `userns`.
+# an unconfined process may not create a user namespace. `anvil-core` needs one
+# to run clangd under bubblewrap, so it must be confined by a profile that
+# allows `userns`.
 #
-# This profile attaches to Anvil's own executables and to nothing else. That
-# distinction is the whole point: 0.0.4-1 attached a profile to /usr/bin/bwrap,
-# a system-wide binary the distribution also profiles. AppArmor allows one
-# profile per executable, so ours displaced the distribution's, broke profile
-# stacking and glycin's sandboxed image loaders, and made every GTK application
-# on the machine abort on its first themed icon.
+# The profile deliberately does NOT attach to /usr/bin/anvil. A process
+# confined by this profile passes the label to every child, so confining the
+# shell put the whole WebKit process tree under `anvil` — including
+# WebKitWebProcess, which is supposed to run under its own bwrap stacking. That
+# widened the blast radius of a one-line permission grant and was observed with
+# a crashing WebKitWebProcess on exit (BUG-019). The shell stays unconfined, as
+# every other desktop application is; executing /usr/lib/anvil/anvil-core from
+# an unconfined parent attaches this profile to the core, which is exactly the
+# one process that needs it.
 #
-# `flags=(unconfined)` grants the permission without restricting anything else,
-# which matches how the distribution's own bwrap-userns-restrict works. Site
-# policy can still tighten this in /etc/apparmor.d/local/anvil if an
-# administrator wants to confine Anvil's file access.
+# 0.0.4-1 attached a profile to /usr/bin/bwrap, a shared system binary, and
+# displaced the distribution's own profile; that broke every GTK application on
+# the machine (BUG-016). Both lessons point the same way: confine only the
+# binary that needs the permission.
+#
+# `flags=(unconfined)` grants `userns` without restricting anything else, which
+# is how the distribution's own bwrap-userns-restrict works. Site policy can
+# tighten this in /etc/apparmor.d/local/anvil-core.
 abi <abi/4.0>,
 include <tunables/global>
-
-profile anvil /usr/bin/anvil flags=(unconfined) {
-  userns,
-
-  include if exists <local/anvil>
-}
 
 profile anvil-core /usr/lib/anvil/anvil-core flags=(unconfined) {
   userns,
 
   include if exists <local/anvil-core>
-}
-
-# Git invokes this helper; it only talks to the session keyring and needs no
-# namespace of its own. Listed so a site that tightens the others has one place
-# to do it consistently.
-profile anvil-git-credential /usr/lib/anvil/anvil-git-credential flags=(unconfined) {
-  userns,
-
-  include if exists <local/anvil-git-credential>
 }

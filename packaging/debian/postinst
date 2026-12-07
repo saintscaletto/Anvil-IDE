@@ -40,6 +40,24 @@ if command -v apparmor_parser >/dev/null 2>&1; then
             fi
         done
     fi
+    # 0.0.4-3 and earlier confined the shell as well as the core. A loaded
+    # profile outlives the file that defined it, so those names have to be
+    # removed explicitly; reloading the new file would leave them attached and
+    # the whole WebKit process tree would keep inheriting the label (BUG-019).
+    # A locally modified conffile from 0.0.4-3 may still list the shell. dpkg
+    # keeps the local version in that case, so drop in the shipped one.
+    if [ -f /usr/share/anvil/apparmor/anvil ] &&
+       grep -q 'profile anvil /usr/bin/anvil' /etc/apparmor.d/anvil 2>/dev/null; then
+        cp /usr/share/anvil/apparmor/anvil /etc/apparmor.d/anvil
+    fi
+    for stale in anvil anvil-git-credential; do
+        case "$stale" in
+            anvil) stale_path=/usr/bin/anvil ;;
+            *) stale_path=/usr/lib/anvil/anvil-git-credential ;;
+        esac
+        printf 'profile %s %s { }\n' "$stale" "$stale_path" |
+            apparmor_parser -R - >/dev/null 2>&1 || true
+    done
     if [ -f /etc/apparmor.d/anvil ]; then
         apparmor_parser -r /etc/apparmor.d/anvil >/dev/null 2>&1 || true
     fi

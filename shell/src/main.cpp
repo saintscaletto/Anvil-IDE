@@ -41,6 +41,9 @@ struct ShellOptions {
     std::string e2e_file;
     int e2e_hover_line = 0;
     int e2e_hover_character = 0;
+    // Close the window after this many milliseconds, as the window manager's
+    // close button does. Used by the shutdown regression test.
+    int e2e_quit_after_ms = 0;
     std::string ui_dir;
     std::string core_path;
     std::string lang;
@@ -203,6 +206,7 @@ struct ShellApp {
     bool allow_close = false;
     bool ready_received = false;
     bool screenshot_taken = false;
+    bool quit_scheduled = false;
     int exit_code = 0;
 
     std::deque<std::string> js_queue;
@@ -559,6 +563,63 @@ void start_core(ShellApp* app) {
     send_js_event(app, "core:started", Json{{"path", core_path}});
 }
 
+// WebKit's web process is a separate OS process, and the UI process owns its
+// lifetime. Exiting the UI process while the view is alive leaves the web
+// process to discover a dead IPC channel and exit on its own; on some drivers
+// that exit path runs a library destructor against a half-torn-down heap and
+// segfaults, which apport reports as "WebKitWebProcess crashed" right after
+// the user closes the window (BUG-019).
+//
+// Destroy the view first, then leave the loop on an idle callback so GTK and
+// WebKit can finish the teardown they started. The quit must never happen
+// inside the window's "destroy" handler: that signal runs *before* GTK
+// finalizes the window's children.
+void destroy_web_view(ShellApp* app) {
+    if (app->web_view == nullptr) return;
+    GtkWidget* view = GTK_WIDGET(app->web_view);
+
+    // WebKit keeps a spare web process in a pool after its view is destroyed,
+    // so destroying the view does not mean the process is gone. It is then
+    // disconnected when the UI process exits and runs its own teardown; on
+    // some graphics drivers that teardown crashes inside a library destructor,
+    // and apport reports "WebKitWebProcess crashed" right after the window
+    // closes (BUG-019). Terminating it explicitly makes the shutdown
+    // deterministic and leaves nothing running behind the UI process.
+    //
+    // Resolved at runtime: WebKitGTK 2.18 (Astra 2.12) may not export it, and
+    // a direct call would fail to link there.
+    using TerminateWebProcess = void (*)(WebKitWebView*);
+    static const auto terminate = reinterpret_cast<TerminateWebProcess>(
+        dlsym(RTLD_DEFAULT, "webkit_web_view_terminate_web_process"));
+    if (terminate != nullptr) terminate(WEBKIT_WEB_VIEW(view));
+
+    app->web_view = nullptr;
+    if (GTK_IS_WIDGET(view)) gtk_widget_destroy(view);
+}
+
+gboolean quit_idle(gpointer user_data) {
+    auto* app = static_cast<ShellApp*>(user_data);
+    g_application_quit(G_APPLICATION(app->application));
+    return G_SOURCE_REMOVE;
+}
+
+// WebKit tears its web process down asynchronously after the view is destroyed,
+// and that teardown needs the main loop to keep running: it is IPC, not a
+// destructor. Quitting on the next idle lets the UI process exit first, which
+// is exactly the state that leaves the web process to die on its own (and, on
+// some GPU drivers, to crash inside a library destructor). The grace period is
+// short enough to be invisible and long enough for the normal case; a web
+// process that is still busy when it expires is terminated by WebKit when the
+// context is finalized, not by us.
+constexpr guint kWebProcessGraceMs = 300;
+
+void request_quit(ShellApp* app) {
+    destroy_web_view(app);
+    if (app->quit_scheduled) return;
+    app->quit_scheduled = true;
+    g_timeout_add(kWebProcessGraceMs, quit_idle, app);
+}
+
 void stop_core(ShellApp* app) {
     ++app->core_generation;
     if (app->core == nullptr) return;
@@ -623,7 +684,7 @@ void screenshot_ready(GObject* source, GAsyncResult* result, gpointer user_data)
                    error != nullptr ? error->message : "unknown error");
         if (error != nullptr) g_error_free(error);
         app->exit_code = 1;
-        g_application_quit(G_APPLICATION(app->application));
+        request_quit(app);
         return;
     }
     const cairo_status_t status =
@@ -638,7 +699,7 @@ void screenshot_ready(GObject* source, GAsyncResult* result, gpointer user_data)
         std::fflush(stdout);
     }
     app->screenshot_taken = true;
-    g_application_quit(G_APPLICATION(app->application));
+    request_quit(app);
 }
 
 void capture_screenshot(ShellApp* app) {
@@ -670,7 +731,7 @@ void handle_ready(ShellApp* app, const Json& params) {
         std::printf("SMOKE_FAIL %s\n", error.c_str());
         std::fflush(stdout);
         app->exit_code = 1;
-        g_application_quit(G_APPLICATION(app->application));
+        request_quit(app);
         return;
     }
     if (app->options.e2e && app->options.e2e_hover_line > 0) {
@@ -689,7 +750,7 @@ void handle_ready(ShellApp* app, const Json& params) {
     if (app->options.smoke_test) {
         std::printf("SMOKE_OK\n");
         std::fflush(stdout);
-        g_application_quit(G_APPLICATION(app->application));
+        request_quit(app);
     }
 }
 
@@ -982,11 +1043,16 @@ void on_window_destroy(GtkWidget* widget, gpointer user_data) {
         g_source_remove(app->timeout_id);
         app->timeout_id = 0;
     }
-    app->web_view = nullptr;
+    destroy_web_view(app);
     app->window = nullptr;
     if (app->cancellable != nullptr) g_cancellable_cancel(app->cancellable);
     stop_core(app);
-    g_application_quit(G_APPLICATION(app->application));
+    // Leave the loop only after this handler returns, so the window and its
+    // children are finalized first.
+    if (!app->quit_scheduled) {
+        app->quit_scheduled = true;
+        g_timeout_add(kWebProcessGraceMs, quit_idle, app);
+    }
 }
 
 gboolean startup_timeout(gpointer user_data) {
@@ -995,7 +1061,7 @@ gboolean startup_timeout(gpointer user_data) {
     std::printf("SMOKE_TIMEOUT\n");
     std::fflush(stdout);
     app->exit_code = 1;
-    g_application_quit(G_APPLICATION(app->application));
+    request_quit(app);
     return G_SOURCE_REMOVE;
 }
 
@@ -1129,7 +1195,7 @@ void on_activate(GtkApplication* application, gpointer user_data) {
                    error != nullptr ? error->message : "unknown error");
         if (error != nullptr) g_error_free(error);
         app->exit_code = 1;
-        g_application_quit(G_APPLICATION(application));
+        request_quit(app);
         return;
     }
     app->base_uri = uri;
@@ -1137,6 +1203,18 @@ void on_activate(GtkApplication* application, gpointer user_data) {
     g_free(uri);
     gtk_widget_show_all(GTK_WIDGET(app->window));
     app->timeout_id = g_timeout_add_seconds(30, startup_timeout, app);
+    if (app->options.e2e_quit_after_ms > 0) {
+        // Exactly what the window manager's close button does: a close request
+        // the UI answers with shell/close. Used to exercise the real shutdown
+        // path (and the WebKit teardown behind it) in tests.
+        g_timeout_add(static_cast<guint>(app->options.e2e_quit_after_ms),
+                      [](gpointer data) -> gboolean {
+                          auto* shell = static_cast<ShellApp*>(data);
+                          if (shell->window != nullptr) gtk_window_close(shell->window);
+                          return G_SOURCE_REMOVE;
+                      },
+                      app);
+    }
 }
 
 }  // namespace
@@ -1158,6 +1236,7 @@ int main(int argc, char** argv) {
                         "  --e2e                   enable UI test hooks\n"
                         "  --e2e-file PATH         open a workspace-relative file after startup\n"
                         "  --e2e-hover LINE:COL     show a clangd hover at a 1-based position\n"
+                        "  --e2e-quit-after MS      close the window after MS milliseconds\n"
                         "  --workspace PATH        initial workspace\n"
                         "  --ui-dir PATH           override the bundled UI directory\n"
                         "  --core PATH             override the anvil-core path\n"
@@ -1187,6 +1266,11 @@ int main(int argc, char** argv) {
         }
         if (argument == "--e2e-file" && i + 1 < argc) {
             options.e2e_file = argv[++i];
+            options.e2e = true;
+            continue;
+        }
+        if (argument == "--e2e-quit-after" && i + 1 < argc) {
+            options.e2e_quit_after_ms = std::atoi(argv[++i]);
             options.e2e = true;
             continue;
         }

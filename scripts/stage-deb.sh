@@ -70,7 +70,12 @@ install -Dm644 "$ROOT/packaging/debian/anvil.metainfo.xml" "$TARGET/usr/share/me
 if anvil_needs_own_userns_profile "$SUITE"; then
     install -d "$TARGET/etc/apparmor.d"
     install -Dm644 "$ROOT/packaging/debian/anvil.apparmor" "$TARGET/etc/apparmor.d/anvil"
-    echo "apparmor: own-binary userns profile included ($(anvil_release_label "$SUITE"))"
+    # A second, non-conffile copy: postinst prefers it when a locally modified
+    # conffile from 0.0.4-3 survived the upgrade. That version confined the
+    # shell, and loading it again would reintroduce BUG-019.
+    install -Dm644 "$ROOT/packaging/debian/anvil.apparmor" \
+        "$TARGET/usr/share/anvil/apparmor/anvil"
+    echo "apparmor: core-only userns profile included ($(anvil_release_label "$SUITE"))"
 else
     echo "apparmor: userns not restricted on $(anvil_release_label "$SUITE"); no profile"
 fi
@@ -90,10 +95,12 @@ profile_attachments() {
     }' "$1"
 }
 
+# Only the core needs unprivileged user namespaces. Attaching the profile to
+# the shell would pass the label to every child, including WebKitWebProcess
+# (BUG-019), so that is a packaging error, not a choice.
 owned_attachment() {
     case "$1" in
-        /usr/bin/anvil|/usr/lib/anvil/anvil-core|/usr/lib/anvil/anvil-git-credential)
-            return 0 ;;
+        /usr/lib/anvil/anvil-core) return 0 ;;
         *) return 1 ;;
     esac
 }
@@ -102,7 +109,7 @@ for profile_file in "$TARGET"/etc/apparmor.d/*; do
     [ -f "$profile_file" ] || continue
     for attachment in $(profile_attachments "$profile_file"); do
         if ! owned_attachment "$attachment"; then
-            echo "error: $(basename "$profile_file") attaches to $attachment, which this package does not own" >&2
+            echo "error: $(basename "$profile_file") attaches to $attachment; only /usr/lib/anvil/anvil-core may be confined" >&2
             exit 1
         fi
     done

@@ -1848,6 +1848,85 @@ passes it against clangd 18 — the exact reporter configuration.
 
 ---
 
+### BUG-019 — "WebKitWebProcess crashed" after closing the window
+
+- Status: FIXED (0.0.4-4)
+- Severity: P1 for the user experience (a system crash dialog after every
+  close on some drivers), P2 in impact (nothing is lost; the editor closes)
+- Area: packaging (AppArmor scope), shell (shutdown ordering)
+- Found in: 0.0.4-3, by the owner on Ubuntu 26.04 with an NVIDIA GPU
+- Environment: Ubuntu 26.04, WebKitGTK 2.52, NVIDIA driver 595.112.07,
+  Wayland session
+
+**Steps to reproduce (owner's report)**
+1. Install 0.0.4-3, open a project, use the editor for a while.
+2. Close the window.
+3. GNOME shows "Извините, приложение WebKitWebProcess внезапно завершилось".
+
+**Evidence**
+The apport report in `/var/crash` records `Signal: 11` (SIGSEGV) in
+`WebKitWebProcess`, with the backtrace:
+
+```
+#0 unlink_chunk (...) at ./malloc/malloc.c:1600
+#4 ??? () at /usr/lib/x86_64-linux-gnu/libEGL.so.1
+#5 _dl_call_fini (...)
+#6 _dl_fini (...)
+#7 __run_exit_handlers (status=0, ...)
+#8 __exit (status=0)
+```
+
+So the web process exited **normally** (status 0) and crashed inside a graphics
+driver destructor while the heap was already being torn down. The report also
+records `ProcAttrCurrent: anvil (unconfined)` and maps `libEGL_nvidia.so` and
+`libEGL_mesa.so`.
+
+**Root cause — two defects that compound**
+
+1. **The AppArmor profile confined the shell.** It was written to grant
+   `userns` to `anvil-core` so clangd can start under bubblewrap, but it
+   attached to `/usr/bin/anvil` as well. AppArmor passes the label to every
+   child, so the entire WebKit process tree — including WebKitWebProcess — ran
+   under `anvil` instead of its own bwrap stacking. A one-line permission for
+   one helper ended up wrapping the whole GUI stack.
+2. **The shell quit before WebKit tore down.** `g_application_quit()` was
+   called from inside the window's `destroy` handler, which runs *before* GTK
+   finalizes the window's children. The WebKitWebView was never finalized and
+   the web process was left to notice a dead IPC channel and run its own
+   `exit()` — which is exactly the path that crashed in the driver's
+   destructor. The smoke/screenshot paths did the same.
+
+**Resolution (0.0.4-4)**
+- The profile attaches to `/usr/lib/anvil/anvil-core` and nothing else. The
+  shell stays unconfined like any other desktop application; executing the core
+  from an unconfined parent attaches the profile to the one process that needs
+  `userns`. `stage-deb.sh`, `verify-deb.sh` and `smoke-deb.sh` now reject a
+  package whose profile attaches to any other path.
+- `postinst` and `prerm` remove the stale `anvil` and `anvil-git-credential`
+  profiles that 0.0.4-3 loaded (a loaded profile outlives the file that
+  defined it), then load the narrowed one.
+- Shutdown destroys the WebKitWebView explicitly, terminates its web process
+  through `webkit_web_view_terminate_web_process` (resolved with `dlsym`,
+  because WebKitGTK 2.18 may not export it), and leaves the main loop on a
+  300 ms timer instead of quitting inside the destroy handler. The web process
+  is gone before the UI process exits; measured with `/proc/<pid>/exe`
+  polling.
+- `--e2e-quit-after MS` was added so the real close path can be exercised by
+  a test.
+
+**What is verified and what is not.** The ordering fix is verified: after it,
+the WebKitWebProcess disappears before the shell process exits, and the crash
+path (process exit inside the driver destructor) is no longer reachable through
+our shutdown. The AppArmor scope fix is verified structurally — the profile
+parses, attaches only to `anvil-core`, and the gates reject anything else — but
+the SIGSEGV itself could not be reproduced in this environment (headless, no
+Wayland compositor with a real NVIDIA scanout), so the claim that confining the
+shell caused it rests on the crash report's `ProcAttrCurrent: anvil` plus the
+correlation that the crash stopped once the profile was unloaded. A confirmation
+from the owner on the real desktop is the remaining evidence.
+
+---
+
 ## 9. Improvements
 
 <!-- BEGIN OWNER IMPROVEMENTS -->

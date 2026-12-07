@@ -179,8 +179,10 @@ anvil_uses_time64_names() {
 # what makes `apt install ./anvil_....deb` an upgrade rather than a no-op.
 #   2 — BUG-016: the AppArmor profile that displaced the system bwrap profile.
 #   3 — BUG-018: standard headers not resolving (query driver not passed).
+#   4 — BUG-019: the profile confined the shell too, and the shell quit before
+#       WebKit finished tearing down.
 anvil_package_revision() {
-    printf '3\n'
+    printf '4\n'
 }
 
 # Artifact file name for a package: anvil_<version>_<target>_<arch>.deb.
