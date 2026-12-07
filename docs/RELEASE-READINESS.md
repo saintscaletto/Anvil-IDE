@@ -24,8 +24,10 @@ commit. On `devel/0.0.4` the following was verified on the development machine
 | Credentials | `anvil-git-credential` store → lookup → erase → lookup against a live gnome-keyring over D-Bus |
 | UI | typecheck, build, `check:compat`, `check:contrast`, `check:i18n` |
 | Package | `build-deb.sh` on 26.04: `verify-deb.sh` PASS, `smoke-deb.sh` PASS with the GUI handshake under Xvfb |
-| Matrix | all six targets built and gated with the rootfs driver: 101/101 and `smoke-deb.sh` PASS on 20.04/22.04/24.04; `SMOKE_OK` plus install/run/remove inside both Astra userlands |
-| Not verified | a root install/remove cycle on a real desktop, real HTTPS/SSH pushes to a network remote, the CI matrix after the merge |
+| Matrix | all six targets built and gated with the rootfs driver: 101/101 and `smoke-deb.sh` PASS on all four Ubuntu releases; `SMOKE_OK` plus install/run/remove inside both Astra userlands |
+| Navigation | `scripts/test-nav-clangd.sh` PASS, sandboxed, against clangd 18: outline, references, rename to disk, stale-payload conflict, invalid name refused |
+| Network Git | `scripts/test-git-network.sh` PASS against a real HTTPS remote with Basic auth: push received, fetch, wrong token refused, retry, 56-file token scan clean, erase |
+| Not verified | a root install/remove cycle on a real desktop, an SSH push to a network remote, the CI matrix after the merge |
 
 The remaining 0.0.4 work before a release decision: the CI matrix on the merged
 commit, and the four items in §3 that still need a human.

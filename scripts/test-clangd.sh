@@ -44,37 +44,40 @@ if [ ! -x "$CORE" ]; then
 fi
 [ -x "$CORE" ] || fail "no dev-mode anvil-core at $CORE"
 
-FIXTURE="$ROOT/tests/fixtures/sample_cpp"
-# The compile database stores absolute paths. A database generated on the host
-# is useless inside a release userland, where the same tree lives at another
-# path, and clangd then cannot resolve a single project include. Regenerate it
-# whenever the recorded directory does not exist here.
-needs_prepare=0
-if [ ! -f "$FIXTURE/build/compile_commands.json" ]; then
-    needs_prepare=1
-else
-    recorded_dir="$(python3 -c '
-import json, sys
-try:
-    entries = json.load(open(sys.argv[1]))
-    print(entries[0].get("directory", "") if entries else "")
-except Exception:
-    print("")
-' "$FIXTURE/build/compile_commands.json")"
-    if [ -z "$recorded_dir" ] || [ ! -d "$recorded_dir" ]; then
-        echo "  compile database points at $recorded_dir, which does not exist here"
-        needs_prepare=1
-    fi
-fi
-if [ "$needs_prepare" = 1 ]; then
-    echo "  preparing the C++ fixture (CMake configure only)"
-    "$ROOT/scripts/prepare-fixtures.sh" >/dev/null
-fi
-[ -f "$FIXTURE/build/compile_commands.json" ] ||
-    fail "fixture has no compile_commands.json; clangd cannot resolve includes"
+# The fixture is copied into the temporary work directory and given a compile
+# database that points at the copy. Two reasons:
+#   * a database generated on one machine records that machine's absolute path,
+#     so inside a release userland the same tree lives elsewhere and clangd
+#     cannot resolve a single project include;
+#   * the matrix mounts this repository read-only, so regenerating in place
+#     fails there ("Read-only file system") and took the whole matrix down.
+# A copy keeps the gate hermetic on every target and never mutates the tree.
+SRC_FIXTURE="$ROOT/tests/fixtures/sample_cpp"
+[ -d "$SRC_FIXTURE/src" ] || fail "fixture project is missing at $SRC_FIXTURE"
 
 WORK="$(mktemp -d /tmp/anvil-lsp-XXXXXX)"
 trap 'rm -rf "$WORK"' EXIT
+
+FIXTURE="$WORK/sample_cpp"
+mkdir -p "$FIXTURE"
+cp -a "$SRC_FIXTURE/src" "$SRC_FIXTURE/include" "$SRC_FIXTURE/CMakeLists.txt" "$FIXTURE/"
+mkdir -p "$FIXTURE/build"
+python3 - "$FIXTURE" <<'PY'
+import json, os, sys
+project = sys.argv[1]
+build = os.path.join(project, "build")
+entries = []
+for name in ("src/main.cpp", "src/engine.cpp"):
+    source = os.path.join(project, name)
+    entries.append({
+        "directory": build,
+        "command": "c++ -I%s -std=c++20 -c %s" % (os.path.join(project, "include"), source),
+        "file": source,
+    })
+with open(os.path.join(build, "compile_commands.json"), "w", encoding="utf-8") as handle:
+    json.dump(entries, handle, indent=2)
+PY
+echo "  fixture: copy at $FIXTURE with a local compile database"
 
 # Decide the mode from the core's own self-test rather than guessing.
 SANDBOX_REASON=""

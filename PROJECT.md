@@ -991,12 +991,18 @@ Exit criteria:
 - No new P0/P1 bug; tests, UI gates, E2E, and `.deb` verification pass on every
   supported Ubuntu release from 0.0.3.
 
-Status on 2026-12-07: implemented and verified locally. 101/101 tests,
-`build-deb.sh` + `verify-deb.sh` + `smoke-deb.sh` PASS on 26.04, and the
-`build-distro-matrix.sh` rootfs driver built and gated `ubuntu_20_04`,
-`ubuntu_22_04` and `ubuntu_24_04` with 101/101 tests, real clangd, install,
-run, GUI handshake and remove in each. Astra and the CI matrix are the
-remaining release gates; see `docs/RELEASE-READINESS.md` §0.
+Status on 2026-12-07 (commit `9e5d3a0` and later): implemented and verified
+locally, and the full matrix is green. `build-distro-matrix.sh` built all six
+targets; each Ubuntu release ran 101/101 tests in its own userland, `PASS` from
+`verify-deb.sh` and `smoke-deb.sh` (dependencies resolve, `dpkg -i`,
+`--version`, `--self-test`, GUI `SMOKE_OK`, `dpkg -r`). Both Astra userlands
+reached `SMOKE_OK` and were installed, run and removed cleanly. The `tar.gz`
+fallback passes its gate. `test-clangd.sh`, `test-nav-clangd.sh` and
+`test-git-network.sh` all pass against real clangd and a real authenticated
+HTTPS remote.
+
+Remaining before a release decision: the CI matrix on the merged commit and
+the human checks in `docs/RELEASE-READINESS.md` §3.
 
 #### 0.0.5 — speed and languages
 
@@ -1613,6 +1619,39 @@ checked that the library loaded.
 as unreachable. The status now carries `libsecretLibrary` (the library loaded)
 and `libsecretAvailable` (a service answered), and the settings dialog explains
 which of the two is missing.
+
+---
+
+### BUG-015 — the clangd gate regenerated the fixture inside a read-only tree
+
+- Status: FIXED (0.0.4)
+- Severity: P1 for the release matrix (every target after the first failed)
+- Area: scripts (`scripts/test-clangd.sh`)
+- Found in: 0.0.4
+- Environment: `scripts/build-distro-matrix.sh`, whose rootfs driver mounts the
+  repository read-only
+
+**Steps to reproduce**
+1. Run `./scripts/test-clangd.sh` on the host once (it writes
+   `tests/fixtures/sample_cpp/build/compile_commands.json` with host paths).
+2. Run `./scripts/build-distro-matrix.sh`.
+
+**Expected**
+Every target builds and passes its clangd gate.
+
+**Actual**
+Inside the rootfs the script saw a compile database pointing at the host path,
+decided it had to regenerate it, and ran `prepare-fixtures.sh`, which does
+`rm -rf` on the fixture build tree. The repository is mounted read-only there,
+so `rm` failed with "Read-only file system" and `set -e` aborted the target
+after `ubuntu_20_04`.
+
+**Resolution (0.0.4)**
+The gate no longer touches the repository at all: it copies `src/`, `include/`
+and `CMakeLists.txt` into its temporary work directory and writes a compile
+database that points at the copy. That is also more correct on its own terms —
+a checked-in database records the machine that generated it — and it removes a
+hidden dependency on fixture state left by an earlier run.
 
 ---
 
