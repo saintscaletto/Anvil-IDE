@@ -16,7 +16,7 @@ Last reviewed: 2026-12-08 (0.0.4 released).
 
 ## 0a. Withdrawn pre-releases
 
-**Do not install 0.0.4-1, 0.0.4-2 or 0.0.4-3.** Only **0.0.4-5** is the release.
+**Do not install 0.0.4-1 through 0.0.4-5.** Only **0.0.4-6** is the release.
 
 | Revision | Defect |
 |---|---|
@@ -24,7 +24,8 @@ Last reviewed: 2026-12-08 (0.0.4 released).
 | 0.0.4-2 | Fixed the bwrap scope but confined the GTK shell as well, so the WebKit process tree inherited the label (BUG-019) |
 | 0.0.4-3 | Standard headers did not resolve, because `--query-driver` was never passed to clangd (BUG-018) |
 | 0.0.4-4 | Fixed the shutdown ordering and narrowed the profile; rename still accepted a non-identifier name on clangd 11 (BUG-020) |
-| **0.0.4-5** | **Released** |
+| 0.0.4-5 | Release candidate; the CI run exposed the startup watchdog ending a slow session (BUG-022) |
+| **0.0.4-6** | **Released** |
 
 ## 0. 0.0.4 — what was verified before the release
 
@@ -174,7 +175,7 @@ is the performance release (lazy Monaco, `anvil://`, clangd index tuning) and
 The scripts test a clean install and a removal. They do not test upgrading
 from the shipped 0.0.2 package, which is the path existing users will take.
 
-**Action:** on 24.04 with 0.0.3 installed, `apt install ./anvil_0.0.4-5_amd64.deb`,
+**Action:** on 24.04 with 0.0.3 installed, `apt install ./anvil_0.0.4-6_amd64.deb`,
 confirm settings, recent projects and open tabs survive, then
 `apt remove --purge anvil` and confirm `~/.config/anvil` is left intact (by
 design) and no `/etc/apparmor.d/anvil-bwrap` remains. Upgrading from 0.0.4-1

@@ -12,7 +12,7 @@
 | Owner | Project author |
 | Repository | `github.com/saintscaletto/Anvil-IDE` |
 | Working branch | `main` (0.0.4 released) |
-| Current artifact | `dist/<target>/anvil_0.0.4-5_<target>_amd64.deb` for the six targets, plus the `tar.gz` fallback |
+| Current artifact | `dist/<target>/anvil_0.0.4-6_<target>_amd64.deb` for the six targets, plus the `tar.gz` fallback |
 | Target platform | Ubuntu 20.04–26.04 LTS, Astra Linux 1.7 and 2.12, x86_64 |
 | License | Apache-2.0 (bundled Monaco/React/Zustand are MIT) |
 
@@ -1991,6 +1991,38 @@ of hanging. A hang now costs two minutes, not a job.
 
 ---
 
+### BUG-022 — the startup watchdog could end a user's session
+
+- Status: FIXED (0.0.4)
+- Severity: P1 on slow hardware (the window closes by itself), P2 overall
+- Area: shell (startup watchdog)
+- Found in: 0.0.4, by the CI run on the release commit
+- Environment: Astra Linux 1.7 job on a shared CI runner; in principle any
+  machine slower than 30 s to first paint (WebKitGTK 2.18 on Astra 2.12, cold
+  disk, loaded CPU)
+
+**Symptom**
+Run `48004450041`: `Astra Linux 1.7` failed at the UI gate with `SMOKE_TIMEOUT`
+— "the page loaded but never reported ready". The same gate had passed on the
+previous commit, so it is timing, not a regression.
+
+**Root cause**
+The 30-second startup watchdog was armed on **every** launch, including a
+normal one. It exists so a broken UI fails a test instead of hanging it, but a
+plain `anvil ~/project` on a slow machine would print `SMOKE_TIMEOUT` and exit
+with code 1 — the IDE closing itself while the user waited.
+
+**Resolution**
+- The budget is configurable: `ANVIL_STARTUP_TIMEOUT_SECONDS`, default 30, and
+  is reported in the message.
+- In a normal launch the watchdog now warns on stderr and disarms instead of
+  quitting. Only the test modes (smoke, e2e, screenshot) fail on timeout,
+  because there the handshake is exactly what is being measured.
+- `scripts/check-ui-runs.sh` sets the budget to 180 s and bounds the step at
+  240 s, so a cold CI runner is measured rather than mistaken for a defect.
+
+---
+
 ## 9. Improvements
 
 <!-- BEGIN OWNER IMPROVEMENTS -->
@@ -3032,13 +3064,13 @@ A change needs an explicit security note in the PR/summary and tests when it:
 | 0.0.2~pre3 | 2026-12-04 | Compile-database reliability pre-release | BUG-001 fix: large databases, pass-through, external DB path; 71 tests | `anvil_0.0.2~pre3-1_amd64.deb` |
 | 0.0.2 | 2026-12-04 | Personalization + dependency intelligence + Git | IMP-001/002/004/006/007/008/009/010; six themes; Git panel; VS Code benchmarks | `anvil_0.0.2-1_amd64.deb` |
 | 0.0.3 | 2026-12-07 | Distribution support: six systems (Ubuntu 20.04–26.04, Astra 1.7 and 2.12) | IMP-016; one `.deb` per target built in its own userland; `tar.gz` fallback; glibc symbol gate; CI matrix | `dist/<target>/anvil_0.0.3-1_<target>_amd64.deb` |
-| 0.0.4 | 2026-12-08 | Work in the editor, not around it | IMP-011 complete Git client (local + network), IMP-014 credentials via the keyring, IMP-012 code navigation; BUG-007…020 fixed | `dist/<target>/anvil_0.0.4-5_<target>_amd64.deb` |
+| 0.0.4 | 2026-12-08 | Work in the editor, not around it | IMP-011 complete Git client (local + network), IMP-014 credentials via the keyring, IMP-012 code navigation; BUG-007…020 fixed | `dist/<target>/anvil_0.0.4-6_<target>_amd64.deb` |
 
 ### 0.0.4 — 2026-12-08 (released)
 
 Theme: **“Work in the editor, not around it.”** Delivers IMP-011 (complete Git
 client), IMP-014 (credentials and network policy) and IMP-012 (code
-navigation). Released from `main` as **package revision 0.0.4-5**; the four
+navigation). Released from `main` as **package revision 0.0.4-6**; the five
 earlier revisions were withdrawn (§8 BUG-016, BUG-019, BUG-018, BUG-020).
 
 Delivered in this release:

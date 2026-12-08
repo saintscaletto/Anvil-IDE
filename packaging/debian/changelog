@@ -1,3 +1,15 @@
+anvil (0.0.4-6) unstable; urgency=medium
+
+  * Never let the startup watchdog end a normal session. The 30-second timer
+    that fails a broken UI in tests was armed on every launch, so on a machine
+    slower than that budget the window closed by itself. A normal launch now
+    warns on stderr and keeps loading; only --smoke-test, --e2e and
+    --screenshot treat the timeout as a failure. The budget is configurable
+    through ANVIL_STARTUP_TIMEOUT_SECONDS, and the UI gate uses 180 s so a cold
+    CI runner is measured instead of being mistaken for a defect.
+
+ -- Anvil IDE Authors <anvil@localhost>  Tue, 08 Dec 2026 07:20:00 +0300
+
 anvil (0.0.4-5) unstable; urgency=medium
 
   * Validate the target of a rename in Anvil instead of delegating it to the

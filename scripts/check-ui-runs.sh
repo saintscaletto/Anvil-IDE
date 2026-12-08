@@ -62,7 +62,14 @@ sleep 2
 export DISPLAY=:93 WEBKIT_DISABLE_SANDBOX_THIS_IS_DANGEROUS=1
 export ANVIL_UI_DIR=/ui ANVIL_CORE_PATH=/opt/anvil/core/anvil-core
 export ANVIL_CONFIG_DIR=/tmp/cfg ANVIL_CACHE_DIR=/tmp/cache
-timeout 90 /opt/anvil/shell/anvil --smoke-test 2>&1 || true
+# A CI runner without a GPU, with a cold page cache, can take far longer than a
+# developer machine to load the bundle on WebKitGTK 2.36 or 2.18. The watchdog
+# inside the shell is the thing that measures the handshake; this only bounds
+# the whole step. Both budgets are deliberately generous: the gate answers "does
+# the UI open", not "does it open in 30 seconds".
+ANVIL_STARTUP_TIMEOUT_SECONDS="${ANVIL_STARTUP_TIMEOUT_SECONDS:-180}"
+export ANVIL_STARTUP_TIMEOUT_SECONDS
+timeout 240 /opt/anvil/shell/anvil --smoke-test 2>&1 || true
 kill $XPID 2>/dev/null || true
 RUN
 

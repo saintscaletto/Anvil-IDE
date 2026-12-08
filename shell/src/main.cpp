@@ -270,6 +270,7 @@ struct ShellApp {
     }
     std::string base_uri;
     guint timeout_id = 0;
+    guint startup_budget_seconds = 30;
     guint screenshot_timer_id = 0;
 };
 
@@ -1055,14 +1056,41 @@ void on_window_destroy(GtkWidget* widget, gpointer user_data) {
     }
 }
 
+// The startup watchdog exists so a broken UI fails a *test* instead of hanging
+// it. It must never end a user's session: WebKitGTK 2.18 on Astra 2.12 is a
+// 2017 engine, and on a loaded or cold machine the bundle can take longer than
+// any fixed budget. In a normal launch the watchdog therefore reports the delay
+// and disarms; only the test modes (smoke, e2e, screenshot) treat it as a
+// failure, because there the handshake is the thing being measured.
 gboolean startup_timeout(gpointer user_data) {
     auto* app = static_cast<ShellApp*>(user_data);
     app->timeout_id = 0;
+    const bool test_mode = app->options.smoke_test || app->options.e2e ||
+                           !app->options.screenshot_path.empty();
+    if (!test_mode) {
+        std::fprintf(stderr,
+                     "anvil: the UI has not reported ready after %u s; the window "
+                     "will keep loading. Set ANVIL_STARTUP_TIMEOUT_SECONDS to "
+                     "raise the budget.\n",
+                     app->startup_budget_seconds);
+        return G_SOURCE_REMOVE;
+    }
     std::printf("SMOKE_TIMEOUT\n");
     std::fflush(stdout);
     app->exit_code = 1;
     request_quit(app);
     return G_SOURCE_REMOVE;
+}
+
+// The budget is configurable so a slow machine — a CI runner, an old Astra
+// install, a cold disk — can be given room without weakening the check.
+guint startup_budget_seconds() {
+    const char* value = std::getenv("ANVIL_STARTUP_TIMEOUT_SECONDS");
+    if (value == nullptr || *value == '\0') return 30;
+    char* end = nullptr;
+    const long parsed = std::strtol(value, &end, 10);
+    if (end == value || parsed < 1 || parsed > 3600) return 30;
+    return static_cast<guint>(parsed);
 }
 
 // The window icon is loaded from a file, never from the icon theme.
@@ -1202,7 +1230,9 @@ void on_activate(GtkApplication* application, gpointer user_data) {
     webkit_web_view_load_uri(app->web_view, uri);
     g_free(uri);
     gtk_widget_show_all(GTK_WIDGET(app->window));
-    app->timeout_id = g_timeout_add_seconds(30, startup_timeout, app);
+    app->startup_budget_seconds = startup_budget_seconds();
+    app->timeout_id = g_timeout_add_seconds(app->startup_budget_seconds,
+                                            startup_timeout, app);
     if (app->options.e2e_quit_after_ms > 0) {
         // Exactly what the window manager's close button does: a close request
         // the UI answers with shell/close. Used to exercise the real shutdown

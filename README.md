@@ -162,12 +162,12 @@ One package per supported system, and every file name states which system it is
 for:
 
 ```bash
-sudo apt install ./anvil_0.0.4-5_ubuntu_20_04_amd64.deb   # Ubuntu 20.04
-sudo apt install ./anvil_0.0.4-5_ubuntu_22_04_amd64.deb   # Ubuntu 22.04
-sudo apt install ./anvil_0.0.4-5_ubuntu_24_04_amd64.deb   # Ubuntu 24.04
-sudo apt install ./anvil_0.0.4-5_ubuntu_26_04_amd64.deb   # Ubuntu 26.04
-sudo apt install ./anvil_0.0.4-5_astra_1_7_amd64.deb      # Astra Linux 1.7
-sudo apt install ./anvil_0.0.4-5_astra_2_12_amd64.deb     # Astra Linux 2.12
+sudo apt install ./anvil_0.0.4-6_ubuntu_20_04_amd64.deb   # Ubuntu 20.04
+sudo apt install ./anvil_0.0.4-6_ubuntu_22_04_amd64.deb   # Ubuntu 22.04
+sudo apt install ./anvil_0.0.4-6_ubuntu_24_04_amd64.deb   # Ubuntu 24.04
+sudo apt install ./anvil_0.0.4-6_ubuntu_26_04_amd64.deb   # Ubuntu 26.04
+sudo apt install ./anvil_0.0.4-6_astra_1_7_amd64.deb      # Astra Linux 1.7
+sudo apt install ./anvil_0.0.4-6_astra_2_12_amd64.deb     # Astra Linux 2.12
 anvil ~/src/my-project
 ```
 

@@ -182,8 +182,10 @@ anvil_uses_time64_names() {
 #   4 — BUG-019: the profile confined the shell too, and the shell quit before
 #       WebKit finished tearing down.
 #   5 — BUG-020: rename accepted a name that is not an identifier.
+#   6 — BUG-022: the startup watchdog could end a normal session on slow
+#       hardware.
 anvil_package_revision() {
-    printf '5\n'
+    printf '6\n'
 }
 
 # Artifact file name for a package: anvil_<version>_<target>_<arch>.deb.
