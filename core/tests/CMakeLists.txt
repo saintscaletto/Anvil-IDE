@@ -40,4 +40,12 @@ target_compile_definitions(anvil_core_tests PRIVATE
     ANVIL_CORE_PATH="$<TARGET_FILE:anvil-core>"
 )
 add_dependencies(anvil_core_tests anvil_fake_lsp anvil-core)
-gtest_discover_tests(anvil_core_tests DISCOVERY_TIMEOUT 30)
+# A hanging test must fail quickly, not consume the CI job's six-hour limit.
+# `Watcher.ReportsCreatedFile` did exactly that once (BUG-021): the test
+# deadlocked and the matrix job sat there until GitHub cancelled it. Every test
+# gets a hard timeout, and the label is used by test.sh to report which one.
+set(ANVIL_TEST_TIMEOUT 120 CACHE STRING
+    "Hard per-test timeout in seconds; a hang fails the build, it does not wait")
+gtest_discover_tests(anvil_core_tests
+    DISCOVERY_TIMEOUT 30
+    PROPERTIES TIMEOUT ${ANVIL_TEST_TIMEOUT})
