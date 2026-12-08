@@ -6,12 +6,12 @@
 
 | Field | Value |
 |---|---|
-| File version | 2.6 |
-| Applies to | Anvil IDE **0.0.4** (released 2026-12-08) |
+| File version | 2.7 |
+| Applies to | Anvil IDE **0.0.4** (released 2026-12-08); **0.0.4.1** in preparation |
 | Last updated | 2026-12-08 |
 | Owner | Project author |
 | Repository | `github.com/saintscaletto/Anvil-IDE` |
-| Working branch | `main` (0.0.4 released) |
+| Working branch | `devel/0.0.4.1` (0.0.4.1 in preparation; `main` holds 0.0.4) |
 | Current artifact | `dist/<target>/anvil_0.0.4-6_<target>_amd64.deb` for the six targets, plus the `tar.gz` fallback |
 | Target platform | Ubuntu 20.04–26.04 LTS, Astra Linux 1.7 and 2.12, x86_64 |
 | License | Apache-2.0 (bundled Monaco/React/Zustand are MIT) |
@@ -32,7 +32,12 @@
   26.04), each built inside its own userland; `tar.gz` fallback; CI matrix.
 - **Released:** 0.0.4 — a complete Git client (local and network), credentials
   through the keyring, and code navigation (IMP-011, IMP-014, IMP-012).
-- **Next:** 0.0.5 — speed and more languages; 0.0.6 — Codewhale agent and an
+- **Next:** 0.0.4.1 — a short stabilization release between 0.0.4 and 0.0.5:
+  clangd include resolution, nested Git repositories, editor change markers,
+  Git diff-on-click, terminal detachment, resizable panels, a VS Code-style
+  Git panel, fullscreen mode, a clearer outline, a shortcut reference, and
+  user-confirmed bug reports (BUG-023…026, IMP-017…022; §7.10).
+- **Then:** 0.0.5 — speed and more languages; 0.0.6 — Codewhale agent and an
   interface refresh (§7.10).
 - **Roadmap:** §7 — global plan with per-item status for Phase 1–4, release
   map, cross-cutting workstreams, and the definition of 1.0.
@@ -627,7 +632,8 @@ knows what comes next.
 | **0.0.1** | Phase 1 MVP | C++ editing, clangd intelligence, sandbox, `.deb` | Shipped 2026-11-13 |
 | **0.0.2** | Personalization + dependency intelligence + Git | IMP-001, IMP-002, IMP-004, IMP-006, IMP-007, IMP-008, IMP-009, IMP-010 (§7.6) | Shipped 2026-12-04 |
 | **0.0.3** | Distribution support | IMP-016: install and run on Ubuntu 20.04, 22.04, 24.04, 26.04 and Astra Linux 1.7, 2.12 | Shipped 2026-12-07 |
-| **0.0.4** | A complete Git client + navigation | IMP-011 (local + network Git), IMP-014 (credentials), IMP-012 (navigation) | Planned |
+| **0.0.4** | A complete Git client + navigation | IMP-011 (local + network Git), IMP-014 (credentials), IMP-012 (navigation) | Shipped 2026-12-08 |
+| **0.0.4.1** | Stability and daily-use fixes before 0.0.5 | BUG-023…026, IMP-017…022 (§7.10) | In preparation |
 | **0.0.5** | Speed and languages | Performance L-01…L-03, Rust/Python through the LSP manager | Planned |
 | **0.0.6** | Agent + interface refresh | IMP-003 Codewhale with IMP-013 access modes, IMP-015 UI overhaul | Planned |
 | 0.0.7 (tentative) | Build / run / debug | Phase 3 | Planned |
@@ -862,6 +868,7 @@ These are not tied to a phase and can be scheduled in any release.
 | 0.0.2 | Personalization, automatic dependency resolution, Git panel, benchmarks |
 | 0.0.3 | Ubuntu 20.04 – 26.04 support |
 | 0.0.4 | Complete Git client including remotes, plus code navigation |
+| 0.0.4.1 | Stabilization: the owner's ten daily-use defects and UX gaps before 0.0.5 |
 | 0.0.5 | Speed (L-01…L-03) and additional languages through LSP |
 | 0.0.6 | Codewhale agent with access modes, and an interface refresh |
 | 0.1.0 (tentative) | Phase 3: build, run, debug, terminal |
@@ -1008,6 +1015,55 @@ HTTPS remote.
 
 Remaining before a release decision: the CI matrix on the merged commit and
 the human checks in `docs/RELEASE-READINESS.md` §3.
+
+#### 0.0.4.1 — stability and daily-use fixes (in preparation)
+
+Theme: **“Make 0.0.4 dependable every day.”**
+
+This is an intermediate release between 0.0.4 and 0.0.5. The owner fixed the
+scope on 2026-12-08: exactly the ten reported defects and usability gaps below.
+Performance work (L-01…L-03) and new languages remain in 0.0.5; do not pull
+those forward.
+
+| ID | Owner request | Type | Area |
+|---|---|---|---|
+| BUG-023 | clangd misses Eigen and standard headers even with `compile_commands.json` | Bug | lsp |
+| BUG-024 | a workspace with several Git repositories shows none | Bug | git, explorer |
+| BUG-025 | no Git change markers in the editor; a changed file cannot be opened as a diff by clicking it | Bug | editor, git |
+| BUG-026 | `anvil .` keeps the terminal occupied until the IDE exits | Bug | shell |
+| IMP-017 | reference documentation for every shortcut and navigation command | Improvement | docs, ui |
+| IMP-018 | user-confirmed bug reports as GitHub issues with redacted logs | Improvement | core, shell, ui, security |
+| IMP-019 | resizable sidebar and right panel with persisted widths | Improvement | ui |
+| IMP-020 | Git panel redesigned in the VS Code style, with branches at the bottom | Improvement | git, ui |
+| IMP-021 | no OS title bar; fullscreen or borderless-maximized application window | Improvement | shell, ui |
+| IMP-022 | a readable, tree-like Structure/Outline panel | Improvement | ui, lsp |
+
+**Release rules**
+
+1. Every item is closed with its acceptance criteria in §8/§9 or explicitly
+   deferred by the owner. A silent drop is not allowed.
+2. The clangd regression (BUG-023) is a release blocker: it must be reproduced
+   and fixed against real clangd, not only a fake server.
+3. The bug-report flow (IMP-018) is opt-in, previewed, redacted, and never
+   automatic. It needs an ADR, a threat-model update, and a security review
+   before implementation; it must not become telemetry.
+4. The Git panel redesign (IMP-020) is an explicit owner-requested UI change,
+   so it does not violate §2.2.4. It must reuse the design tokens and keep all
+   six themes at WCAG AA.
+5. No invariant in §2 is weakened. In particular, BUG-024 must stay inside the
+   workspace jail, and IMP-018 must not add background network access.
+
+**Exit criteria**
+
+- All ten items meet their acceptance criteria; BUG-023, BUG-024, BUG-025 and
+  BUG-026 have regression tests or a scripted reproduction.
+- `./scripts/test.sh`, the real-clangd gates, the Git network gate, the UI
+  gates (`typecheck`, `build`, `check:contrast`, `check:i18n`, `check:compat`),
+  E2E, and `.deb` verification pass on every supported target from 0.0.3.
+- `docs/KEYBINDINGS.md` exists and is checked against the command registry.
+- `PROJECT.md` statuses, the changelog, and `docs/releases/v0.0.4.1.md` are
+  updated; the release notes state what was verified and what was not.
+- No new P0/P1 bug is open at the release decision.
 
 #### 0.0.5 — speed and languages
 
@@ -2023,6 +2079,185 @@ with code 1 — the IDE closing itself while the user waited.
 
 ---
 
+### BUG-023 — clangd still reports Eigen and standard headers as not found
+
+- Status: NEW
+- Severity: P1
+- Area: lsp
+- Found in: 0.0.4 (owner report, 2026-12-08)
+- Environment: owner desktop; a CMake project configured with
+  `-DCMAKE_EXPORT_COMPILE_COMMANDS=ON`; Eigen and the C++ standard library are
+  installed on the system
+
+**Steps to reproduce**
+1. Configure a C++ project with `-DCMAKE_EXPORT_COMPILE_COMMANDS=ON`.
+2. Open the workspace (or the project directory) in Anvil and open a file that
+   contains `#include <Eigen/Dense>`.
+3. Use a standard-library name such as
+   `std::numeric_limits<double>::quiet_NaN()`.
+
+**Expected**
+clangd receives a usable compile database, resolves `Eigen/Dense`, and resolves
+standard-library names such as `std::numeric_limits` without editor errors.
+
+**Actual**
+The owner reports unresolved includes and unresolved standard symbols “all
+over”, including `Eigen/Dense` and `std::numeric_limits<double>::quiet_NaN()`,
+despite the exported compile database. The owner describes this as a recurrence
+of previously fixed include-resolution bugs.
+
+**Evidence**
+- Owner report, 2026-12-08. Not yet reproduced by an AI session.
+- Needed from the affected machine: `~/.config/anvil/logs/anvil-core.log` lines
+  around `compile database`, the resolved `compile_commands.json` path and size,
+  `clangd --check` output for one affected file, the effective
+  `lsp.queryDriver`, and whether the project or its dependencies live under a
+  path the sandbox can mount read-only.
+
+**Notes**
+- Related: BUG-001 (database merge, size limit, pass-through) and BUG-018
+  (standard headers). A regression here is a release blocker for 0.0.4.1.
+- Suspects: compile-database discovery after the 0.0.4 workspace changes; a
+  `query-driver` that points at a compiler the sandbox cannot execute; include
+  roots that are not mounted; a stale `compile_commands.json` with absolute
+  paths from another machine; or the Eigen include root outside the automatic
+  safe prefixes.
+- Acceptance: a regression test in `scripts/test-clangd.sh` proves that
+  `Eigen/Dense` and a standard-library symbol resolve in a project with an
+  exported compile database, on a supported target, without weakening §2.1.4.
+
+---
+
+### BUG-024 — a workspace containing several Git repositories shows none
+
+- Status: NEW
+- Severity: P2 (core Git workflow broken; workaround: open each repository root)
+- Area: git, explorer
+- Found in: 0.0.4 (owner report, 2026-12-08)
+- Environment: owner desktop; a directory such as `/src` contains two
+  independent Git repositories as direct children
+
+**Steps to reproduce**
+1. Run `anvil /src`, where `/src/repo-a/.git` and `/src/repo-b/.git` exist.
+2. Open the Git panel and the explorer.
+
+**Expected**
+Anvil discovers every Git repository inside the opened workspace (bounded scan),
+shows them as separate repositories, and reports status for the files of each.
+
+**Actual**
+No repository is detected; the panel behaves as if `/src` contains no Git
+repository.
+
+**Evidence**
+- Owner report, 2026-12-08.
+- Code evidence: `core/src/git.cpp` only checks `<workspace>/.git` and never
+  discovers nested repositories.
+- The 0.0.4 release notes documented this as a limitation (“the workspace must
+  be the repository root”); the owner now promotes it to a required fix.
+
+**Notes**
+- Design constraints: scan only inside the workspace jail; bound depth and
+  count; skip symlinks and `.git` internals; map a UI path to its owning
+  repository; keep `git/status` per repository; invalidate only the affected
+  repository on watcher events; never run Git outside the jail.
+- Define a policy for a repository nested inside another repository (Git sees
+  it as an embedded repository). List it separately or reject it explicitly;
+  do not silently fold it into the parent.
+- Acceptance: with `/src` containing two repositories, the panel lists both and
+  stage/commit/history work per repository; tests cover zero, one, two, nested,
+  and symlinked cases; the scan is bounded and does not follow symlinks.
+
+---
+
+### BUG-025 — no Git change markers in the editor, and a changed file cannot be opened as a diff by clicking it
+
+- Status: NEW
+- Severity: P2 (the owner cannot review changes from the editor; a separate diff action exists but is not discoverable)
+- Area: editor, git
+- Found in: 0.0.4 (owner report, 2026-12-08)
+- Environment: owner desktop; a tracked C++ project with unstaged modifications
+
+**Steps to reproduce**
+1. Open a tracked file and add, delete, and modify lines.
+2. Look at the gutter, the overview ruler, and the line backgrounds.
+3. Open the Git panel and click a changed file.
+
+**Expected**
+- Added, modified, and deleted lines are marked in the open editor (gutter and
+  overview ruler, plus a readable line background that works in all six
+  themes).
+- Clicking a changed file in the Git panel opens a real diff against the index
+  or `HEAD`; hunk- and line-level staging and discarding remain available from
+  that view.
+
+**Actual**
+- The editor shows no Git change indicators at all.
+- The main row click opens the file in the editor; the diff is hidden behind a
+  separate, non-obvious action icon.
+
+**Evidence**
+- Owner report, 2026-12-08.
+- Code evidence: `apps/desktop/src/features/MonacoEditor.tsx` has no Git
+  decoration wiring; `ScmPanel.tsx` wires `onOpen` to open the file and
+  `onDiff` to a secondary action. The core already exposes `git/fileDiff` and
+  `git/fileContent`.
+
+**Notes**
+- The diff must refresh on save, on watcher events, and after stage/unstage/
+  commit/discard; do not spawn Git per keystroke (debounce and reuse status).
+- Large files and generated files need a bound; show an honest message instead
+  of blocking the editor.
+- Acceptance: a UI test on modified, added, deleted, and renamed files shows
+  correct markers and a correct diff; clicking a changed file opens the diff;
+  markers clear after commit or discard; all six themes pass the contrast gate
+  with the new decorations.
+
+---
+
+### BUG-026 — `anvil .` keeps the terminal occupied until the IDE exits
+
+- Status: NEW
+- Severity: P2 (daily-use friction; workaround: append `&` manually)
+- Area: shell
+- Found in: 0.0.4 (owner report, 2026-12-08)
+- Environment: owner desktop; launched from an interactive terminal
+
+**Steps to reproduce**
+1. Run `anvil .` in a terminal.
+2. Try to type the next command while the IDE is open.
+
+**Expected**
+The launcher returns the prompt immediately, the IDE keeps running detached,
+and `anvil --foreground .` is available for debugging and for the smoke/E2E
+modes.
+
+**Actual**
+The shell process stays in the foreground and owns the terminal until the IDE
+exits.
+
+**Evidence**
+- Owner report, 2026-12-08.
+- The installed `anvil` binary is the GTK shell itself; there is no launcher or
+  detach step.
+
+**Notes**
+- Implementation options: detach inside the C++ shell with `setsid`/double fork
+  and redirect stdio to the application log, or install a fixed-argv launcher
+  script that starts the real binary and returns. A script must not use shell
+  interpolation or user-controlled arguments in a command string.
+- Preserve `--version`, `--help`, `--self-test`, smoke, E2E, and screenshot
+  semantics. Those modes must stay in the foreground so CI can observe exit
+  codes and logs.
+- A detached process must not inherit the terminal; closing the terminal must
+  not kill the IDE. Report a startup failure before detaching with a non-zero
+  exit code.
+- Acceptance: `time anvil .` returns in under one second while the IDE stays
+  alive; `anvil --foreground .` blocks; no zombie process; closing the terminal
+  does not terminate the IDE; the smoke/E2E gates are unchanged.
+
+---
+
 ## 9. Improvements
 
 <!-- BEGIN OWNER IMPROVEMENTS -->
@@ -2930,6 +3165,336 @@ reported separately if a WebKit feature is missing.
 
 ---
 
+### IMP-017 — Keyboard shortcut and code-navigation reference
+
+- **Status:** PLANNED (0.0.4.1)
+- **Priority:** medium
+- **Area:** docs, UI
+- **Why:** the command registry has more than thirty shortcuts, but there is no
+  single place that lists them or explains how to navigate code. Users cannot
+  discover the navigation model from the UI alone.
+- **Entry points:** `apps/desktop/src/commands.ts` (the registry and
+  `keybinding` fields), `apps/desktop/src/layout/CommandPalette.tsx`,
+  `apps/desktop/src/layout/QuickOpen.tsx`, `apps/desktop/src/features/` and
+  `docs/`.
+
+**Goal:** one canonical, checked reference for every shortcut and every code
+navigation action, available both as a document and from the Help menu.
+
+**In scope**
+- `docs/KEYBINDINGS.md` with sections for files, editing, navigation, panels,
+  search, Git, view, and settings.
+- A Help → Keyboard Shortcuts dialog or panel that renders the same data in the
+  current UI language.
+- A check that fails when a command with a `keybinding` is missing from the
+  reference, or when the reference names a command that no longer exists.
+- Navigation explanations: go to definition, references, document symbols,
+  workspace symbols, quick open, command palette, outline, breadcrumbs, tab
+  switching, and back/forward where implemented.
+
+**Out of scope**
+- Rebinding shortcuts and a full keymap editor.
+- Translating the Markdown handbook; in-app labels follow `ui.language`.
+
+**UX:** searchable list grouped by category, platform-appropriate modifier
+names, an empty search state, and a direct “Keyboard Shortcuts” entry in Help.
+
+**Technical approach:** generate or verify the Markdown table from the command
+registry so duplication cannot drift; the in-app list reads the live registry
+and the typed i18n dictionaries. No hardcoded English in the UI.
+
+**Security constraints:** documentation only; no new process, path, or network
+access.
+
+**Acceptance criteria**
+- Every command with a keybinding is documented, with its category and effect.
+- The drift check passes in CI.
+- The Help entry opens a searchable list in English and Russian.
+- The document explains code navigation, not just key combinations.
+
+**Verification:** `npm run check:keybindings` (new), `npm run typecheck`,
+`npm run check:i18n`, and a manual pass against the Help menu.
+
+---
+
+### IMP-018 — User-confirmed bug reports as GitHub issues with redacted logs
+
+- **Status:** PLANNED (0.0.4.1); requires an ADR and a security review first
+- **Priority:** high
+- **Area:** core, shell, UI, security
+- **Why:** the owner wants to catch any bug and offer the user a one-step way to
+  report it, with enough context to reproduce, without turning Anvil into a
+  telemetry client.
+- **Entry points:** UI error boundary and global handlers in
+  `apps/desktop/src/`; core crash/exit and JSON-RPC failures in
+  `core/src/`; shell process supervision in `shell/src/main.cpp`; logging and
+  redaction in `core/src/util/`; settings schema and IPC validation.
+
+**Goal:** detect unexpected failures, ask the user whether to report one, show
+an exact preview of what would be sent, and create a GitHub issue only after an
+explicit confirmation.
+
+**In scope**
+- A size-bounded local error collector for UI exceptions, unhandled promise
+  rejections, core crashes or unexpected exits, and failed IPC calls that
+  indicate a defect rather than a user error.
+- A non-blocking prompt with `Report`, `Later`, and `Never for this error`.
+- A preview with title, user-editable description and steps, app version, OS,
+  session state, and a redacted log excerpt.
+- Redaction of home paths, usernames, hostnames, e-mail addresses, tokens,
+  credentials, environment variables, and source text; source content is not
+  included by default.
+- Deduplication by crash signature and a local per-session rate limit.
+
+**Out of scope**
+- Automatic or background upload; telemetry; analytics; crash reporting that is
+  on by default.
+- Reading project source or attaching arbitrary user files.
+
+**UX:** the prompt names the failure and says exactly what will be shared. The
+preview is the final authority; cancel sends nothing. A setting disables the
+feature entirely.
+
+**Technical approach:** the recommended transport is a local report bundle plus
+a pre-filled `https://github.com/saintscaletto/Anvil-IDE/issues/new` URL opened
+through `xdg-open` with fixed argv after confirmation. This adds no network
+code to Anvil and needs no token. A one-click GitHub API path with a
+user-supplied token stored in libsecret is an alternative only if the owner
+accepts the extra credential and network surface; it needs its own ADR.
+
+**Security constraints**
+- No background network access. The only outbound action is the user-confirmed
+  browser open (or the explicitly chosen API path).
+- No secrets, tokens, credentials, environment dumps, or source content in the
+  report. Redaction is tested with a corpus of synthetic secrets.
+- Opening a browser is a new process: argv only, `no_new_privs`, minimal
+  environment, audited.
+- The feature must not weaken §2.1.5 or §2.1.6; if it cannot meet them, it does
+  not ship.
+
+**Acceptance criteria**
+- An injected UI exception and an injected core failure each produce a prompt.
+- The preview matches the generated bundle byte for byte.
+- Cancel sends nothing and writes no network request.
+- Confirm opens a pre-filled issue (or writes the bundle when offline).
+- A scan proves no token, credential, home path, username, or source line is in
+  the bundle; the feature is off when disabled in settings.
+
+**Verification:** redaction unit tests, fake-error injection tests, an E2E run
+with a stub `xdg-open`, a threat-model update, and a manual scan of a real
+report bundle.
+
+---
+
+### IMP-019 — Resizable sidebar and right panel
+
+- **Status:** PLANNED (0.0.4.1)
+- **Priority:** high
+- **Area:** UI
+- **Why:** long file names do not fit in the fixed 260 px sidebar, and the owner
+  cannot widen it.
+- **Entry points:** `apps/desktop/src/styles.css` (`--sidebar-width`,
+  `--panel-width`), `apps/desktop/src/layout/Sidebar.tsx`,
+  `apps/desktop/src/layout/RightPanel.tsx`, `apps/desktop/src/layout/EditorArea.tsx`,
+  and the workspace/UI stores.
+
+**Goal:** the user can resize the sidebar and the right panel by dragging a
+visible divider, with the width persisted across restarts.
+
+**In scope**
+- A drag handle between the activity bar/sidebar, the editor, and the right
+  panel; pointer capture; a clear hover and focus state.
+- Clamped widths (for example 160–600 px for the sidebar and 240–800 px for the
+  right panel), never wider than the available window.
+- Persisted widths in validated settings or workspace state; double-click
+  resets to the design default; keyboard arrows resize when the handle is
+  focused.
+- File and folder rows show a tooltip with the full path when truncated.
+
+**Out of scope**
+- Floating or dockable panels; drag-and-drop panel rearrangement; a new layout.
+
+**UX:** VS Code-like dividers, no layout jump while dragging, collapse buttons
+keep working, and the editor keeps a usable minimum width.
+
+**Technical approach:** keep CSS grid and the existing variables; set the
+variables from React state; persist through the existing state path; add bounds
+and validation in the core if a new setting is introduced. New settings follow
+§3.7 (defaults, IPC validation, typed UI).
+
+**Security constraints:** widths are non-secret bounded numbers; no path or
+process access.
+
+**Acceptance criteria**
+- Both panels resize smoothly; long names become readable.
+- Widths survive a restart and a workspace switch; reset works.
+- Keyboard and pointer both work; focus is visible.
+- No overlap or negative editor width at the minimum window size; all themes
+  pass contrast.
+
+**Verification:** typecheck, build, contrast gate, an E2E resize-and-restart
+check, and a manual pass at 1024×768 and on a HiDPI display.
+
+---
+
+### IMP-020 — Git panel redesigned in the VS Code style
+
+- **Status:** PLANNED (0.0.4.1)
+- **Priority:** high
+- **Area:** git, UI
+- **Why:** the owner finds the current panel non-obvious and wants the familiar
+  VS Code model: a clear commit box, staged and changes groups, and branches at
+  the bottom with switching, creation, rebase, and merge.
+- **Entry points:** `apps/desktop/src/features/ScmPanel.tsx`,
+  `apps/desktop/src/features/GitDiffView.tsx`,
+  `apps/desktop/src/stores/git.ts`, the Git IPC wrappers, and
+  `core/src/git.cpp`.
+
+**Goal:** one coherent Git panel whose structure is immediately legible and
+whose branch operations are reachable without hunting.
+
+**In scope**
+- Commit message box, commit button, and a clear staged/changes split.
+- Per-file actions with labels and context menus; click opens the diff (BUG-025).
+- A bottom section with repositories (when BUG-024 lands), the current branch,
+  ahead/behind counts, and a local/remote branch tree.
+- Branch actions: create, switch, rename, delete, merge, rebase, abort, and
+  continue, using the existing core methods; destructive actions confirm.
+- History, blame, stash, and remotes reachable from the same panel.
+- Empty states that explain what to do when the workspace is not a repository.
+
+**Out of scope**
+- A full commit graph renderer if `git/log` cannot supply the needed topology in
+  this release; ship a readable history list and document the graph as later.
+- New Git operations that the core does not already validate.
+- A new UI kit or a change to the design language.
+
+**UX:** VS Code-like density, keyboard navigation, visible focus, consistent
+icons, English and Russian labels, and no destructive action without a
+confirmation that names the branch or commit.
+
+**Technical approach:** reorganize the existing React component and store;
+reuse the typed IPC wrappers and core methods; no Git command from the UI. The
+branch tree is state derived from `git/branches` and `git/status`; refresh on
+`git:changed` and watcher events.
+
+**Security constraints:** every Git process keeps the 0.0.2/0.0.4 profile
+(argv, `no_new_privs`, minimal environment, hooks and filters neutralised,
+audited). Network actions remain explicit, foreground, and confirmed. No new
+network path.
+
+**Acceptance criteria**
+- All Git actions available in 0.0.4 remain available, plus create/switch/
+  delete/merge/rebase from the panel.
+- Clicking a changed file opens the diff; staging and unstaging still work.
+- The branch section is visible at the bottom and usable with the keyboard.
+- All six themes pass contrast; English and Russian strings are complete.
+- No Git command runs on a timer or in the background.
+
+**Verification:** store/action tests, the existing `test-git-network.sh` and
+`test-git-refresh.sh` gates, UI gates, and an E2E pass over stage, commit,
+branch switch, merge, and rebase.
+
+---
+
+### IMP-021 — Fullscreen or borderless-maximized main window
+
+- **Status:** PLANNED (0.0.4.1)
+- **Priority:** medium
+- **Area:** shell, UI
+- **Why:** the owner sees the Ubuntu title bar (“measurement.cpp — marlin —
+  Anvil IDE”) above the app and wants the IDE to feel like a fullscreen
+  application rather than a window.
+- **Entry points:** `shell/src/main.cpp` (window creation, title, decorations),
+  `apps/desktop/src/layout/TitleBar.tsx`, and the settings schema.
+
+**Goal:** remove the OS title bar while keeping the window controllable and
+recoverable.
+
+**In scope**
+- A window mode setting: `windowed`, `borderless-maximized` (recommended
+  default for this request), and `fullscreen`.
+- `F11` toggles fullscreen; `Esc` leaves fullscreen; the choice persists.
+- An in-app drag region and window controls (minimize, maximize/restore, close)
+  when decorations are off, so the user is never trapped.
+- The in-app title bar continues to show the project name and menus.
+
+**Out of scope**
+- A custom window manager, tabs in the title bar, or a global-menu integration.
+- Changing the native dialog behaviour.
+
+**UX:** no duplicate title text; the window can still be moved, resized,
+minimized, and closed; multi-monitor and tiling window managers behave sanely;
+the mode is visible in Settings → Appearance.
+
+**Technical approach:** GTK3 `gtk_window_set_decorated(false)` plus
+`gtk_window_maximize()` for borderless-maximized, or
+`gtk_window_fullscreen()` for true fullscreen; add a header-bar drag region and
+in-app controls. Keep the native title for the taskbar. Do not force exclusive
+fullscreen on first launch without a visible way out.
+
+**Security constraints:** window state is non-secret; no new process or path.
+
+**Acceptance criteria**
+- The app starts without the OS title bar in the selected mode.
+- `F11` toggles and `Esc` restores; the mode persists.
+- Close, minimize, maximize, move, and resize all work; no trap state.
+- Smoke and E2E modes still run under Xvfb; native dialogs still appear.
+
+**Verification:** shell smoke/E2E under Xvfb, a manual multi-monitor pass, and a
+screenshot of both modes.
+
+---
+
+### IMP-022 — A readable, tree-like Structure/Outline panel
+
+- **Status:** PLANNED (0.0.4.1)
+- **Priority:** medium
+- **Area:** UI, lsp
+- **Why:** the owner says the current Structure tab reads like a column of words
+  and is hard to understand.
+- **Entry points:** `apps/desktop/src/features/OutlinePanel.tsx`,
+  `apps/desktop/src/stores/navigation.ts`, and the
+  `lsp/documentSymbols` normalisation in the core.
+
+**Goal:** a symbol tree that communicates containment, kind, and location at a
+glance.
+
+**In scope**
+- Collapsible nodes for namespaces, classes, structs, enums, functions, methods,
+  fields, and variables, using the depth the core already returns.
+- Distinct, consistent icons per kind; a type or signature line where the LSP
+  provides it; no invented data.
+- Current-symbol highlighting that follows the cursor, source-order sorting,
+  filter with match highlighting, keyboard navigation, and click-to-navigate.
+- A clear empty state and a count of symbols.
+
+**Out of scope**
+- A full project-wide symbol index or a class diagram.
+- Tree-sitter; the outline stays LSP-driven.
+
+**UX:** nested indentation with guide lines, readable spacing, hover titles with
+file and line, collapse-all/expand-all, and no row that looks like plain text.
+
+**Technical approach:** build a tree from `OutlineSymbol.depth` and kind;
+preserve source order; keep the existing navigation action. If the core does not
+return a signature, show only what exists; do not fabricate one.
+
+**Security constraints:** symbols and paths are workspace data; no new process
+or network access.
+
+**Acceptance criteria**
+- A real C++ file with nested classes and methods renders as a tree, not a flat
+  list.
+- Collapse, filter, keyboard navigation, and click-to-navigate work.
+- The current symbol is visible and follows the cursor.
+- English and Russian labels are complete; all themes pass contrast.
+
+**Verification:** a UI test with a nested fixture, a real-clangd outline run,
+the contrast and i18n gates, and a manual review against `docs/screenshots/`.
+
+---
+
 ## 10. Working agreement for AI sessions
 
 > Before any stable release, read `docs/RELEASE-READINESS.md`. It lists what the
@@ -3346,6 +3911,9 @@ Delivered:
 | `docs/releases/v0.0.2-pre2.md` | Release notes for the 0.0.2~pre2 pre-release |
 | `docs/releases/v0.0.2-pre3.md` | Release notes for the 0.0.2~pre3 pre-release |
 | `docs/releases/v0.0.2.md` | Release notes for 0.0.2 (also used on GitHub) |
+| `docs/releases/v0.0.3.md` | Release notes for 0.0.3 (also used on GitHub) |
+| `docs/releases/v0.0.4.md` | Release notes for 0.0.4 (also used on GitHub) |
+| `docs/releases/v0.0.4.1.md` | Scope and acceptance plan for the 0.0.4.1 stabilization release |
 | `docs/benchmarks-vscode.md` | Anvil vs VS Code measurements and caveats |
 | `prompts/masterprompt_0.0.1.md` | Original product specification (historical) |
 

@@ -270,6 +270,24 @@ code navigation:
 - Navigation: symbol outline, Go to Symbol in File and Workspace, rename with a
   preview, and reference search grouped by file.
 
+**0.0.4.1 — in preparation.** A short stabilization release between 0.0.4 and
+0.0.5, scoped to ten owner-reported defects and usability gaps:
+
+- clangd include resolution for Eigen and the standard library;
+- discovery of every Git repository inside the opened workspace;
+- Git change markers in the editor and diff-on-click in the Git panel;
+- `anvil .` returning the terminal prompt while the IDE stays open;
+- resizable sidebar and right panel with persisted widths;
+- a VS Code-style Git panel with branches at the bottom, switching, creation,
+  merge, and rebase;
+- a borderless/fullscreen window without the OS title bar;
+- a readable, tree-like Structure/Outline panel;
+- a documented and checked keyboard/navigation reference;
+- opt-in, previewed, redacted bug reports that open a GitHub issue.
+
+See [`docs/releases/v0.0.4.1.md`](docs/releases/v0.0.4.1.md) for the full scope,
+acceptance criteria, and verification matrix.
+
 **0.0.5 — speed and breadth.**
 
 - Startup under 500 ms and a full C++ stack under 300 MiB: lazy Monaco, a
