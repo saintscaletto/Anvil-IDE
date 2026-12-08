@@ -45,7 +45,8 @@ CI on the merged commit (§2.1).
 | Git refresh | `scripts/test-git-refresh.sh` measured **275–286 ms** end to end (250 ms UI debounce + 14–36 ms core) on 20.04, 22.04, 24.04 and 26.04, each inside its own userland; the assertion is on the user-visible bound of 1 s |
 | AppArmor | the package confines exactly one binary, `anvil-core`, and never the shell (BUG-019); the profile parses with both target parsers (4.0 on 24.04, 5.0 on 26.04); install/`--self-test`/purge verified inside the 26.04 userland; `verify-deb.sh` and `smoke-deb.sh` reject any other attachment and any change to system profiles |
 | Shutdown | the WebKit web process is gone before the shell process exits, measured with `/proc/<pid>/exe` polling; `--e2e-quit-after` exercises the real close path |
-| Not verified | a root install/remove cycle on a real desktop, an SSH push to a network remote, the CI matrix after the merge, and the Git-refresh measurement on Astra — its build userland has no `git` (only a Recommends) and 2.12 has Python 3.5, so the harness cannot run there; the watcher is the same inotify code and the Astra human check covers it |
+| CI, first attempt | run `47925390909` on the merged commit: seven of eight jobs green; the `Ubuntu 20.04` job hung in `Watcher.ReportsCreatedFile` for six hours and was cancelled. Fixed as BUG-021 (test deadlock plus a missing per-test timeout) and re-run below |
+| Not verified | a root install/remove cycle on a real desktop, an SSH push to a network remote, and the Git-refresh measurement on Astra — its build userland has no `git` (only a Recommends) and 2.12 has Python 3.5, so the harness cannot run there; the watcher is the same inotify code and the Astra human check covers it |
 
 What CI re-proves on the merge, and what still needs a human: §2.1 and §3.
 

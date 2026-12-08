@@ -1959,6 +1959,38 @@ of the tree silently breaking.
 
 ---
 
+### BUG-021 — the watcher test could deadlock and stall a CI job for six hours
+
+- Status: FIXED (0.0.4)
+- Severity: P1 for CI (the release matrix never finished), no product impact
+- Area: tests
+- Found in: 0.0.4, on the first CI run against `main`
+- Environment: Ubuntu 20.04 job, inotify, any machine where a second event
+  arrives during the assertion
+
+**Symptom**
+Run `47925390909`: seven of eight jobs green, `Ubuntu 20.04` still running
+after six hours and then cancelled by GitHub. The log stops inside
+`Watcher.ReportsCreatedFile`, after 101 of 102 tests passed.
+
+**Root cause**
+The test took its `std::mutex` and held it while calling `watcher.stop()`,
+after checking the captured event. `Watcher::stop()` joins the watch thread,
+and that thread's sink takes the same mutex. If a second inotify event (a
+close-write, an attribute change) arrived in that window, the sink blocked on
+the mutex the test was holding while waiting for the thread to join — a
+classic deadlock. It was timing-dependent, which is why it passed locally and
+on the other four targets.
+
+**Resolution**
+The lock now covers only the assertions and is released before `stop()`.
+Independently, `gtest_discover_tests` gives every test a hard `TIMEOUT` of
+`ANVIL_TEST_TIMEOUT` seconds (120 by default), verified by building with
+`-DANVIL_TEST_TIMEOUT=1` and watching a slow test fail as `(Timeout)` instead
+of hanging. A hang now costs two minutes, not a job.
+
+---
+
 ## 9. Improvements
 
 <!-- BEGIN OWNER IMPROVEMENTS -->
